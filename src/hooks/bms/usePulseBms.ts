@@ -6,7 +6,9 @@ import { useQuery } from "@tanstack/react-query";
 import { useEscopoBms, useOrgAtivaBms } from "@/hooks/bms/useBms";
 import { CHAVE_BMS, carregarFicheiroBms, dbBms, lerBms, useEscreverBms } from "@/hooks/bms/useOperacao";
 import type { Ativo, Cliente, Edificio } from "@/lib/bms/tipos";
-import type { Tarefa } from "@/lib/bms/tiposOperacao";
+import { BUCKET_FOTOS, type Tarefa } from "@/lib/bms/tiposOperacao";
+import { caminhoDaFotoDeFora, tecnicoDeFora } from "@/lib/bms/ligacaoParceiro";
+import { supabase } from "@/integrations/supabase/client";
 import {
   caminhoFotoTarefa,
   dimensoesReduzidas,
@@ -159,6 +161,15 @@ export function useCheckin() {
   );
 }
 
+/** O técnico de fora não pode ir: o serviço volta à BMG Services, com a razão. */
+export function useDevolverTarefa() {
+  return useEscreverBms<{ tarefaId: string; motivo: string }, unknown>(async ({ tarefaId, motivo }) => {
+    const fora = tecnicoDeFora();
+    if (!fora) throw new Error("Isto só se faz na agenda que abre pela ligação.");
+    return lerBms(fora.agir("devolver", { tarefa_id: tarefaId, motivo }));
+  }, "A BMG Services já sabe que não pode ir");
+}
+
 /** Reduz uma foto no browser (lado maior até 1600 px, JPEG 0,8). Se não der, devolve null e carrega-se o original. */
 export async function reduzirImagem(ficheiro: File, max = 1600, qualidade = 0.8): Promise<Blob | null> {
   try {
@@ -199,9 +210,20 @@ function novoUuid(): string {
   return `${Date.now().toString(16)}-${Math.random().toString(16).slice(2)}`;
 }
 
+/** O telemóvel não conseguiu ler ou reduzir a foto: repetir não adianta, tem de se tirar outra. */
+export class FotoPorPreparar extends Error {}
+
 /** Carrega uma foto do check-out para `{organization_id da tarefa}/tarefas/{tarefa_id}/{uuid}.jpg` (reduzida, se der). */
 export async function carregarFotoTarefa(orgTarefa: string, tarefaId: string, ficheiro: File): Promise<string> {
-  const reduzida = await reduzirImagem(ficheiro);
+  const reduzida = await reduzirImagem(ficheiro), fora = tecnicoDeFora();
+  if (fora) {
+    if (!reduzida) throw new FotoPorPreparar("A foto não se conseguiu preparar.");
+    const caminho = await caminhoDaFotoDeFora(fora, tarefaId);
+    const { error } = await supabase.storage.from(BUCKET_FOTOS).upload(caminho, reduzida, { contentType: "image/jpeg", upsert: false });
+    // a autorização é da base: se o armazém a recusa, a ligação deixou de valer ou o serviço mudou de mãos
+    if (error) throw /row-level security|unauthorized/i.test(error.message) ? new Error("BMS701: esta ligação já não deixa juntar fotos a este serviço. Peça uma nova ao seu responsável.") : error;
+    return caminho;
+  }
   if (reduzida) return carregarFicheiroBms(caminhoFotoTarefa(orgTarefa, tarefaId, novoUuid(), "jpg"), reduzida, "image/jpeg");
   const ext = (ficheiro.name.split(".").pop() ?? "").toLowerCase();
   const extensao = /^(jpe?g|png|webp|heic|heif)$/.test(ext) ? ext : "jpg";

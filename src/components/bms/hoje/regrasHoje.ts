@@ -14,7 +14,7 @@ import type { Tom } from "../pecas";
 export type GrupoHoje = "vendas" | "clientes" | "operacao";
 export const GRUPOS_HOJE: readonly { id: GrupoHoje; nome: string }[] = [{ id: "vendas", nome: "Vendas" }, { id: "clientes", nome: "Clientes" }, { id: "operacao", nome: "No terreno" }];
 /** De que é cada linha: dá o ícone e junta as que são iguais quando são muitas. */
-export type TipoHoje = "venda" | "entradas" | "avaria" | "pedido" | "equipamento" | "atraso" | "sem_tecnico" | "sem_tecnico_depois" | "sem_plano" | "acaba" | "pagou" | "por_pagar" | "cobranca_falhou";
+export type TipoHoje = "venda" | "entradas" | "avaria" | "pedido" | "equipamento" | "atraso" | "sem_tecnico" | "sem_tecnico_depois" | "fornecedores" | "sem_plano" | "acaba" | "pagou" | "por_pagar" | "cobranca_falhou";
 export type AcaoHoje = { que: "negocio"; id: string } | { que: "entradas" } | { que: "pedido"; id: string } | { que: "tarefa"; id: string } | { que: "cobranca"; id: string } | { que: "renovar"; contrato: string } | { que: "ir"; para: string };
 export interface ItemHoje { id: string; grupo: GrupoHoje; tipo: TipoHoje; peso: number; tom: Tom; titulo: string; texto: string; botao: string; acao: AcaoHoje; /** Só nas vendas: o que o botão faz. */ passo?: Seguinte["tipo"] }
 
@@ -35,6 +35,7 @@ export function filaDeHoje(d: {
   contratos: readonly ContratoCurto[]; /** Os contratos que já têm trabalho marcado; `null` enquanto não se sabe. */ comRotinas: ReadonlySet<string> | null;
   /** O que está por pagar, sem os primeiros pagamentos: esses já aparecem como venda. */ cobrancas?: readonly Cobranca[]; dinheiro?: (v: number) => string;
   /** Quantas cobranças a base não conseguiu criar. */ cobrancasFalhadas?: number;
+  /** Técnicos e serviços que os fornecedores propuseram. */ fornecedoresPorDecidir?: number;
   /** Os contratos que já têm uma renovação no Pipeline; `null` numa base que ainda não renova. */ emRenovacao?: ReadonlySet<string> | null;
   cliente: (id: string | null) => string | undefined; edificio: (id: string | null) => string | undefined;
 }): ItemHoje[] {
@@ -98,12 +99,14 @@ export function filaDeHoje(d: {
     if (atrasada(t, d.agora)) out.push({ id: `t:${t.id}`, grupo: "operacao", tipo: "atraso", peso: 2, tom: "alerta", titulo: t.titulo, texto: juntar(textoAtraso(t.inicio_previsto, d.agora), onde), botao: "Resolver", acao: { que: "tarefa", id: t.id } });
     else if (t.estado === "por_atribuir") {
       const dia = diaLisboa(t.inicio_previsto);
-      if (dia === hoje) out.push({ id: `t:${t.id}`, grupo: "operacao", tipo: "sem_tecnico", peso: 2, tom: "aviso", titulo: t.titulo, texto: juntar(`Hoje às ${horaLisboa(t.inicio_previsto)}, sem técnico`, onde), botao: "Escolher técnico", acao: { que: "tarefa", id: t.id } });
+      if (t.devolvida_em) out.push({ id: `t:${t.id}`, grupo: "operacao", tipo: "sem_tecnico", peso: 2, tom: "aviso", titulo: t.titulo, texto: juntar(`${tituloDia(dia, hoje)} às ${horaLisboa(t.inicio_previsto)}, ${t.devolvida_por ?? "o técnico"} ${dia < hoje ? "não foi" : "não pode ir"}`, onde), botao: "Escolher técnico", acao: { que: "tarefa", id: t.id } });
+      else if (dia === hoje) out.push({ id: `t:${t.id}`, grupo: "operacao", tipo: "sem_tecnico", peso: 2, tom: "aviso", titulo: t.titulo, texto: juntar(`Hoje às ${horaLisboa(t.inicio_previsto)}, sem técnico`, onde), botao: "Escolher técnico", acao: { que: "tarefa", id: t.id } });
       else if (dia > hoje && dia <= somarDias(hoje, 7)) depois.push(t);
     }
   }
   if (depois.length === 1) out.push({ id: `t:${depois[0]!.id}`, grupo: "operacao", tipo: "sem_tecnico_depois", peso: 6, tom: "neutro", titulo: depois[0]!.titulo, texto: juntar(`${tituloDia(diaLisboa(depois[0]!.inicio_previsto), hoje)}, sem técnico`, d.edificio(depois[0]!.edificio_id)), botao: "Escolher técnico", acao: { que: "tarefa", id: depois[0]!.id } });
   else if (depois.length) out.push({ id: "depois", grupo: "operacao", tipo: "sem_tecnico_depois", peso: 6, tom: "neutro", titulo: `${depois.length} serviços sem técnico`, texto: "Nos próximos 7 dias", botao: "Distribuir", acao: { que: "ir", para: "/bmg/tarefas" } });
+  if (d.fornecedoresPorDecidir) out.push({ id: "fornecedores", grupo: "operacao", tipo: "fornecedores", peso: 5, tom: "lilas", titulo: plural(d.fornecedoresPorDecidir, "proposta de um fornecedor", "propostas de fornecedores"), texto: "Técnicos e serviços à espera de um sim", botao: "Decidir", acao: { que: "ir", para: "/bmg/fornecedores" } });
 
   return out.map((x, i) => ({ x, i })).sort((a, b) => a.x.peso - b.x.peso || a.i - b.i).map((y) => y.x);
 }
@@ -124,7 +127,7 @@ export function encurtar(itens: readonly ItemHoje[], abertos: ReadonlySet<string
   }
   return out;
 }
-export const textoMais = (t: TipoHoje, n: number): string => `Mais ${n} ${({ venda: "negócios", entradas: "contactos", avaria: "avarias", pedido: "pedidos", equipamento: "edifícios", atraso: "atrasadas", sem_tecnico: "sem técnico hoje", sem_tecnico_depois: "sem técnico", sem_plano: "sem plano", acaba: "avenças a acabar", pagou: "dizem que pagaram", por_pagar: "pagamentos em atraso", cobranca_falhou: "cobranças que falharam" } as const)[t]}`;
+export const textoMais = (t: TipoHoje, n: number): string => `Mais ${n} ${({ venda: "negócios", entradas: "contactos", avaria: "avarias", pedido: "pedidos", equipamento: "edifícios", atraso: "atrasadas", sem_tecnico: "sem técnico hoje", sem_tecnico_depois: "sem técnico", fornecedores: "propostas", sem_plano: "sem plano", acaba: "avenças a acabar", pagou: "dizem que pagaram", por_pagar: "pagamentos em atraso", cobranca_falhou: "cobranças que falharam" } as const)[t]}`;
 
 /** O terreno de hoje em quatro números. */
 export function numerosDoDia(tarefas: readonly Tarefa[], agora: Date): { porComecar: number; emCurso: number; feitas: number; atrasadas: number } {

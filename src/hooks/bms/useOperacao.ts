@@ -5,8 +5,9 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tansta
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
 import { dbBms } from "@/lib/bms/ligacaoPortal";
+import { faltaSqlDoPercurso } from "@/components/bms/percurso/regrasPercurso";
 import { mensagemErro, useEscopoBms, useOrgAtivaBms } from "@/hooks/bms/useBms";
-import { BUCKET_BETA, type EstadoTarefa, type Tarefa, type TecnicoBeta } from "@/lib/bms/tiposOperacao";
+import { BUCKET_BETA, BUCKET_FOTOS, type EstadoTarefa, type Tarefa, type TecnicoBeta } from "@/lib/bms/tiposOperacao";
 
 export { dbBms };
 export const CHAVE_BMS = "bms";
@@ -26,6 +27,8 @@ export interface FiltroTarefas {
   /** ISO (timestamptz): inicio_previsto >= de e < ate. */
   de?: string;
   ate?: string;
+  /** Só as que um técnico de fora devolveu. Sem o SQL dos fornecedores não há nenhuma. */
+  devolvidas?: boolean;
 }
 
 /**
@@ -34,12 +37,12 @@ export interface FiltroTarefas {
  */
 export function useTarefas(filtro: FiltroTarefas = {}, opcoes: { ativo?: boolean; refazerMs?: number } = {}) {
   const { org, ehMae, pronto } = useEscopoBms();
-  const { edificioId, clienteId, tecnicoPessoaId, estados, de, ate } = filtro;
+  const { edificioId, clienteId, tecnicoPessoaId, estados, de, ate, devolvidas } = filtro;
   return useQuery({
-    queryKey: [CHAVE_BMS, org, "tarefas", ehMae, edificioId ?? null, clienteId ?? null, tecnicoPessoaId ?? null, estados?.join(",") ?? null, de ?? null, ate ?? null],
+    queryKey: [CHAVE_BMS, org, "tarefas", ehMae, edificioId ?? null, clienteId ?? null, tecnicoPessoaId ?? null, estados?.join(",") ?? null, de ?? null, ate ?? null, devolvidas ?? false],
     enabled: pronto && (opcoes.ativo ?? true),
     refetchInterval: opcoes.refazerMs,
-    queryFn: () => {
+    queryFn: async () => {
       let q = dbBms.from("bmg_beta_tarefas").select("*").is("deleted_at", null).eq(ehMae ? "organization_id" : "empresa_responsavel_id", org);
       if (edificioId) q = q.eq("edificio_id", edificioId);
       if (clienteId) q = q.eq("cliente_id", clienteId);
@@ -47,7 +50,8 @@ export function useTarefas(filtro: FiltroTarefas = {}, opcoes: { ativo?: boolean
       if (estados?.length) q = q.in("estado", estados as string[]);
       if (de) q = q.gte("inicio_previsto", de);
       if (ate) q = q.lt("inicio_previsto", ate);
-      return lerBms<Tarefa[]>(q.order("inicio_previsto").limit(2000));
+      if (devolvidas) q = q.not("devolvida_em", "is", null);
+      try { return await lerBms<Tarefa[]>(q.order("inicio_previsto").limit(2000)); } catch (e) { if (devolvidas && faltaSqlDoPercurso(e)) return []; throw e; }
     },
   });
 }
@@ -112,10 +116,15 @@ export async function carregarFicheiroBms(caminho: string, ficheiro: File | Blob
 /** Endereços temporários (1 hora) para mostrar ficheiros do bucket privado. Caminhos que falhem ficam de fora. */
 export async function enderecosAssinadosBms(caminhos: readonly string[]): Promise<Record<string, string>> {
   if (!caminhos.length) return {};
-  const { data, error } = await supabase.storage.from(BUCKET_BETA).createSignedUrls(caminhos as string[], 3600);
-  if (error) throw error;
   const mapa: Record<string, string> = {};
-  for (const linha of data ?? []) if (linha.path && linha.signedUrl) mapa[linha.path] = linha.signedUrl;
+  // as fotos dos técnicos de fora estão num espaço à parte
+  const deFora = (c: string) => c.startsWith("externas/");
+  await Promise.all([[BUCKET_BETA, caminhos.filter((c) => !deFora(c))], [BUCKET_FOTOS, caminhos.filter(deFora)]].map(async ([espaco, lista]) => {
+    if (!lista!.length) return;
+    const { data, error } = await supabase.storage.from(espaco as string).createSignedUrls(lista as string[], 3600);
+    if (error) throw error;
+    for (const linha of data ?? []) if (linha.path && linha.signedUrl) mapa[linha.path] = linha.signedUrl;
+  }));
   return mapa;
 }
 

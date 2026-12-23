@@ -269,6 +269,8 @@ export interface ListaAtribuir {
   subcontratados: AvaliacaoTecnico[];
   /** Há subcontratados, mas ficam escondidos (há um interno livre com a especialidade). */
   subcontratadosEscondidos: number;
+  /** Todos, para quem os quiser ver mesmo havendo alguém da casa livre. */
+  todosSubcontratados: AvaliacaoTecnico[];
 }
 
 /** Os técnicos para o ecrã «Atribuir técnico», avaliados e ordenados. O técnico atual aparece sempre, mesmo que subcontratado. */
@@ -279,7 +281,7 @@ export function listaAtribuir(tecnicos: readonly TecnicoBeta[], c: ContextoAtrib
   const subs = todas.filter((a) => a.tecnico.subcontratado);
   const mostrar = mostrarSubcontratados(todas);
   const visiveis = mostrar ? subs : subs.filter((a) => a.atual);
-  return { internos, subcontratados: visiveis, subcontratadosEscondidos: subs.length - visiveis.length };
+  return { internos, subcontratados: visiveis, subcontratadosEscondidos: subs.length - visiveis.length, todosSubcontratados: subs };
 }
 
 /* ------------------------------------------------------------------ períodos, filtros e grupos ------------------------------------------------------------------ */

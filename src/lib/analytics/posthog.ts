@@ -9,11 +9,13 @@ type PostHog = typeof import("posthog-js").default;
  */
 const PII_KEY_PATTERN = /email|phone|telefone|nif|iban|password|token|address|morada|first_?name|last_?name|display_?name|\bnome\b|signat/i;
 
-/** A ligação que o cliente recebe para ver a proposta leva o código depois do «#»: quem o tem pode aceitar. Nunca sai daqui. */
-const CODIGO_PROPOSTA = /(\/bmg\/proposta[^\s#"]*)#[^\s"]*/g;
+/** As ligações secretas (proposta, portal do cliente, portal do fornecedor e do técnico) levam o código depois do «#»: quem o tem age em nome do outro. Nunca sai daqui. */
+const CODIGO_SECRETO = /(\/bmg\/(?:proposta|meu|parceiro)[^\s#"]*)#[^\s"]*/g;
+
+export const semCodigos = (texto: string): string => texto.replace(CODIGO_SECRETO, "$1");
 
 function scrubPii<T>(value: T, depth = 0): T {
-  if (typeof value === "string") return value.replace(CODIGO_PROPOSTA, "$1") as unknown as T;
+  if (typeof value === "string") return semCodigos(value) as unknown as T;
   if (depth > 5 || value == null) return value;
   if (Array.isArray(value)) return value.map((v) => scrubPii(v, depth + 1)) as unknown as T;
   if (typeof value === "object") {

@@ -50,6 +50,7 @@ import {
   CarFront,
   History as HistoryIcon,
   HardHat,
+  Handshake,
   Boxes,
   Building2,
   CalendarClock,
@@ -254,6 +255,15 @@ export const topLevelItems: TopLevelItem[] = [
     to: "/bmg/tecnicos",
     icon: HardHat,
     labelKey: "sidebar.bmgTecnicos",
+    permissions: [],
+  },
+  {
+    // Fornecedores (23/12, BMG Services): as empresas de fora, os serviços e os técnicos delas, e o portal de cada uma.
+    id: "bmg-fornecedores",
+    modulo: "bmg_crm",
+    to: "/bmg/fornecedores",
+    icon: Handshake,
+    labelKey: "sidebar.bmgFornecedores",
     permissions: [],
   },
   {

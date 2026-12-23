@@ -13,7 +13,7 @@ import { useAtribuirTarefa, useCancelarTarefa, useNomesTarefas, useTarefa } from
 import { euros } from "@/lib/bms/tipos";
 import type { Tarefa } from "@/lib/bms/tiposOperacao";
 import { cn } from "@/lib/utils";
-import { BotaoPrincipal, BotaoSecundario, Campo, Carregando, Chip, ErroLeitura, Etiqueta, PAINEL, Vazio } from "../pecas";
+import { BotaoPrincipal, BotaoSecundario, Campo, Carregando, Chip, ErroLeitura, Etiqueta, PAINEL, TOM, Vazio } from "../pecas";
 import { AvisoLeitura, DadosTarefa } from "./pecasTarefas";
 import {
   podeMudarTecnico, textoCarga, textoIntervalo,
@@ -62,6 +62,9 @@ function Detalhe({ tarefa, fechar }: { tarefa: Tarefa; fechar: () => void }) {
         <SheetTitle className="break-words text-2xl font-semibold leading-tight">{tarefa.titulo}</SheetTitle>
         <SheetDescription className="sr-only">O detalhe da tarefa e a escolha do técnico.</SheetDescription>
       </SheetHeader>
+      {tarefa.devolvida_em && !tarefa.tecnico_pessoa_id ? (
+        <p role="note" className={cn("rounded-3xl px-4 py-3 text-sm", TOM.aviso)}><b>{tarefa.devolvida_por ?? "O técnico"} não pode ir.</b> {tarefa.devolvida_motivo}</p>
+      ) : null}
       <AvisoLeitura erro={nomes.erro} texto="Faltam nomes de clientes, edifícios ou ativos." />
       <DadosTarefa tarefa={tarefa} nomes={nomes} />
       <BotaoSecundario asChild className="w-full"><Link to={`/bmg/edificios/${tarefa.edificio_id}${tarefa.ativo_id ? `?ativo=${tarefa.ativo_id}` : ""}`}><Box className="h-4 w-4" aria-hidden="true" />Ver no edifício em 3D</Link></BotaoSecundario>
@@ -91,7 +94,7 @@ interface Escritas {
 
 function AtribuirTecnico({ tarefa, fechar, escritas }: { tarefa: Tarefa; fechar: () => void; escritas: Escritas }) {
   const { lista, aLer, erro, erroAusencias, semTecnicos } = useQuemPode(tarefa);
-  const { atribuir, ocupado } = escritas;
+  const { atribuir, ocupado } = escritas, [verFora, setVerFora] = useState(false), foraDaCasa = verFora ? lista.todosSubcontratados : lista.subcontratados;
   const fixoQ = useTecnicoDaRotina(tarefa.rotina_id), fixo = fixoQ.data ?? null, doFixo = fixo ? [...lista.internos, ...lista.subcontratados].find((a) => a.tecnico.pessoa_id === fixo.id) : undefined;
   const aGravar = atribuir.isPending ? atribuir.variables?.pessoa ?? null : null;
 
@@ -123,17 +126,16 @@ function AtribuirTecnico({ tarefa, fechar, escritas }: { tarefa: Tarefa; fechar:
             <p className="text-xs text-muted-foreground">Só aparecem as ausências que tens permissão para ver. Ao atribuir, a Olyvia confirma sempre.</p>
           )}
           <ListaTecnicos avaliacoes={lista.internos} escolher={escolher} aGravar={aGravar} ocupado={ocupado} />
-          {lista.subcontratados.length > 0 ? (
+          {foraDaCasa.length > 0 ? (
             <div className="space-y-3">
               <Etiqueta>Subcontratados</Etiqueta>
-              <p className="text-sm text-muted-foreground">Aparecem porque nenhum técnico interno com a especialidade está livre nessa hora.</p>
-              <ListaTecnicos avaliacoes={lista.subcontratados} escolher={escolher} aGravar={aGravar} ocupado={ocupado} />
+              {verFora ? null : <p className="text-sm text-muted-foreground">Aparecem porque nenhum técnico interno com a especialidade está livre nessa hora.</p>}
+              <ListaTecnicos avaliacoes={foraDaCasa} escolher={escolher} aGravar={aGravar} ocupado={ocupado} />
             </div>
           ) : lista.subcontratadosEscondidos > 0 ? (
-            <p className="text-sm text-muted-foreground">
-              {lista.subcontratadosEscondidos === 1 ? "Há 1 subcontratado." : `Há ${lista.subcontratadosEscondidos} subcontratados.`} Só aparecem quando nenhum técnico
-              interno com a especialidade estiver livre.
-            </p>
+            <BotaoSecundario type="button" className="w-full" onClick={() => setVerFora(true)}>
+              {lista.subcontratadosEscondidos === 1 ? "Ver o técnico de fora" : `Ver os ${lista.subcontratadosEscondidos} técnicos de fora`}
+            </BotaoSecundario>
           ) : null}
         </div>
       )}

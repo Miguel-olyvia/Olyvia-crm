@@ -90,7 +90,7 @@ class Consulta implements PromiseLike<Resposta> {
 
   private async ler(): Promise<Resposta> {
     if (this.tabela === "bmg_beta_plantas") {
-      const r = await this.portal.rpc("bmg_beta_portal_planta", { p_codigo: this.portal.codigo, p_edificio: this.iguais.edificio_id });
+      const r = await this.portal.planta(this.iguais.edificio_id);
       return r.error ? r : { data: this.um ? r.data : r.data ? [r.data] : [], error: null };
     }
     // os ficheiros do levantamento ficam num espaço privado que só a equipa abre
@@ -144,13 +144,16 @@ export class Portal {
   /** Tudo o que é do cliente. Vários ecrãs a pedir ao mesmo tempo partilham a mesma leitura; uma que falhou não se guarda. */
   ler(): Promise<Resposta> {
     if (this.leitura && this.agora() - this.leitura.em < VALIDADE_MS) return this.leitura.dados;
-    const nova = { em: this.agora(), dados: Promise.resolve(this.rpc("bmg_beta_portal_ver", { p_codigo: this.codigo })) };
+    const nova = { em: this.agora(), dados: this.pedir() };
     this.leitura = nova;
     const larga = () => { if (this.leitura === nova) this.leitura = null; };
     void nova.dados.then((r) => { if (r.error) larga(); }, larga);
     return nova.dados;
   }
   esquecer() { this.leitura = null; }
+  /** O que muda com quem abre: o cliente, ou um técnico de fora (ligacaoParceiro.ts). */
+  protected async pedir(): Promise<Resposta> { return await this.rpc("bmg_beta_portal_ver", { p_codigo: this.codigo }); }
+  async planta(edificio: unknown): Promise<Resposta> { return await this.rpc("bmg_beta_portal_planta", { p_codigo: this.codigo, p_edificio: edificio }); }
 
   async agir(acao: string, dados: Linha): Promise<Resposta> {
     try { return await this.rpc("bmg_beta_portal_agir", { p_codigo: this.codigo, p_acao: acao, p_dados: dados }); } finally { this.esquecer(); }

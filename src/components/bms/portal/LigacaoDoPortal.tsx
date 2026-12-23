@@ -15,7 +15,7 @@ import { ligacaoDoPortal, telefoneLimpo } from "../percurso/regrasPercurso";
 import { diaLisboa } from "../tarefas/regrasTarefas";
 
 /** A ligação acabada de criar, pronta a copiar ou a enviar. Quem envia é a pessoa: aqui só se abre a mensagem já escrita. */
-export function PartilharLigacao({ url, texto, assunto, telefone, email }: { url: string; texto: string; assunto: string; telefone: string | null; email: string | null }) {
+export function PartilharLigacao({ url, texto, assunto, telefone, email, quem }: { url: string; texto: string; assunto: string; telefone: string | null; email: string | null; /** O que pode fazer quem tiver a ligação. */ quem?: string }) {
   const [copiado, setCopiado] = useState<"sim" | "nao" | null>(null), tel = telefoneLimpo(telefone);
   const copiar = async () => { try { await navigator.clipboard.writeText(url); setCopiado("sim"); } catch { setCopiado("nao"); } };
   return (
@@ -26,7 +26,7 @@ export function PartilharLigacao({ url, texto, assunto, telefone, email }: { url
         <BotaoSecundario asChild><a href={`https://wa.me/${tel ? tel.slice(1) : ""}?text=${encodeURIComponent(texto)}`} target="_blank" rel="noopener noreferrer"><MessageCircle className="h-4 w-4" aria-hidden="true" />WhatsApp</a></BotaoSecundario>
         <BotaoSecundario asChild><a href={`mailto:${encodeURIComponent(email ?? "")}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(texto)}`}><Mail className="h-4 w-4" aria-hidden="true" />Email</a></BotaoSecundario>
       </div>
-      <p className="text-sm text-muted-foreground">Guarda-a ou envia-a já: por segurança, não volta a aparecer aqui. Quem a tiver vê os dados deste cliente.</p>
+      <p className="text-sm text-muted-foreground">Guarda-a ou envia-a já: por segurança, não volta a aparecer aqui. {quem ?? "Quem a tiver vê os dados deste cliente."}</p>
     </div>
   );
 }

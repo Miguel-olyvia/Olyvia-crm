@@ -57,6 +57,21 @@ describe("a fila de hoje", () => {
     expect(l[2]).toMatchObject({ titulo: "2 serviços sem técnico", acao: { que: "ir", para: "/bmg/tarefas" } });
   });
 
+  it("um serviço devolvido salta à vista, com quem não pode ir, mesmo que seja para outro dia", () => {
+    const l = fila({ tarefas: [t("v", { estado: "por_atribuir", inicio_previsto: "2026-12-26T10:00:00Z", devolvida_em: "2026-12-23T09:00:00Z", devolvida_por: "Rui Costa" })] });
+    expect(l).toMatchObject([{ tipo: "sem_tecnico", botao: "Escolher técnico" }]);
+    expect(l[0]!.texto).toContain("Rui Costa não pode ir");
+  });
+  it("um serviço devolvido não desaparece quando o dia passa", () => {
+    const l = fila({ tarefas: [t("v", { estado: "por_atribuir", inicio_previsto: "2026-12-20T10:00:00Z", devolvida_em: "2026-12-19T09:00:00Z", devolvida_por: "Rui Costa" })] });
+    expect(l).toHaveLength(1);
+    expect(l[0]!.texto).toContain("Rui Costa não foi");
+  });
+  it("o que os fornecedores propõem espera por um sim", () => {
+    expect(fila({ fornecedoresPorDecidir: 2 })).toMatchObject([{ titulo: "2 propostas de fornecedores", acao: { que: "ir", para: "/bmg/fornecedores" } }]);
+    expect(fila({ fornecedoresPorDecidir: 0 })).toEqual([]);
+  });
+
   it("um só serviço sem técnico abre-se logo", () => {
     expect(fila({ tarefas: [t("x", { estado: "por_atribuir", inicio_previsto: "2026-12-24T10:00:00Z" })] })).toMatchObject([{ titulo: "x", acao: { que: "tarefa", id: "x" } }]);
   });

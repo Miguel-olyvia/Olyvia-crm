@@ -5,7 +5,7 @@
 // de tarefa e ao sair do ecrã (regrasPulse.localizacaoLigada + useLocalizacao): não se segue o técnico entre serviços.
 // Com `emMoldura` (um gestor no Overview) o ecrã é só de leitura: sem localização, sem check-in e sem check-out.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowLeft, Camera, Check, ChevronRight, ExternalLink, Loader2, MapPin, X } from "lucide-react";
 import { Button, type ButtonProps } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -15,6 +15,7 @@ import { useEnderecosAssinados, useTarefas, useTecnicosBeta } from "@/hooks/bms/
 import {
   carregarFotoTarefa,
   useCheckin,
+  useDevolverTarefa,
   useEdificiosPorId,
   useLocalTarefa,
   useAgora,
@@ -23,9 +24,12 @@ import {
   type EdificioCurto,
   type LocalTarefa,
   type Localizacao,
+  FotoPorPreparar,
 } from "@/hooks/bms/usePulseBms";
 import { NOME_ESTADO_TAREFA, RAIO_CHECKIN_M, type EstadoTarefa, type Tarefa } from "@/lib/bms/tiposOperacao";
+import { DIAS_DO_3D, abre3DDeFora, tecnicoDeFora } from "@/lib/bms/ligacaoParceiro";
 import { cn } from "@/lib/utils";
+import { JanelaMotivo } from "../fornecedores/pecasFornecedor";
 import { BotaoSecundario, Carregando, Chip, Dados, ErroLeitura, Etiqueta, Vazio } from "../pecas";
 import { Sitio3D } from "../mundo/Edificio3D";
 import {
@@ -81,7 +85,7 @@ function BarraAcao({ children }: { children: ReactNode }) {
 }
 
 export function Pulse({ pessoaId, emMoldura }: { pessoaId: string; emMoldura?: boolean }) {
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams(), navigate = useNavigate(), { hash } = useLocation();
   const tarefaId = params.get("tarefa");
   const agora = useAgora();
   const dia = chaveDia(agora);
@@ -128,7 +132,8 @@ export function Pulse({ pessoaId, emMoldura }: { pessoaId: string; emMoldura?: b
     const p = new URLSearchParams(params);
     if (id) p.set("tarefa", id);
     else p.delete("tarefa");
-    setParams(p);
+    // o que está depois do «#» fica: para um técnico de fora é a ligação dele
+    navigate({ search: p.toString(), hash });
   };
 
   return (
@@ -302,7 +307,8 @@ function DetalheTarefa({ tarefa: t, agora, soLeitura, souEu, localizacao, ligada
         <h2 className="break-words text-2xl font-semibold leading-tight">{t.titulo}</h2>
       </div>
 
-      {edificio && (t.estado === "atribuida" || t.estado === "em_curso") ? <div ref={sitio} className="-mx-2 mb-4"><Sitio3D key={t.id} edificioId={edificio.id} nomeEdificio={edificio.nome} ativoId={t.ativo_id} tarefaId={t.id} /></div> : null}
+      {edificio && t.estado === "atribuida" && tecnicoDeFora() && !abre3DDeFora(t, agora) ? <p className="mb-4 rounded-[1.5rem] bg-muted px-4 py-3 text-sm text-muted-foreground">O edifício em 3D abre {DIAS_DO_3D} dias antes do serviço.</p>
+        : edificio && (t.estado === "atribuida" || t.estado === "em_curso") ? <div ref={sitio} className="-mx-2 mb-4"><Sitio3D key={t.id} edificioId={edificio.id} nomeEdificio={edificio.nome} ativoId={t.ativo_id} tarefaId={t.id} /></div> : null}
 
       {local.isLoading ? <Carregando texto="A ler a morada…" /> : local.error ? <ErroLeitura erro={local.error} /> : (
         <Dados
@@ -328,6 +334,8 @@ function DetalheTarefa({ tarefa: t, agora, soLeitura, souEu, localizacao, ligada
         <p className="mt-1 whitespace-pre-wrap break-words text-[15px] leading-relaxed">{t.descricao?.trim() || t.titulo}</p>
         {t.especialidade ? <p className="mt-1 text-sm text-muted-foreground">Ofício: {t.especialidade}</p> : null}
       </section>
+
+      {t.estado === "atribuida" && !soLeitura && tecnicoDeFora() ? <NaoPossoIr tarefa={t} aoVoltar={aoVoltar} /> : null}
 
       {/* `contents`: a barra do botão prende-se ao fundo do ecrã logo desde o cimo da tarefa, e não só quando se chega aqui */}
       <div className="contents [&>p]:mt-8 [&>section]:mt-8">
@@ -367,6 +375,17 @@ function DetalheTarefa({ tarefa: t, agora, soLeitura, souEu, localizacao, ligada
         )}
       </div>
     </div>
+  );
+}
+
+/** Só para os técnicos de fora: os da casa falam com o supervisor. */
+function NaoPossoIr({ tarefa, aoVoltar }: { tarefa: Tarefa; aoVoltar: () => void }) {
+  const [aberta, setAberta] = useState(false), devolver = useDevolverTarefa();
+  return (
+    <>
+      <BotaoSecundario type="button" className="mt-5 self-start" onClick={() => setAberta(true)}>Não posso ir</BotaoSecundario>
+      {aberta ? <JanelaMotivo titulo="Não posso ir" descricao="O serviço sai da sua agenda e a BMG Services procura outra pessoa." botao="Devolver o serviço" exemplo="Por exemplo: nesse dia estou noutro serviço" fechar={() => setAberta(false)} gravar={async (motivo) => { await devolver.mutateAsync({ tarefaId: tarefa.id, motivo }); aoVoltar(); }} /> : null}
+    </>
   );
 }
 
@@ -558,7 +577,8 @@ function BlocoCheckout({ tarefa, equipamento }: { tarefa: Tarefa; /** O nome do 
       } catch (e) {
         setFotos((a) => a.map((x) => (x.chave === f.chave ? { ...x, falhou: true } : x)));
         // a base recusa fotos fora de uma tarefa em curso ou de quem não é o técnico dela: a mensagem dela diz porquê
-        setErroFoto(`A foto ${i + 1} não carregou: ${mensagemErro(e)} Toque outra vez em «Fechar o serviço». As notas ficam guardadas.`);
+        setErroFoto(e instanceof FotoPorPreparar ? `A foto ${i + 1} não se conseguiu preparar neste telemóvel. Retire-a e tire outra com a câmara. As notas ficam guardadas.`
+          : `A foto ${i + 1} não carregou: ${mensagemErro(e)} Toque outra vez em «Fechar o serviço». As notas ficam guardadas.`);
         setACarregar(false);
         return;
       }
@@ -707,7 +727,8 @@ function BlocoCheckout({ tarefa, equipamento }: { tarefa: Tarefa; /** O nome do 
 // ---------------------------------------------------------------------------------------------------------------- concluída
 
 function ResumoConcluida({ tarefa: t }: { tarefa: Tarefa }) {
-  const fotos = t.fotos_fecho ?? [];
+  // a quem não tem conta a base diz só quantas fotos entregou
+  const fotos = t.fotos_fecho ?? [], entregues = (t as Tarefa & { n_fotos?: number }).n_fotos ?? 0;
   const enderecos = useEnderecosAssinados(fotos);
   const tempo = t.checkin_em && t.checkout_em ? duracaoTexto((new Date(t.checkout_em).getTime() - new Date(t.checkin_em).getTime()) / 60_000) : null;
   return (
@@ -718,13 +739,14 @@ function ResumoConcluida({ tarefa: t }: { tarefa: Tarefa }) {
           { rotulo: "Check-in", valor: t.checkin_em ? [horaLisboa(t.checkin_em), textoDistanciaCheckin(t.checkin_distancia_m)].filter(Boolean).join(", ") : null },
           { rotulo: "Check-out", valor: t.checkout_em ? horaLisboa(t.checkout_em) : null },
           { rotulo: "Tempo no local", valor: tempo },
+          { rotulo: "Fotos", valor: !fotos.length && entregues ? `${entregues} ${entregues === 1 ? "entregue" : "entregues"}` : null },
           { rotulo: "Notas", valor: t.notas_fecho ? <span className="whitespace-pre-wrap">{t.notas_fecho}</span> : null },
         ]}
       />
       {fotos.length ? (
         <div>
           <Etiqueta>Fotos</Etiqueta>
-          {enderecos.isLoading ? <Carregando texto="A abrir as fotos…" /> : (
+          {enderecos.isLoading ? <Carregando texto="A abrir as fotos…" /> : enderecos.error ? <ErroLeitura erro={enderecos.error} /> : (
             <ul className="mt-2 grid grid-cols-3 gap-2">
               {fotos.map((c, k) => {
                 const url = enderecos.data?.[c];

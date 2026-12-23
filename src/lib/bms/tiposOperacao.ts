@@ -176,6 +176,10 @@ export interface Tarefa {
   estado: EstadoTarefa;
   tecnico_pessoa_id: string | null; // pessoas.id
   tecnico_nome: string | null;
+  /** Quem disse que não podia ir, e porquê, enquanto não há outro técnico. Não vêm numa base sem a migração 20270170800000. */
+  devolvida_em?: string | null;
+  devolvida_por?: string | null;
+  devolvida_motivo?: string | null;
   atribuida_em: string | null;
   /** Quando o técnico abriu a ordem no Pulse. Não vem numa base sem a migração 20270169600000. */
   recebida_em?: string | null;
@@ -225,6 +229,8 @@ export interface Levantamento {
 /** As imagens que o possível cliente manda pelo portal (migração 20270169700000). */
 export const BUCKET_ENVIOS = "bmg-beta-envios";
 export const BUCKET_BETA = "bmg-beta";
+/** As fotos dos técnicos de fora, que não têm conta (migração 20270170800000). Os caminhos começam por «externas/». */
+export const BUCKET_FOTOS = "bmg-beta-fotos";
 
 /** A distância máxima, em metros, entre o técnico e a morada para o check-in (secção 11.3). */
 export const RAIO_CHECKIN_M = 50;

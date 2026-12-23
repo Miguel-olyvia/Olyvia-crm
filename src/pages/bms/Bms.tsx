@@ -5,6 +5,7 @@ import { FichaCliente, ListaClientes } from "@/components/bms/Clientes";
 import { FichaEdificio } from "@/components/bms/FichaEdificio";
 import { Pipeline } from "@/components/bms/Pipeline";
 import { PaginaCobrancas } from "@/components/bms/cobrancas/PaginaCobrancas";
+import { PaginaFornecedores } from "@/components/bms/fornecedores/PaginaFornecedores";
 import { PaginaHoje } from "@/components/bms/hoje/PaginaHoje";
 import { EdificiosOndeTrabalham, Tecnicos } from "@/components/bms/Tecnicos";
 import { PaginaPedidos } from "@/components/bms/pedidos";
@@ -16,7 +17,7 @@ import { PaginaPortalCliente } from "@/components/bms/portal";
 import { useParams } from "react-router-dom";
 
 export type EcraBms =
-  | "hoje" | "pipeline" | "cobrancas" | "clientes" | "cliente" | "edificio" | "edificios" | "tecnicos"
+  | "hoje" | "pipeline" | "cobrancas" | "clientes" | "cliente" | "edificio" | "edificios" | "tecnicos" | "fornecedores"
   | "pedidos" | "tarefas" | "agenda" | "ponto" | "pulse" | "overview" | "portal";
 
 /** 18/12: o portal do cliente em pré-visualização (secção 13): a equipa da BMG Services abre-o «como o cliente» a partir da ficha. */
@@ -35,6 +36,7 @@ export default function Bms({ ecra }: { ecra: EcraBms }) {
         : ecra === "cliente" ? <FichaCliente />
         : ecra === "edificio" ? <FichaEdificio />
         : ecra === "edificios" ? <EdificiosOndeTrabalham />
+        : ecra === "fornecedores" ? <PaginaFornecedores />
         : ecra === "pedidos" ? <PaginaPedidos />
         : ecra === "tarefas" ? <PaginaTarefas />
         : ecra === "agenda" ? <PaginaAgenda />

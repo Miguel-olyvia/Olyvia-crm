@@ -82,6 +82,8 @@ const Bms = lazyPagina(() => import("./pages/bms/Bms"));
 const PropostaPublica = lazyPagina(() => import("./pages/bms/PropostaPublica"));
 // 22/12: o portal de cada cliente da BMG Services, pela ligação dele
 const MeuPortal = lazyPagina(() => import("./pages/bms/MeuPortal"));
+// 23/12: o portal de cada fornecedor da BMG Services e a agenda dos técnicos dele, pela ligação
+const PortalParceiro = lazyPagina(() => import("./pages/bms/PortalParceiro"));
 const ContactoPublico = lazyPagina(() => import("./pages/bms/ContactoPublico"));
 // BMG-Services (fase 5): a área do cliente do portal de edifícios (conta sem anew_users; o /auth encaminha-a quando bmg_portal_eu().acesso).
 const PortalEdificio = lazyPagina(() => import("./pages/PortalEdificio"));
@@ -302,6 +304,7 @@ const App = () => (
                   {/* 22/12: a proposta da BMG Services que o cliente abre SEM sessão; o código vai depois do «#» e quem o confirma é a base. */}
                   <Route path="/bmg/proposta" element={<PropostaPublica />} />
                   <Route path="/bmg/meu" element={<MeuPortal />} />
+                  <Route path="/bmg/parceiro" element={<PortalParceiro />} />
                   <Route path="/bmg/contacto" element={<ContactoPublico />} />
                   <Route path="/booking/confirm" element={<BookingConfirm />} />
                   {/* 20/11 (auditoria 19/11): a cópia antiga do protótipo de Negócios (pages/prototipo-negocios) saiu. Os endereços
@@ -501,6 +504,7 @@ const App = () => (
                         {/* 18/12: o portal do cliente em pré-visualização (secção 13), aberto pela equipa a partir da ficha do cliente. */}
                         <Route path="/bmg/portal/:clienteId" element={<ProtectedRoute permissions={["bmg.comercial.ver", "bmg.edificios.ver", "pessoas.view"]}><Bms key="portal" ecra="portal" /></ProtectedRoute>} />
                         {/* 18/12: Pedidos (secção 9) e Tarefas com «Atribuir técnico» (secção 10): só a BMG Services. */}
+                        <Route path="/bmg/fornecedores" element={<ProtectedRoute permissions={["bmg.comercial.ver", "bmg.edificios.ver", "pessoas.view"]}><Bms key="fornecedores" ecra="fornecedores" /></ProtectedRoute>} />
                         <Route path="/bmg/pedidos" element={<ProtectedRoute permissions={["bmg.comercial.ver", "bmg.edificios.ver", "pessoas.view"]}><Bms key="pedidos" ecra="pedidos" /></ProtectedRoute>} />
                         <Route path="/bmg/tarefas" element={<ProtectedRoute permissions={["bmg.comercial.ver", "bmg.edificios.ver", "pessoas.view"]}><Bms key="tarefas" ecra="tarefas" /></ProtectedRoute>} />
                       </Route>

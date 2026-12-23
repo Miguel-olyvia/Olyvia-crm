@@ -226,6 +226,7 @@ describe("ecrã «Atribuir técnico»", () => {
     const livre = listaAtribuir([sub, interno, semEsp], base());
     expect(livre.subcontratados).toEqual([]);
     expect(livre.subcontratadosEscondidos).toBe(1);
+    expect(livre.todosSubcontratados).toHaveLength(1);
 
     const ocupadoInterno = [tarefa({ id: "o", inicio_previsto: "2026-12-18T10:00:00Z", tecnico_pessoa_id: "int" })];
     const r = listaAtribuir([sub, interno, semEsp], base({ tarefas: ocupadoInterno }));
@@ -252,7 +253,7 @@ describe("ecrã «Atribuir técnico»", () => {
 
   it("sem técnicos não há subcontratados a esconder", () => {
     const r = listaAtribuir([], base());
-    expect(r).toEqual({ internos: [], subcontratados: [], subcontratadosEscondidos: 0 });
+    expect(r).toEqual({ internos: [], subcontratados: [], subcontratadosEscondidos: 0, todosSubcontratados: [] });
   });
 });
 
