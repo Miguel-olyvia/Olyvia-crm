@@ -11,6 +11,8 @@ import { supabase } from "@/integrations/supabase/client";
 const MAX_ANTES = 20;
 /** O que cabe num pedido, em letras (a função recusa acima de 9 milhões). */
 const MAX_PEDIDO = 8_500_000;
+/** Quanto se espera pela primeira sala antes de pedir as outras, em milissegundos: só depois de ela começar é que as instruções, iguais em todas, ficam guardadas do lado do Claude e as outras as pagam a 5%. */
+export const ESPERA_PRIMEIRA = 12_000;
 type ErroFuncao = { name?: string; context?: { status?: number; json?: () => Promise<{ error?: unknown; campos?: unknown }> } };
 /** Um erro que já traz o texto para a pessoa. `deVez`: repetir logo não adianta. `motivo`: «grande» (coisas a mais para uma resposta) ou «campos» (o pedido não passou nas regras da função nova). */
 export class ErroDesenho extends Error { constructor(texto: string, public status?: number, public deVez = false, public motivo?: string) { super(texto); this.name = "ErroDesenho"; } }
@@ -49,9 +51,9 @@ export function emGrande(imagens: readonly ImagemPronta[], quais: readonly numbe
   return l.map((i) => { const a = i.grande ? i.grande.length - i.dados.length : 0; if (!i.grande || a > falta) return { origem: i.origem, dados: i.dados }; falta -= a; return { origem: i.origem, dados: i.grande }; });
 }
 
-export interface PedidoDesenho { edificioId: string; imagens: readonly ImagemPronta[]; notas: string; aoAndar?: (texto: string) => void; sinal?: AbortSignal }
+export interface PedidoDesenho { edificioId: string; imagens: readonly ImagemPronta[]; notas: string; aoAndar?: (texto: string) => void; sinal?: AbortSignal; /** Só para os testes. */ espera?: number }
 /** `cortadas`: imagens que não seguiram porque a função publicada ainda é a antiga. */
-export async function pedirDesenho({ edificioId, imagens, notas, aoAndar, sinal }: PedidoDesenho): Promise<{ lido: EdificioLido; cortadas: number }> {
+export async function pedirDesenho({ edificioId, imagens, notas, aoAndar, sinal, espera = ESPERA_PRIMEIRA }: PedidoDesenho): Promise<{ lido: EdificioLido; cortadas: number }> {
   const planta = (l: readonly ImagemPronta[]) => chamar({ fase: "planta", edificio_id: edificioId, imagens: pequenas(l), notas }, sinal);
   // `usadas`: as que a planta viu. É por elas que as salas dizem em que imagens aparecem.
   let data: unknown, cortadas = 0, usadas = imagens;
@@ -69,11 +71,12 @@ export async function pedirDesenho({ edificioId, imagens, notas, aoAndar, sinal 
   // a função antiga ignora a fase e já traz os móveis: fica como dantes
   if ((data as { fase?: unknown }).fase !== "planta") return { lido, cortadas };
 
-  const fila = trabalhos(lido, usadas.length), feitos: Visto[] = [];
+  // a que tem mais para ver vai à frente: é a que demora mais, e assim esperar por ela não atrasa o fim
+  const fila = trabalhos(lido, usadas.length).sort((a, b) => b.imagens.length - a.imagens.length), feitos: Visto[] = [], guardar = fila.length > 1;
   let total = fila.length, feitas = 0, parou: string | undefined;
   const dizer = (t: Trabalho) => aoAndar?.(`A ver de perto ${textoDasSalas(t.salas)}. ${feitas} de ${total} ${total === 1 ? "parte vista" : "partes vistas"}.`);
   async function ver(t: Trabalho): Promise<Visto[]> {
-    const piso = lido!.pisos.find((p) => p.nivel === t.nivel)!, corpo = { fase: "detalhe", edificio_id: edificioId, imagens: emGrande(usadas, t.imagens), notas, plano: { ...planoDe(t, piso), rumo_cima: lido!.rumo_cima ?? 0 } };
+    const piso = lido!.pisos.find((p) => p.nivel === t.nivel)!, corpo = { fase: "detalhe", edificio_id: edificioId, imagens: emGrande(usadas, t.imagens), notas, guardar, plano: { ...planoDe(t, piso), rumo_cima: lido!.rumo_cima ?? 0 } };
     let porque: string | undefined;
     for (let vez = 0; vez < 2 && !parou; vez++) {
       try {
@@ -95,8 +98,11 @@ export async function pedirDesenho({ edificioId, imagens, notas, aoAndar, sinal 
     }
     return [{ trabalho: t, detalhe: null, porque: parou ?? porque }];
   }
-  await Promise.all(Array.from({ length: Math.min(AO_MESMO_TEMPO, fila.length) }, async () => {
-    for (let t = fila.shift(); t; t = fila.shift()) { dizer(t); feitos.push(...(await ver(t))); feitas++; dizer(t); }
+  let largar = () => {};
+  const primeira = new Promise<void>((ok) => { largar = ok; });
+  await Promise.all(Array.from({ length: Math.min(AO_MESMO_TEMPO, fila.length) }, async (_, i) => {
+    if (i) await Promise.race([primeira, new Promise((ok) => setTimeout(ok, espera))]);
+    for (let t = fila.shift(); t; t = fila.shift()) { dizer(t); try { feitos.push(...(await ver(t))); } finally { largar(); } feitas++; dizer(t); }
   }));
   return { lido: juntarDetalhe(lido, feitos), cortadas };
 }

@@ -57,7 +57,8 @@ const plano = z.object({
   portas: z.array(z.object({ de: curto, para: curto, x: metros, z: metros, larg: metros })).max(60),
   janelas: z.array(z.object({ sala: curto, lado: curto, x: metros, z: metros, larg: metros })).max(60),
 });
-const comum = { edificio_id: z.string().uuid(), notas: z.string().max(1500).default("") };
+// esforco: quanto o Claude pensa antes de responder (é o que mais custa). guardar: há mais pedidos iguais a seguir, vale a pena guardar as instruções.
+const comum = { edificio_id: z.string().uuid(), notas: z.string().max(1500).default(""), esforco: z.enum(["low", "medium"]).default("medium"), guardar: z.boolean().default(false) };
 const pedido = z.discriminatedUnion("fase", [
   z.object({ fase: z.literal("planta"), ...comum, imagens: z.array(imagem).min(1).max(MAX_IMAGENS) }),
   z.object({ fase: z.literal("detalhe"), ...comum, imagens: z.array(imagem).min(1).max(MAX_IMAGENS_DETALHE), plano }),
@@ -239,8 +240,9 @@ async function gerar(p: Pedido, nome: string, chave: string, sinal: AbortSignal)
       max_tokens: 32000,
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
-      system: q.sistema,
-      output_config: { effort: "medium", format: { type: "json_schema", schema: q.esquema } },
+      // as instruções são sempre as mesmas: guardadas uns minutos, a sala seguinte paga 5% delas em vez de as pagar outra vez por inteiro
+      system: [{ type: "text", text: q.sistema, ...(p.guardar ? { cache_control: { type: "ephemeral" } } : {}) }],
+      output_config: { effort: p.esforco, format: { type: "json_schema", schema: q.esquema } },
       messages: [{ role: "user", content: conteudo }],
     } as unknown as Anthropic.Beta.MessageCreateParamsStreaming, { signal: sinal }).finalMessage();
   } catch (e) {
@@ -252,7 +254,8 @@ async function gerar(p: Pedido, nome: string, chave: string, sinal: AbortSignal)
     throw e;
   }
   // para se saber quanto custa cada desenho: só números
-  console.log(`[${NOME}] ${p.fase}, ${p.imagens.length} imagens, ${msg.usage.input_tokens} tokens a entrar, ${msg.usage.output_tokens} a sair`);
+  const { input_tokens, output_tokens, cache_creation_input_tokens: guardados, cache_read_input_tokens: relidos } = msg.usage;
+  console.log(`[${NOME}] ${p.fase}, esforço ${p.esforco}, ${p.imagens.length} imagens, ${input_tokens} tokens a entrar, ${guardados ?? 0} guardados, ${relidos ?? 0} relidos, ${output_tokens} a sair`);
   const fim = msg.stop_reason as string | null;
   if (fim === "refusal") throw new ErroParaUtilizador("O Claude não aceitou estas imagens. Experimenta outras.", 422, `refusal: ${JSON.stringify(msg.stop_details ?? null)}`, { deVez: true });
   if (fim === "max_tokens") throw new ErroParaUtilizador(p.fase === "planta" ? "O edifício é grande demais para uma só vez. Faz um piso de cada vez." : "Há coisas a mais nestas salas para uma só vez.", 422, "max_tokens", { deVez: true, motivo: "grande" });

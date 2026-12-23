@@ -277,13 +277,14 @@ function repetidos(v: Vista, um: Posto, outro: Posto): Uint8Array {
   }
   return r;
 }
-/** Os `n` momentos que seguem (posições em `ms`, por ordem): de cada vez o que mostra mais do que ainda não vai em nenhum. O que ficou verde não se pode perder na escolha. Se sobrar lugar, os melhores dos outros. */
-export function escolherSemPerder<M extends Momento & { lido: Lido | null }>(ms: readonly M[], n: number): number[] {
-  if (ms.length <= n) return escolherMomentos(ms, n);
+/** A parte de uma imagem que tem de ser nova para valer a pena mandá-la, e as que cada divisão leva sempre (medir uma sala pede vê-la de mais do que um sítio). */
+const BASTA = 0.12, POR_DIVISAO = 4;
+/** Até `n` momentos que seguem (posições em `ms`, por ordem): de cada vez o que mostra mais do que ainda não vai em nenhum, e para quando já nenhum traz novidade. Cada imagem a mais paga-se: passar três vezes pelo mesmo sítio não pode custar três vezes. O que ficou verde não se pode perder na escolha. */
+export function escolherSemPerder<M extends Momento & { lido: Lido | null }>(ms: readonly M[], n: number, basta = BASTA): number[] {
   const ordem = [...ms].sort((a, b) => a.nitidez - b.nitidez), nota = new Map(ordem.map((m, i) => [m, 0.7 + (0.3 * i) / ordem.length])), ficam = new Set<number>();
   const ja = ms.map((m) => (m.lido ? new Uint8Array(GRELHA * GRELHA) : null)), falta: number[] = ms.map((m) => (m.lido ? 1 : 0));
   while (ficam.size < n) {
-    let melhor = -1, valor = 0.06;
+    let melhor = -1, valor = basta;
     ms.forEach((m, i) => { const x = falta[i]! * nota.get(m)!; if (x > valor && !ficam.has(i)) { valor = x; melhor = i; } });
     if (melhor < 0) break;
     ficam.add(melhor);
@@ -296,8 +297,13 @@ export function escolherSemPerder<M extends Momento & { lido: Lido | null }>(ms:
       falta[i] = Math.max(0, 1 - s / rep.length);
     });
   }
-  const resto = ms.map((_, i) => i).filter((i) => !ficam.has(i));
-  escolherMomentos(resto.map((i) => ms[i]!), n - ficam.size).forEach((k) => ficam.add(resto[k]!));
+  const juntar = (de: number[], quantos: number) => escolherMomentos(de.map((i) => ms[i]!), Math.min(quantos, n - ficam.size)).forEach((k) => ficam.add(de[k]!));
+  // o que não se conseguiu ler não se sabe se é repetido: segue, se couber
+  juntar(ms.map((_, i) => i).filter((i) => !ms[i]!.lido), n);
+  for (const d of new Set(ms.map((m) => m.lido?.onde))) {
+    const dela = ms.map((_, i) => i).filter((i) => ms[i]!.lido && ms[i]!.lido!.onde === d), tem = dela.filter((i) => ficam.has(i)).length;
+    if (tem < POR_DIVISAO) juntar(dela.filter((i) => !ficam.has(i)), POR_DIVISAO - tem);
+  }
   return [...ficam].sort((a, b) => a - b);
 }
 /** Guarda-se um momento: passa a estar todo lido. `desde`: como a imagem andou desde ele até agora (null: perdeu-se, e só fica verde quando se reconhecer). */

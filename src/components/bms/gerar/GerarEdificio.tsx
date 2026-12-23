@@ -85,7 +85,7 @@ function Janela({ edificioId, nome, negocioId, antiga, versao, substitui, semTab
     setErro(null); setAvisado(false); setAPreparar("A preparar as imagens…");
     try {
       const filmadas = gravacoes.flatMap((g) => g.imagens), lugares = Math.max(MAX_DESENHO - filmadas.length, PARA_FICHEIROS);
-      const escolhidas = ficheiros.length ? await prepararImagens(ficheiros, (a, b) => { if (vivo.current) setAPreparar(textoAPreparar(a, b)); }, lugares, espacoParaFicheiros(filmadas)) : { imagens: [], deFora: 0 };
+      const escolhidas = ficheiros.length ? await prepararImagens(ficheiros, (a, b) => { if (vivo.current) setAPreparar(textoAPreparar(a, b)); }, lugares, espacoParaFicheiros(filmadas), true) : { imagens: [], deFora: 0 };
       const daCamara = espalhar(filmadas, MAX_DESENHO - escolhidas.imagens.length, peso(escolhidas.imagens)), novas = { imagens: [...escolhidas.imagens, ...daCamara], deFora: escolhidas.deFora + filmadas.length - daCamara.length };
       // as de agora têm lugar garantido; as do cliente ocupam o resto
       const cabem = MAX_DESENHO - novas.imagens.length, antigas = comCliente && doCliente && cabem > 0 ? await doCliente.ler(cabem) : [];

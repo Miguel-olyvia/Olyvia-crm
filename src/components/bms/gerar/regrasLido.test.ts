@@ -83,12 +83,25 @@ describe("os que seguem para o 3D", () => {
     for (let k = 0; k < 20; k++) guardar(100 + (k % 3));
     for (let x = 120; x <= 740; x += 20) if (x % 160 === 100) guardar(x); else ver(v, parede(x));
     const vai = escolherSemPerder(ms, 6).map((i) => ms[i]!.x);
-    expect(vai).toHaveLength(6);
+    expect(vai.length).toBeGreaterThanOrEqual(3); expect(vai.length).toBeLessThanOrEqual(6);
     // o que foi visto vai de 100 a 1060, e cada imagem mostra 320: não pode ficar nenhum buraco
     const visto = new Set(vai.flatMap((x) => Array.from({ length: L / 20 }, (_, i) => Math.floor(x / 20) + i)));
     expect(Array.from({ length: 47 }, (_, i) => 5 + i).filter((q) => !visto.has(q)).length).toBeLessThanOrEqual(1);
     // a escolha antiga, só pelo tempo, dava quase todos os lugares a quem esteve parado
     expect(vai.filter((x) => x > 200).length).toBeGreaterThan(escolherMomentos(ms, 6).filter((i) => ms[i]!.x > 200).length - 1);
+  });
+  it("passar outra vez pelo mesmo sítio não se manda outra vez, mas cada divisão leva sempre algumas", () => {
+    const v = novaVista(L, A), ms: { t: number; nitidez: number; conteudo: number; luz: number; marca: Uint8Array; lido: Lido }[] = [];
+    let t = 0; const guardar = (x: number, onde = 1) => { const lido = ler(v, parede(x)); lido.onde = onde; ms.push({ t: t++, nitidez: 100, conteudo: 0.2, luz: 120, marca: new Uint8Array(144), lido }); };
+    // a mesma parede para lá e para cá, três vezes
+    for (let k = 0; k < 3; k++) { for (let x = 100; x <= 700; x += 40) guardar(x); for (let x = 700; x >= 100; x -= 40) guardar(x); }
+    const vai = escolherSemPerder(ms, 40);
+    expect(vai.length).toBeGreaterThanOrEqual(4); expect(vai.length).toBeLessThan(ms.length / 3);
+    // uma segunda divisão com quatro imagens quase iguais: seguem as quatro
+    for (let k = 0; k < 4; k++) guardar(900 + k, 2);
+    expect(escolherSemPerder(ms, 40).filter((i) => ms[i]!.lido.onde === 2)).toHaveLength(4);
+    // o que não se conseguiu ler segue sempre
+    expect(escolherSemPerder(ms.map((m, i) => (i === 7 ? { ...m, lido: null } : m)), 40)).toContain(7);
   });
   it("se cabem todos, vão todos", () => { const v = novaVista(L, A), m = { t: 0, nitidez: 1, conteudo: 0.2, luz: 100, marca: new Uint8Array(144), lido: ler(v, parede(1)) }; expect(escolherSemPerder([m], 5)).toEqual([0]); });
 });

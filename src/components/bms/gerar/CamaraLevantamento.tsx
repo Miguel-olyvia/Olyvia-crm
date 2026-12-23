@@ -8,7 +8,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Camera, Check, DoorOpen, Minus, Plus, ScanLine, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ALT_MEDIDA, LARG_MEDIDA, cinzento, medir, relogio, type Medida } from "./momentos";
-import { MAX_GRANDE, comLegenda, jpegAte, type ImagemPronta } from "./imagens";
+import { LADO_FOTOGRAMA, LADO_FOTOGRAMA_GRANDE, MAX_GRANDE, comLegenda, jpegAte, type ImagemPronta } from "./imagens";
 import { FATIAS, NOMES_DIVISAO, conselho, contornos, eNovo, encher, fatiasVistas, ladoQueFalta, legenda, nomeDaDivisao, rumoDaCamara, salaVista, viragem, volta, type Conselho, type Contornos, type Divisao } from "./regrasCamara";
 import { PARADO, escolherSemPerder, deOutraDivisao, juntarLido, juntarPassos, miniatura, novaVista, parteLida, passar, pontosDe, tamanhoDaGrelha, tirarLido, tonsGuardados, verAgora, type Lido, type Passagem, type Pontos, type Vista } from "./regrasLido";
 
@@ -89,7 +89,7 @@ export function CamaraLevantamento({ max, primeira = 1, pronta, fechar }: { max:
     const copia = document.createElement("canvas"); copia.width = g.width; copia.height = g.height; copia.getContext("2d")!.drawImage(g, 0, 0);
     porGuardar.current.push(new Promise<void>((ok) => copia.toBlob((blob) => {
       if (blob) monte.current.push({ ...c.m, divisao: c.divisao, blob, lido: k }); else { console.warn("[câmara] um momento não se conseguiu guardar"); if (k) tirarLido(c.vista, k); }
-      if (monte.current.length > NO_MONTE) { const ms = [...monte.current].sort((a, b) => a.t - b.t); monte.current = escolherSemPerder(ms, FICAM_NO_MONTE).map((i) => ms[i]!); }
+      if (monte.current.length > NO_MONTE) { const ms = [...monte.current].sort((a, b) => a.t - b.t); monte.current = escolherSemPerder(ms, FICAM_NO_MONTE, 0.02).map((i) => ms[i]!); }
       ok();
     }, "image/jpeg", 0.85)));
     setN((x) => x + 1);
@@ -210,9 +210,14 @@ export function CamaraLevantamento({ max, primeira = 1, pronta, fechar }: { max:
         // o nome da divisão pode ter sido dito depois
         const d = divisoes.find((x) => x.n === f.divisao.n) ?? f.divisao;
         // duas medidas: uma para a planta, com as imagens todas, e outra maior para ver cada sala de perto
-        const dito = legenda({ t: f.t, divisao: d, rumo: f.rumo, foto: f.foto }, inicio.current.hora), k = LADO_ENVIO / Math.max(c.width, c.height), p = document.createElement("canvas");
-        if (k < 1) { p.width = Math.round(c.width * k); p.height = Math.round(c.height * k); const g = p.getContext("2d")!; g.imageSmoothingQuality = "high"; g.drawImage(c, 0, 0, p.width, p.height); }
-        imagens.push({ origem: f.foto ? "foto" : "video", dados: jpegAte(comLegenda(k < 1 ? p : c, dito), 0.8, MAX_JPEG), ...(k < 1 ? { grande: jpegAte(comLegenda(c, dito), 0.82, MAX_GRANDE) } : {}) });
+        const dito = legenda({ t: f.t, divisao: d, rumo: f.rumo, foto: f.foto }, inicio.current.hora), em = (lado: number) => {
+          const k = lado / Math.max(c.width, c.height), p = document.createElement("canvas");
+          if (k >= 1) return c;
+          p.width = Math.round(c.width * k); p.height = Math.round(c.height * k);
+          const g = p.getContext("2d")!; g.imageSmoothingQuality = "high"; g.drawImage(c, 0, 0, p.width, p.height);
+          return p;
+        }, p = em(f.foto ? LADO_ENVIO : LADO_FOTOGRAMA);
+        imagens.push({ origem: f.foto ? "foto" : "video", dados: jpegAte(comLegenda(p, dito), 0.8, MAX_JPEG), ...(p !== c ? { grande: jpegAte(comLegenda(f.foto ? c : em(LADO_FOTOGRAMA_GRANDE), dito), 0.82, MAX_GRANDE) } : {}) });
       }
       if (vivo.current) pronta({ id: `${Date.now()}`, imagens, segundos: Math.round(filmado.current.total), ultima: divisoes[divisoes.length - 1]!.n, divisoes: new Set(ficam.map((f) => f.divisao.n)).size });
     } catch (e) { console.warn("[câmara] não se conseguiu preparar", e); if (vivo.current) { setErro("Não se conseguiu preparar as imagens. É concluir outra vez."); setFase("aberta"); } }
