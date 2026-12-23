@@ -1,5 +1,5 @@
 -- ============================================================================================================================
--- Teste: «CRM → Pessoas» das empresas BMG — migração 20270169200000 (bmg_ler_pessoas v3: organization_id por pessoa, campo_ganha
+-- Teste: «CRM → Pessoas» das empresas BMG — migração 20270169250000 (bmg_ler_pessoas v3: organization_id por pessoa, campo_ganha
 -- por ligação, ultimo_contacto por ligação a lead; o resto do jsonb igual à v2 = 20270169100000).
 -- Base: ramo RH (uetjghdkwbywbftedtth). NUNCA correr na produção (tzbfgwpckrfbqcolqxtm).
 -- Correr (com a migração já aplicada):

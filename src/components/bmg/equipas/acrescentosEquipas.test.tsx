@@ -69,7 +69,7 @@ describe("regras dos acrescentos", () => {
     expect(iniciais("Rui 2.º Costa")).toBe("RC");
     expect(iniciais("Élia (substituta) Sá")).toBe("ÉS");
     expect(iniciais("3M Portugal")).toBe("3P");
-    expect(iniciais("[DEMO]")).toBe("["); // sem palavras válidas: usa as originais
+    expect(iniciais("[DEMO]")).toBe("?"); // sem palavras válidas
     expect(iniciais("")).toBe("?");
   });
 

@@ -1,5 +1,5 @@
 -- ==============================================================================
--- 20270169200000 — BMG-Services, CRM → Pessoas: bmg_ler_pessoas v3 (só leitura; três campos novos)
+-- 20270169250000 — BMG-Services, CRM → Pessoas: bmg_ler_pessoas v3 (só leitura; três campos novos)
 -- ==============================================================================
 -- CREATE OR REPLACE de bmg_ler_pessoas a partir da definição VIVA (md5 do prosrc 858a88f62f1af12b12e0e4ca57f08fd8 = 20270169100000),
 -- mesma assinatura, SECURITY DEFINER, search_path '', STABLE; CREATE OR REPLACE mantém dono e privilégios. Só estes acréscimos:

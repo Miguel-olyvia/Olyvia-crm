@@ -82,6 +82,7 @@ describe("textos", () => {
     expect(textoQuando(serv({}))).toBe("Semanal · próxima 16/12");
     expect(textoQuando(serv({ tipo: "turno", dia_semana: 1, hora_inicio: "08:00", hora_fim: "16:00" }))).toBe("seg. 08:00–16:00");
     expect(textoQuando(serv({ tipo: "backlog", proxima: "2026-12-30" }))).toBe("prevista 30/12");
+    expect(textoQuando(serv({ tipo: "ocorrencia", proxima: "2026-12-19" }))).toBe("aberta a 19/12"); // a data de abertura, não um prazo
   });
 });
 

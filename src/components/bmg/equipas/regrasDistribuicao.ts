@@ -124,12 +124,12 @@ export function frequenciaCurta(dias: number | null | undefined): string {
 
 const dataCurta = (d: string | null | undefined): string => (d && /^\d{4}-\d{2}-\d{2}/.test(d) ? `${d.slice(8, 10)}/${d.slice(5, 7)}` : "");
 
-/** Quando acontece: «seg. 08:00–16:00», «Semanal · próxima 21/12», «até 30/12». */
+/** Quando acontece: «seg. 08:00–16:00», «Semanal · próxima 21/12», «até 30/12»; na ocorrência «aberta a 19/12». */
 export function textoQuando(s: Pick<ServicoEquipa, "tipo" | "dia_semana" | "hora_inicio" | "hora_fim" | "frequencia_dias" | "proxima">): string {
   if (s.tipo === "turno") return [diaSemanaCurto(s.dia_semana), s.hora_inicio && s.hora_fim ? `${s.hora_inicio.slice(0, 5)}–${s.hora_fim.slice(0, 5)}` : ""].filter(Boolean).join(" ");
   const quando = dataCurta(s.proxima);
   if (s.tipo === "limpeza") return [frequenciaCurta(s.frequencia_dias), quando ? `próxima ${quando}` : ""].filter(Boolean).join(" · ");
-  if (s.tipo === "ocorrencia") return quando ? `até ${quando}` : "";
+  if (s.tipo === "ocorrencia") return quando ? `aberta a ${quando}` : ""; // a data da ocorrência é a de abertura, não um prazo
   if (s.tipo === "backlog") return quando ? `prevista ${quando}` : "";
   return quando ? `até ${quando}` : "";
 }
