@@ -60,6 +60,7 @@ export function mensagemErro(e: unknown): string {
   if (m?.code === "23505") return "Já existe um registo igual.";
   if (m?.code === "23514" || m?.code === "22P02") return "Há um campo com um valor que não é aceite.";
   if (["42P01", "42703", "42883", "PGRST202", "PGRST204", "PGRST205"].includes(m?.code ?? "")) return "Esta parte ainda não está ligada à base: falta correr o SQL que a acompanha.";
+  if (/failed to fetch|networkerror|load failed/i.test(m?.message ?? "")) return "Parece que não há ligação à internet. É preciso tentar outra vez.";
   return m?.message ? `Erro: ${m.message}` : "Erro desconhecido.";
 }
 

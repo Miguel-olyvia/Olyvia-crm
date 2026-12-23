@@ -5,7 +5,7 @@ import { useEquipaPonto, useMeuPonto } from "@/hooks/bms/usePontoBms";
 import { useAgora } from "@/hooks/bms/usePulseBms";
 import { cn } from "@/lib/utils";
 import { CARTAO, TOM } from "../pecas";
-import { diaLisboa, horaLisboa } from "../tarefas/regrasTarefas";
+import { horaLisboa } from "../tarefas/regrasTarefas";
 import { TRATAR, entradaAberta, esquecida, horaCerta, situacaoPonto } from "./regrasPonto";
 
 /** O técnico vê se já marcou a entrada, e marca-a num toque. */
@@ -24,9 +24,9 @@ export function FaixaPonto() {
 
 /** Quantos estão a trabalhar agora e quantos precisam de atenção. */
 export function CartaoPonto() {
-  const relogio = useAgora(60_000), dia = diaLisboa(relogio), { data, dataUpdatedAt, error } = useEquipaPonto(dia);
+  const relogio = useAgora(60_000), { data, dataUpdatedAt, error } = useEquipaPonto(null);
   if (!data?.pode_ver || !data.pessoas.length) return error ? <section className={cn(CARTAO, "p-5 text-sm text-muted-foreground")}>Não foi possível ler o ponto.</section> : null;
-  const agora = horaCerta(relogio, data.agora, dataUpdatedAt), s = data.pessoas.map((p) => situacaoPonto(p, dia, agora)), trabalhar = s.filter((x) => x.estado === "a_trabalhar").length, tratar = s.filter((x) => TRATAR.includes(x.estado)).length;
+  const agora = horaCerta(relogio, data.agora, dataUpdatedAt), s = data.pessoas.map((p) => situacaoPonto(p, data.dia, agora)), trabalhar = s.filter((x) => x.estado === "a_trabalhar").length, tratar = s.filter((x) => TRATAR.includes(x.estado)).length;
   return (
     <Link to="/bmg/ponto" className={cn(CARTAO, "bms-entra bms-mola bms-levanta flex items-center gap-4 p-5")}>
       <span className={cn("grid h-12 w-12 shrink-0 place-items-center rounded-full", TOM[tratar ? "aviso" : "menta"])}><Clock3 className="h-5 w-5" aria-hidden="true" /></span>

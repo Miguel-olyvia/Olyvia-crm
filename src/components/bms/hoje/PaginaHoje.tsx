@@ -95,7 +95,7 @@ function Hoje() {
         acoes={<BotaoPrincipal onClick={() => setAberto({ que: "novo" })}><Plus className="h-5 w-5" aria-hidden="true" />Nova lead</BotaoPrincipal>}
       />
       {erro ? <ErroLeitura erro={erro} /> : null}
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_21rem]">
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_21rem]">
         <section aria-label="À tua espera" className="min-w-0 space-y-4">
           {aLer && !fila.length ? <Carregando texto="A ver o que há para hoje…" /> : fila.length ? (
             <>
@@ -114,7 +114,7 @@ function Hoje() {
             </div>
           )}
         </section>
-        <aside className="grid min-w-0 gap-4 md:grid-cols-2 xl:grid-cols-1">
+        <aside className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-1">
           <CartaoPipeline v={v} />
           <CartaoPonto />
           <CartaoTerreno tarefas={tarefas} agora={agora} aLer={proximas.isLoading || antigas.isLoading || aDecorrer.isLoading} erro={proximas.error ?? antigas.error ?? aDecorrer.error} />

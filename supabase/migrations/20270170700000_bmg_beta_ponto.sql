@@ -129,16 +129,17 @@ $function$;
 
 -- Escreve uma picagem do RH e refaz as horas dos dias em que ela mexe (num turno que passa a meia-noite são dois: p_par é a outra ponta).
 -- Se o RH recusar essas horas (já lá há um intervalo validado, ou uma falta), a picagem fica na mesma: ninguém deixa de poder sair.
+-- Devolve se as horas ficaram certas: quando não ficam, o ecrã di-lo.
 CREATE OR REPLACE FUNCTION public.bmg_beta_ponto_escrever(p_pessoa uuid, p_empresa uuid, p_sentido text, p_momento timestamptz,
   p_lat numeric, p_lng numeric, p_precisao integer, p_origem text, p_par timestamptz)
-RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $function$
 DECLARE
   v_fuso text := public.bmg_beta_ponto_fuso(p_empresa);
   v_dia  date := (p_momento AT TIME ZONE v_fuso)::date;
   v_hora time := (p_momento AT TIME ZONE v_fuso)::time;
   v_u    uuid;
-  v_id   uuid;
+  v_certas boolean := true;
   v_d    date;
 BEGIN
   SELECT u.id INTO v_u FROM public.anew_users u WHERE u.auth_user_id = (SELECT auth.uid()) AND u.deleted_at IS NULL LIMIT 1;
@@ -146,16 +147,16 @@ BEGIN
                                        latitude, longitude, precisao_metros, registado_por_anew_user_id, registado_por_pessoa_id, created_by)
   VALUES (p_pessoa, p_empresa, p_momento, v_dia, v_hora, p_sentido,
           (SELECT t.id FROM public.bmg_beta_ponto_turnos(p_pessoa, p_empresa, v_dia) t WHERE v_hora >= t.inicio AND v_hora < t.fim ORDER BY t.inicio LIMIT 1),
-          p_origem, p_lat, p_lng, p_precisao, v_u, public.hr_pessoa_do_utilizador((SELECT auth.uid()), p_empresa), v_u)
-  RETURNING id INTO v_id;
+          p_origem, p_lat, p_lng, p_precisao, v_u, public.hr_pessoa_do_utilizador((SELECT auth.uid()), p_empresa), v_u);
   FOR v_d IN SELECT DISTINCT x FROM unnest(ARRAY[v_dia, (p_par AT TIME ZONE v_fuso)::date]) x WHERE x IS NOT NULL ORDER BY x LOOP
     BEGIN
       PERFORM public.hr_picagens_consolidar(p_pessoa, p_empresa, v_d);
     EXCEPTION WHEN raise_exception OR check_violation OR unique_violation OR exclusion_violation THEN
+      v_certas := false;
       RAISE WARNING 'Ponto: a picagem ficou, mas as horas de % estão por acertar no RH: %', v_d, SQLERRM;
     END;
   END LOOP;
-  RETURN v_id;
+  RETURN v_certas;
 END;
 $function$;
 
@@ -211,6 +212,7 @@ DECLARE
   v_fuso    text;
   v_aberta  boolean;
   v_ok_pos  boolean;
+  v_certas  boolean;
 BEGIN
   IF p_sentido IS NULL OR p_sentido NOT IN ('entrada', 'saida') THEN
     RAISE EXCEPTION 'BMS603: marca-se uma entrada ou uma saída.' USING ERRCODE = '23514';
@@ -252,10 +254,10 @@ BEGIN
 
   -- uma posição só diz respeito a agora; o que vier estragado conta como «sem posição»
   v_ok_pos := p_momento IS NULL AND p_lat BETWEEN -90 AND 90 AND p_lng BETWEEN -180 AND 180;
-  PERFORM public.bmg_beta_ponto_escrever(eu.pessoa, eu.empresa, p_sentido, v_momento,
+  v_certas := public.bmg_beta_ponto_escrever(eu.pessoa, eu.empresa, p_sentido, v_momento,
     CASE WHEN v_ok_pos THEN p_lat END, CASE WHEN v_ok_pos THEN p_lng END, CASE WHEN v_ok_pos AND p_precisao BETWEEN 0 AND 100000 THEN p_precisao END,
     'app', CASE WHEN p_sentido = 'saida' THEN u.momento END);
-  RETURN public.bmg_beta_ponto_meu(p_org);
+  RETURN (public.bmg_beta_ponto_meu(p_org)::jsonb || jsonb_build_object('horas_por_acertar', NOT v_certas))::json;
 END;
 $function$;
 
@@ -307,25 +309,29 @@ BEGIN
                                      FROM public.v_hr_picagens_em_vigor q
                                     WHERE q.pessoa_id = p.id AND q.organization_id = p.organization_id AND q.data_local BETWEEN v_dia - 31 AND v_dia + 1
                                       AND (q.data_local >= v_dia - 1 OR (q.sentido = 'entrada' AND v_dia >= (now() AT TIME ZONE 'Europe/Lisbon')::date
-                                           AND NOT EXISTS (SELECT 1 FROM public.pessoas_picagens z WHERE z.pessoa_id = q.pessoa_id AND z.momento > q.momento)))), '[]'::json))
+                                           AND NOT EXISTS (SELECT 1 FROM public.v_hr_picagens_em_vigor z WHERE z.pessoa_id = q.pessoa_id AND z.momento > q.momento)))), '[]'::json))
              ORDER BY o.name, p.nome_completo)
       FROM public.pessoas p
       JOIN public.anew_organizations o ON o.id = p.organization_id
       LEFT JOIN public.hr_cargos c ON c.id = public.fn_rh_pessoa_cargo_vigente(p.id) AND c.organization_id = p.organization_id
-     WHERE p.organization_id = ANY (v_ve) AND p.deleted_at IS NULL AND p.estado_registo = 'activo'), '[]'::json));
+     WHERE p.organization_id = ANY (v_ve) AND p.deleted_at IS NULL AND p.estado_registo = 'activo'
+       -- os técnicos de fora sem conta não picam o ponto: não contam como quem falta
+       AND NOT (EXISTS (SELECT 1 FROM public.pessoas_vinculos w WHERE w.pessoa_id = p.id AND w.organization_id = p.organization_id AND w.tipo_contrato = 'prestacao_servicos' AND w.estado = 'activo' AND w.deleted_at IS NULL)
+                AND NOT EXISTS (SELECT 1 FROM public.pessoas_contas pc WHERE pc.pessoa_id = p.id AND pc.estado = 'activa' AND pc.revogada_em IS NULL))), '[]'::json));
 END;
 $function$;
 
 -- A empresa marca o que ficou por marcar a um colaborador. Fica escrito quem o fez (origem «manual_rh»). Para um período que falta
 -- inteiro, marca-se primeiro a entrada e depois a saída.
 CREATE OR REPLACE FUNCTION public.bmg_beta_ponto_acertar(p_org uuid, p_pessoa uuid, p_sentido text, p_momento timestamptz)
-RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
+RETURNS json LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $function$
 DECLARE
   v_uid     uuid := (SELECT auth.uid());
   v_empresa uuid;
   a         record;
   d         record;
+  v_certas  boolean;
 BEGIN
   IF v_uid IS NULL OR NOT public.bmg_beta_membro(p_org) THEN
     RAISE EXCEPTION 'BMS104: tem de entrar na Olyvia com a conta desta empresa.' USING ERRCODE = '42501';
@@ -351,8 +357,9 @@ BEGIN
   ELSIF (a.sentido IS NOT DISTINCT FROM 'entrada' AND a.momento > p_momento - interval '16 hours') OR (d.sentido IS NOT DISTINCT FROM 'entrada' AND d.momento < p_momento + interval '1 minute') THEN
     RAISE EXCEPTION 'BMS601: a essa hora já havia uma entrada marcada.' USING ERRCODE = '23514';
   END IF;
-  PERFORM public.bmg_beta_ponto_escrever(p_pessoa, v_empresa, p_sentido, p_momento, NULL, NULL, NULL, 'manual_rh',
+  v_certas := public.bmg_beta_ponto_escrever(p_pessoa, v_empresa, p_sentido, p_momento, NULL, NULL, NULL, 'manual_rh',
     CASE WHEN p_sentido = 'saida' THEN a.momento WHEN d.sentido = 'saida' AND d.momento <= p_momento + interval '16 hours' THEN d.momento END);
+  RETURN json_build_object('horas_por_acertar', NOT v_certas);
 END;
 $function$;
 

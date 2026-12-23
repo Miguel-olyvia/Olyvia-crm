@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { LocateFixed, LogIn, LogOut, MapPin, ShieldCheck } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { toast } from "@/hooks/use-toast";
 import { lerPosicao, usePicar, type PosicaoLida } from "@/hooks/bms/usePontoBms";
 import { cn } from "@/lib/utils";
 import { AJUDA_LOCALIZACAO, type ErroLocalizacao } from "../pulse/regrasPulse";
@@ -32,9 +33,11 @@ export function MeuPonto({ dados, agora }: { dados: Dados & { pessoa: NonNullabl
     if (ocupado) return;
     setALer(true); setSemPosicao(null);
     const r = await lerPosicao();
-    if (!montado.current) return;
-    setALer(false);
-    if ("ok" in r) marcar(r.ok); else setSemPosicao(r.erro);
+    // quem mudou de ecrã enquanto se lia a posição já tinha tocado no botão: marca-se na mesma, ou diz-se que não ficou
+    if (montado.current) setALer(false);
+    if ("ok" in r) marcar(r.ok);
+    else if (montado.current) setSemPosicao(r.erro);
+    else toast({ title: "O ponto não ficou marcado", description: `${PORQUE[r.erro]} Volta ao Ponto para o marcar.`, variant: "destructive" });
   }
 
   return (

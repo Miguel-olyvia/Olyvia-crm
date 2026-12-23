@@ -1,7 +1,7 @@
 // BMLar Beta (18/12/2026): o que os ecrãs da operação partilham (tarefas, técnicos, ficheiros e a escrita com aviso).
 // Contrato de dados em lib/bms/tiposOperacao.ts e docs/bmg-services/beta-operacao-contrato.md.
 // Todas as chaves de leitura começam por ["bms", org, …]: uma escrita com useEscreverBms refaz todas as leituras da empresa ativa.
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
 import { dbBms } from "@/lib/bms/ligacaoPortal";
@@ -69,20 +69,26 @@ export function useTecnicosBeta() {
 /**
  * Uma escrita (insert, update ou RPC) com aviso no fim e as leituras da empresa ativa refeitas.
  * `ok` é o texto do aviso (ou uma função do resultado); com `null` não avisa.
+ * `aoGravar`: para o que não pode ficar em dúvida (o ponto). Sem rede falha logo, em vez de ficar à espera e seguir mais tarde; mostra o
+ * resultado sem esperar pelas leituras; e se a resposta se perder pelo caminho, relê-se para ver o que ficou.
  */
-export function useEscreverBms<V, R>(fazer: (v: V, org: string) => Promise<R>, ok: string | null | ((r: R, v: V) => string)) {
+export function useEscreverBms<V, R>(fazer: (v: V, org: string) => Promise<R>, ok: string | null | ((r: R, v: V) => string), aoGravar?: (qc: QueryClient, org: string, r: R) => void) {
   const qc = useQueryClient();
   const org = useOrgAtivaBms();
   return useMutation<R, unknown, V>({
+    networkMode: aoGravar ? "always" : undefined,
     mutationFn: (v) => {
       if (!org) throw new Error("Sem empresa ativa.");
       return fazer(v, org);
     },
     onSuccess: async (r, v) => {
-      await qc.invalidateQueries({ queryKey: [CHAVE_BMS, org] });
+      if (aoGravar && org) aoGravar(qc, org, r);
+      const refeitas = qc.invalidateQueries({ queryKey: [CHAVE_BMS, org] });
+      if (!aoGravar) await refeitas;
       if (ok) toast({ title: typeof ok === "function" ? ok(r, v) : ok });
     },
     onError: (e) => {
+      if (aoGravar) void qc.invalidateQueries({ queryKey: [CHAVE_BMS, org] });
       toast({ title: "Não foi possível gravar", description: mensagemErro(e), variant: "destructive" });
     },
   });
