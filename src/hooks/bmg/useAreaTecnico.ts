@@ -13,6 +13,7 @@ import { useOrgAtiva } from "./escritaBmg";
 import { BUCKET_FOTOS, caminhoNovo, validarFicheiroFoto } from "./useFotos";
 import { carregarFotosOcorrencia } from "./useOcorrencias";
 import { ehSemConta } from "./tiposAreaTecnico";
+import { emPausa } from "@/components/bmg/tempo";
 import type {
   EstadoTarefaTecnico, LeituraMeuDia, PessoaAreaTecnico, ResultadoManutencaoFeita, TarefaTecnico,
 } from "./tiposAreaTecnico";
@@ -84,17 +85,19 @@ async function comFotos<R>(pessoa: Pick<PessoaAreaTecnico, "organization_id" | "
 
 /* ------------------------------------------------------------------ escrita otimista ------------------------------------------------------------------ */
 
-type Mudanca = Partial<Pick<TarefaTecnico, "estado" | "registo_id" | "feita_em" | "pode_anular" | "atraso" | "validacao" | "motivo_correcao">> & {
+type Mudanca = Partial<Pick<TarefaTecnico, "estado" | "registo_id" | "feita_em" | "pode_anular" | "atraso" | "validacao" | "motivo_correcao" | "tempo">> & {
+  /** Começou uma: a que estava a contar fica em pausa. */
+  soEsta?: boolean;
   ocorrenciaEstado?: "aberta" | "em_curso" | "resolvida";
 };
 
 /** Aplica a mudança à tarefa `chave` em todas as leituras do dia (pura, para os testes). */
 export function aplicarMudanca(l: LeituraMeuDia | undefined, chave: string, m: Mudanca): LeituraMeuDia | undefined {
   if (!l || ehSemConta(l)) return l;
-  const { ocorrenciaEstado, ...resto } = m;
+  const { ocorrenciaEstado, soEsta, ...resto } = m;
   return {
     ...l,
-    tarefas: l.tarefas.map((t) => (t.chave !== chave ? t : {
+    tarefas: l.tarefas.map((t) => (t.chave !== chave ? (soEsta && t.tempo?.a_contar_desde ? { ...t, tempo: emPausa(t.tempo) } : t) : {
       ...t, ...resto,
       ocorrencia: t.ocorrencia && ocorrenciaEstado ? { ...t.ocorrencia, estado: ocorrenciaEstado } : t.ocorrencia,
     })),
@@ -132,7 +135,36 @@ function useEscritaTecnico<V extends { tarefa: Pick<TarefaTecnico, "chave"> }, R
 
 const agoraIso = () => new Date().toISOString();
 
+/* 23/12: o tempo real. Começar é opcional; o servidor fecha o tempo quando a tarefa fica feita. */
+
+export interface VTempo {
+  tarefa: Pick<TarefaTecnico, "chave" | "tipo" | "ref_id" | "titulo" | "estado" | "tempo">;
+}
+
+/** «Comecei» e «Retomar»: uma tarefa a contar de cada vez. */
+export const useComecarTarefa = () =>
+  useEscritaTecnico((v: VTempo) => rpcBmg<void>("bmg_comecar_tarefa", { p_tipo: v.tarefa.tipo, p_ref: v.tarefa.ref_id }), {
+    mudanca: (v) => ({
+      soEsta: true, estado: v.tarefa.estado === "corrigir" ? "corrigir" : "em_curso",
+      tempo: { comecada_em: agoraIso(), segundos: 0, por_confirmar: false, ...v.tarefa.tempo, a_contar_desde: agoraIso() },
+    }),
+    ok: (_r, v) => `${v.tarefa.tempo ? "Retomada" : "Começada"}: ${v.tarefa.titulo}.`,
+  });
+
+export const usePausarTarefa = () =>
+  useEscritaTecnico((v: VTempo) => rpcBmg<void>("bmg_pausar_tarefa", { p_tipo: v.tarefa.tipo, p_ref: v.tarefa.ref_id }), {
+    mudanca: (v) => (v.tarefa.tempo ? { tempo: emPausa(v.tarefa.tempo) } : {}),
+    ok: (_r, v) => `Em pausa: ${v.tarefa.titulo}.`,
+  });
+
+/** O tempo escrito à mão na folha, antes de marcar como feita (null = fica o que a app contou). */
+async function gravarTempo(tarefa: Pick<TarefaTecnico, "ref_id"> & { tipo?: TarefaTecnico["tipo"] }, tipo: TarefaTecnico["tipo"], minutos: number | null | undefined): Promise<void> {
+  if (minutos != null) await rpcBmg<void>("bmg_corrigir_tempo", { p_tipo: tipo, p_ref: tarefa.ref_id, p_minutos: minutos });
+}
+
 export interface VLimpezaFeita {
+  /** O tempo corrigido por quem fez (null = o contado). */
+  tempoMin?: number | null;
   tarefa: Pick<TarefaTecnico, "chave" | "ref_id" | "titulo">;
   dia: string;
   pessoa: Pick<PessoaAreaTecnico, "organization_id" | "pessoa_id">;
@@ -141,15 +173,18 @@ export interface VLimpezaFeita {
 }
 
 export const useLimpezaFeitaTecnico = () =>
-  useEscritaTecnico((v: VLimpezaFeita) => comFotos(v.pessoa, v.ficheiros ?? [], (fotos) =>
-    rpcBmg<{ registo_id: string }>("bmg_limpeza_feita", {
+  useEscritaTecnico((v: VLimpezaFeita) => comFotos(v.pessoa, v.ficheiros ?? [], async (fotos) => {
+    await gravarTempo(v.tarefa, "limpeza", v.tempoMin);
+    return rpcBmg<{ registo_id: string }>("bmg_limpeza_feita", {
       p_tarefa: v.tarefa.ref_id, p_dia: v.dia, p_pessoa: null, p_nota: v.nota?.trim() || null, p_fotos: fotos,
-    })), {
+    });
+  }), {
     mudanca: () => ({ estado: "feita", feita_em: agoraIso(), atraso: false, validacao: "por_validar", motivo_correcao: null }),
     ok: (_r, v) => `Limpeza feita: ${v.tarefa.titulo}.`,
   });
 
 export interface VManutencaoFeita {
+  tempoMin?: number | null;
   tarefa: Pick<TarefaTecnico, "chave" | "ref_id" | "titulo" | "tipo">;
   dia: string;
   pessoa: Pick<PessoaAreaTecnico, "organization_id" | "pessoa_id">;
@@ -161,8 +196,9 @@ export interface VManutencaoFeita {
 }
 
 export const useManutencaoFeitaTecnico = () =>
-  useEscritaTecnico((v: VManutencaoFeita) => comFotos(v.pessoa, v.ficheiros ?? [], (fotos) =>
-    rpcBmg<ResultadoManutencaoFeita>("bmg_registar_manutencao_feita", {
+  useEscritaTecnico((v: VManutencaoFeita) => comFotos(v.pessoa, v.ficheiros ?? [], async (fotos) => {
+    await gravarTempo(v.tarefa, v.tarefa.tipo === "inspecao" ? "inspecao" : "revisao", v.tempoMin);
+    return rpcBmg<ResultadoManutencaoFeita>("bmg_registar_manutencao_feita", {
       p_tipo: v.tarefa.tipo === "inspecao" ? "inspecao" : "revisao",
       p_ref: v.tarefa.ref_id,
       p_resultado: v.resultado,
@@ -171,7 +207,8 @@ export const useManutencaoFeitaTecnico = () =>
       p_dia: v.dia,
       p_validade: v.tarefa.tipo === "inspecao" ? v.validade || null : null,
       p_anomalia_titulo: v.resultado === "anomalia" ? v.anomaliaTitulo?.trim() || null : null,
-    })), {
+    });
+  }), {
     mudanca: () => ({ estado: "feita", feita_em: agoraIso(), atraso: false, validacao: "por_validar", motivo_correcao: null }),
     ok: (r, v) => {
       const o = v.tarefa.tipo === "inspecao" ? "Inspeção registada" : "Revisão registada";
@@ -198,6 +235,7 @@ export const useAnularTarefaTecnico = () =>
   });
 
 export interface VEstadoOcorrencia {
+  tempoMin?: number | null;
   tarefa: Pick<TarefaTecnico, "chave" | "ref_id" | "titulo">;
   estado: "em_curso" | "resolvida";
   nota?: string | null;
@@ -218,6 +256,7 @@ async function juntarFotosOcorrencia(ocorrencia: string, ficheiros: readonly Fil
 export const useEstadoOcorrenciaTecnico = () =>
   useEscritaTecnico(async (v: VEstadoOcorrencia) => {
     await juntarFotosOcorrencia(v.tarefa.ref_id, v.ficheiros);
+    if (v.estado === "resolvida") await gravarTempo(v.tarefa, "ocorrencia", v.tempoMin);
     return rpcBmg<void>("bmg_mudar_estado_ocorrencia", { p_id: v.tarefa.ref_id, p_estado: v.estado, p_nota: v.nota?.trim() || null });
   }, {
     mudanca: (v) => ({ estado: ESTADO_TAREFA_OC[v.estado], ocorrenciaEstado: v.estado, ...(v.estado === "resolvida" ? { feita_em: agoraIso(), atraso: false, validacao: "por_validar" as const, motivo_correcao: null } : {}) }),

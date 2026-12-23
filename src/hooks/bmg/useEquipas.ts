@@ -22,7 +22,8 @@ export function useEquipas(orgEmpresa: string | null | undefined, ativo = true) 
 }
 
 /** A agenda da semana que contém `inicio` (YYYY-MM-DD). `orgEmpresa` null = todas as empresas onde vê as equipas. */
-export function useAgenda(orgEmpresa: string | null, inicio: string, ativo = true) {
+/** `aoVivo`: volta a ler a cada minuto, com o separador aberto (as tarefas em curso). */
+export function useAgenda(orgEmpresa: string | null, inicio: string, ativo = true, aoVivo = false) {
   const org = useOrgAtiva();
   const on = !!org && ativo;
   const q = useQuery({
@@ -30,6 +31,7 @@ export function useAgenda(orgEmpresa: string | null, inicio: string, ativo = tru
     enabled: on,
     ...opcoesLeitura,
     placeholderData: (anterior: LeituraAgenda | undefined) => anterior,
+    refetchInterval: aoVivo ? 60_000 : false,
     queryFn: () => rpcBmg<LeituraAgenda>("bmg_ler_agenda", { p_org: orgEmpresa, p_inicio: inicio }),
   });
   return estadoLeitura(q, on);

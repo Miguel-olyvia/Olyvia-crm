@@ -52,7 +52,7 @@ export function AgendaPagina() {
   const [ancora, setAncora] = useState(hojeLocal);
   const dataAncora = useMemo(() => paraData(ancora), [ancora]);
   const inicioPedido = useMemo(() => segundaDaSemana(0, dataAncora), [dataAncora]);
-  const { dados, carregando, emPreparacao, erro, recarregar } = useAgenda(orgEmpresa, inicioPedido);
+  const { dados, carregando, emPreparacao, erro, recarregar } = useAgenda(orgEmpresa, inicioPedido, true, true);
   const mover = useMoverBloco(orgEmpresa, inicioPedido);
 
   const [empresa, setEmpresa] = useState("");

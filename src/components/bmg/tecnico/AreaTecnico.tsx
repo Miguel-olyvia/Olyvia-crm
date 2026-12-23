@@ -7,13 +7,14 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ArrowRight, CalendarDays, Check, ChevronLeft, ChevronRight, Eye, HardHat, Loader2, RotateCcw, Sparkles, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { useEstadoOcorrenciaTecnico, useMeuDia } from "@/hooks/bmg/useAreaTecnico";
+import { useComecarTarefa, useEstadoOcorrenciaTecnico, useMeuDia, usePausarTarefa } from "@/hooks/bmg/useAreaTecnico";
 import { ehSemConta, type MeuDia, type TarefaTecnico } from "@/hooks/bmg/tiposAreaTecnico";
 import { Avatar, EmPreparacao, ErroLeitura } from "../pecas";
 import { FormEncomenda, FormVisita } from "../edificio/SeparadorConcierge";
 import { CartaoTarefa, ICONE_TIPO, idCartao } from "./CartaoTarefa";
 import { FolhaAnular, FolhaConcluirOcorrencia, FolhaFeita } from "./FolhasTarefa";
 import { PontoDoDia, usePonto } from "./PontoDoTurno";
+import { textoDuracao } from "../duracao";
 import { SeloValidacao } from "../validacao/SeloValidacao";
 import {
   COR_TIPO_TAREFA, ROTULO_TIPO_TAREFA, acoesDaTarefa, agruparTarefas, diaCurto, diasEntre, navegacaoDia, podeMarcarNoDia, resumoDoDia,
@@ -93,6 +94,8 @@ function ODia({ d, aAtualizar, irPara }: { d: MeuDia; aAtualizar: boolean; irPar
 function Corpo({ d, aAtualizar, irPara, setFolha }: { d: MeuDia; aAtualizar: boolean; irPara: (dia: string) => void; setFolha: (f: Folha | null) => void }) {
   const ponto = usePonto();
   const iniciar = useEstadoOcorrenciaTecnico();
+  const comecar = useComecarTarefa();
+  const pausar = usePausarTarefa();
   const ehHoje = d.dia === d.hoje;
   const porta = podeMarcarNoDia(d.dia, d.hoje);
   const g = useMemo(() => agruparTarefas(d.tarefas), [d.tarefas]);
@@ -104,13 +107,15 @@ function Corpo({ d, aAtualizar, irPara, setFolha }: { d: MeuDia; aAtualizar: boo
   const aoAcao = (a: AcaoPrincipal, t: TarefaTecnico) => {
     if (a === "ponto") ponto?.abrir();
     else if (a === "iniciar") iniciar.mutate({ tarefa: t, estado: "em_curso" });
+    else if (a === "comecar" || a === "retomar") comecar.mutate({ tarefa: t });
+    else if (a === "pausar") pausar.mutate({ tarefa: t });
     else if (a === "concluir") setFolha({ tipo: "concluir", t });
     else setFolha({ tipo: "feita", t });
   };
   const cartao = (t: TarefaTecnico) => (
     <li key={t.chave}>
       <CartaoTarefa t={t} acoes={acoesDaTarefa(t, d.permissoes, porta, ehHoje)} ponto={t.tipo === "turno" ? ponto : null} aoAcao={aoAcao}
-        ocupado={iniciar.isPending && iniciar.variables?.tarefa.chave === t.chave}
+        ocupado={[iniciar, comecar, pausar].some((m) => m.isPending && m.variables?.tarefa.chave === t.chave)}
         aoPortaria={(tipo, x) => { if (x.edificio_id) setFolha({ tipo, edificio: x.edificio_id }); }} />
     </li>
   );
@@ -194,7 +199,7 @@ function Corpo({ d, aAtualizar, irPara, setFolha }: { d: MeuDia; aAtualizar: boo
                   <span className="min-w-0 flex-1">
                     <span className="block text-[15px] font-medium">{t.titulo}</span>
                     <span className="block text-sm text-muted-foreground">
-                      {[ROTULO_TIPO_TAREFA[t.tipo], t.edificio_nome, t.feita_em ? `às ${new Date(t.feita_em).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" })}` : null].filter(Boolean).join(" · ")}
+                      {[ROTULO_TIPO_TAREFA[t.tipo], t.edificio_nome, t.feita_em ? `às ${new Date(t.feita_em).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" })}` : null, t.real_min ? `demorou ${textoDuracao(t.real_min)}` : null].filter(Boolean).join(" · ")}
                     </span>
                   </span>
                   <SeloValidacao v={t.validacao} curto className="mt-0.5 shrink-0" />

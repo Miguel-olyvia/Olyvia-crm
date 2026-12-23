@@ -35,6 +35,7 @@ import { cn } from "@/lib/utils";
 import { Avatar, ChipEmpresa, tomEmpresa, type TomEmpresa } from "../pecas";
 import { ROTULO_TIPO_BLOCO, destinoBloco } from "../equipas/regrasEquipas";
 import { CampoDuracao } from "../CampoDuracao";
+import { aContar, textoContado, textoEstadoTempo, useAgora as useAgoraTempo } from "../tempo";
 import { cargaPctSemana, erroDuracao, textoHorasDe, textoSemDuracao } from "../duracao";
 import { DetalheTarefa } from "./DetalheTarefa";
 import { cabecalhoDia, diaCurto } from "./regrasAgenda";
@@ -393,6 +394,7 @@ function descricao(b: BlocoAgendaF4, sobreposto: boolean): string {
     b.prioridade ? `prioridade ${ROTULO_PRIORIDADE[b.prioridade].toLowerCase()}` : null,
     b.atraso ? "em atraso" : null, sobreposto ? (eTarefa(b) ? "sobreposto a outra tarefa" : "sobreposto a outro turno") : null, b.ajustado ? "ajustado só neste dia" : null,
     (() => { const v = normalizarValidacao(b.validacao); return v ? `feita, ${ROTULO_VALIDACAO[v].toLowerCase()}` : null; })(),
+    b.tempo ? textoEstadoTempo(b.tempo).toLowerCase() : null,
     arrastavel(b) ? null : "fixo",
   ].filter(Boolean).join(" · ");
 }
@@ -404,6 +406,19 @@ function useArrastavel(b: BlocoAgendaF4, modo: Modo, desligado = false) {
   // O mesmo turno pode aparecer duas vezes (a parte depois da meia-noite, desligada): o id tem de ser único no DndContext.
   const d = useDraggable({ id: `${modo}|${chave}${desligado ? "|copia" : ""}`, data: { bloco: b, modo, chave } satisfies DadosArrasto, disabled: !pode });
   return { ...d, pode, chave };
+}
+
+/** «Em curso desde as 10:05 · 25 min de 1h30», a mexer sozinho. */
+function TempoNoChip({ b, className }: { b: BlocoAgendaF4; className?: string }) {
+  const corre = aContar(b.tempo);
+  const agora = useAgoraTempo(corre);
+  if (!b.tempo) return null;
+  return (
+    <span data-testid="agenda-em-curso" className={cn("truncate font-semibold tabular-nums", corre ? "text-[hsl(152_60%_28%)] dark:text-[hsl(150_55%_62%)]" : "text-muted-foreground", className)}>
+      {corre ? <i className="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-current align-middle motion-safe:animate-pulse" aria-hidden="true" /> : null}
+      {textoEstadoTempo(b.tempo)} · {textoContado(b.tempo, b.duracao_min, agora)}
+    </span>
+  );
 }
 
 /** O chip compacto de um bloco (faixa «Durante o dia» e sobreposição do arrasto). */
@@ -442,6 +457,7 @@ function ChipBloco({ b, cor, sobreposto, flutuante, fantasma, className }: {
             {b.prioridade === "alta" ? <span className="rounded-full px-1.5 py-px" style={{ background: "color-mix(in srgb, var(--bmg-bad) 12%, transparent)", color: "var(--bmg-bad)" }}>Alta</span> : null}
           </span>
         ) : null}
+        <TempoNoChip b={b} className="mt-0.5 block whitespace-normal text-[10.5px]" />
         <span className="mt-0.5 block truncate text-[10.5px] text-muted-foreground">{ondeBloco(b)}{b.atraso ? " · em atraso" : ""}</span>
       </span>
       {b.validacao ? <IconeValidacao v={b.validacao} tamanho={15} className="mt-px" /> : b.atraso ? <i className="mt-1 h-1.5 w-1.5 flex-none rounded-full" style={{ background: COR.atraso }} aria-hidden="true" /> : null}
@@ -647,7 +663,9 @@ function CelulaSemana({ ctx, pessoa, dia, blocos, segs, vagos = false, minutos =
   const semHora = blocos.filter((b) => !temHora(b) || eTarefa(b));
   const acima = minutos > 0 && capacidade !== null && minutos > capacidade;
   const LIMITE = 3;
-  const visiveis = aberta ? semHora : semHora.slice(0, LIMITE);
+  // 23/12: a que está em curso nunca fica escondida atrás do «+N mais»
+  const emCurso = semHora.filter((b) => b.tempo);
+  const visiveis = aberta ? semHora : [...emCurso, ...semHora.filter((b) => !b.tempo)].slice(0, Math.max(LIMITE, emCurso.length));
   const { faixa, total } = atribuirFaixas(segs);
   const eHoje = dia === ctx.hoje;
   const fantasma = a && isOver && valida && !origem ? a.bloco : null;
@@ -670,10 +688,10 @@ function CelulaSemana({ ctx, pessoa, dia, blocos, segs, vagos = false, minutos =
           <ChipBloco b={b} cor={corDe(b, ctx.empresaDe)} sobreposto={ctx.sobrepostos.has(chaveBloco(b))} />
         </BotaoBloco>
       ))}
-      {semHora.length > LIMITE ? (
+      {semHora.length > Math.max(LIMITE, emCurso.length) ? (
         <button type="button" onClick={() => setAberta((v) => !v)} aria-expanded={aberta}
           className="self-start rounded-full px-2 py-0.5 text-[11px] font-semibold text-[color:var(--bmg-a-t)] hover:bg-[color:var(--bmg-linha-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--bmg-a)]">
-          {aberta ? "Mostrar menos" : `+${semHora.length - LIMITE} mais`}
+          {aberta ? "Mostrar menos" : `+${semHora.length - Math.max(LIMITE, emCurso.length)} mais`}
         </button>
       ) : null}
       {fantasma ? <ChipBloco b={fantasma} cor={corDe(fantasma, ctx.empresaDe)} sobreposto={false} fantasma className="pointer-events-none" /> : null}
@@ -891,7 +909,7 @@ function BarraTarefa({ ctx, s, faixa }: { ctx: Contexto; s: Segmento<BlocoAgenda
           {sob ? <AlertTriangle className="h-3.5 w-3.5 flex-none text-[color:var(--bmg-bad)]" aria-hidden="true" /> : <Icone className="h-3.5 w-3.5 flex-none" style={{ color: cor }} aria-hidden="true" />}
           <span className="min-w-0 flex-1 leading-tight">
             <b className="block truncate text-[11.5px]">{b.titulo}</b>
-            <span className="block truncate text-[10px] tabular-nums text-muted-foreground">{horasTexto(b)} · {b.duracao_min ? duracaoTexto(b.duracao_min) : ""}{b.edificio_nome ? ` · ${b.edificio_nome}` : ""}</span>
+            {b.tempo ? <TempoNoChip b={b} className="block text-[10px]" /> : <span className="block truncate text-[10px] tabular-nums text-muted-foreground">{horasTexto(b)} · {b.duracao_min ? duracaoTexto(b.duracao_min) : ""}{b.edificio_nome ? ` · ${b.edificio_nome}` : ""}</span>}
           </span>
           {b.validacao ? <IconeValidacao v={b.validacao} tamanho={15} /> : null}
         </span>
@@ -1014,7 +1032,7 @@ function ConteudoPainel({ b, proposta, pessoas, sobreposto, aoGuardar }: {
         <dd className="tabular-nums">{i ? <>{minParaHhmm(i.ini)}–{minParaHhmm(i.fim)} · {duracaoTexto(i.fim - i.ini)}{i.fim > MIN_DIA ? <small className="block text-muted-foreground">Termina no dia seguinte</small> : null}</> : tarefa ? <>Durante o dia · {semDuracao(b) ? <span className="text-muted-foreground">sem duração</span> : duracaoTexto(b.duracao_min!)}</> : "Durante o dia"}</dd>
       </dl>
 
-      <DetalheTarefa b={b} />
+      <DetalheTarefa b={b} previsto={duracao} aoUsar={e.horas ? setDuracao : undefined} />
 
       <section aria-labelledby="mudar-bloco" className="space-y-3">
         <h3 id="mudar-bloco" className="text-sm font-semibold">Mudar na agenda</h3>

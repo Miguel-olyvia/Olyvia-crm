@@ -35,6 +35,10 @@ export interface ItemPorValidar {
   validado_por_nome: string | null;
   validado_em: string | null;
   horas_espera: number | null;
+  /** 23/12: a duração prevista e o tempo real (null = não começou pela app, ou por confirmar). */
+  previsto_min?: number | null;
+  real_min?: number | null;
+  tempo_por_confirmar?: boolean | null;
   supervisor_nome: string | null;
   sou_supervisor: boolean | null;
 }

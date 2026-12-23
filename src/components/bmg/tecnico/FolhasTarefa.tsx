@@ -19,6 +19,7 @@ import type { PessoaAreaTecnico, TarefaTecnico } from "@/hooks/bmg/tiposAreaTecn
 import { MaterialOcorrencia } from "../ocorrencias/MaterialOcorrencia";
 import { JuntarFotos } from "./JuntarFotos";
 import { ROTULO_TIPO_TAREFA } from "./regrasAreaTecnico";
+import { CampoTempoReal, erroTempoReal, tempoInicial } from "./TempoDaTarefa";
 
 const RAPIDAS: Record<string, string[]> = {
   limpeza: ["Tudo limpo.", "Faltam consumíveis.", "Lixo recolhido."],
@@ -59,6 +60,13 @@ function Nota({ tipo, valor, aoMudar, rotulo = "Nota", placeholder }: { tipo: st
   );
 }
 
+/** O tempo real na folha: abre com o que a app contou e só vai para o servidor se a pessoa o corrigir. */
+function useTempoReal(t: TarefaTecnico) {
+  const [valor, setValor] = useState(() => tempoInicial(t));
+  const [mudou, setMudou] = useState(false);
+  return { valor, aoMudar: (m: number | null) => { setValor(m); setMudou(true); }, erro: mudou ? erroTempoReal(valor) : undefined, corrigido: mudou ? valor : null };
+}
+
 const descricaoDe = (t: TarefaTecnico) => [t.edificio_nome, t.espaco].filter(Boolean).join(" · ") || undefined;
 
 /* ------------------------------------------------------------------ Feita: limpeza, revisão, inspeção ------------------------------------------------------------------ */
@@ -74,14 +82,16 @@ export function FolhaFeita({ t, dia, pessoa, aoFechar }: { t: TarefaTecnico; dia
   const [validade, setValidade] = useState("");
   const [erro, setErro] = useState("");
   const [erroVal, setErroVal] = useState("");
+  const tempo = useTempoReal(t);
   const idAnom = useId(), idVal = useId();
 
   const gravar = () => {
     if (ehManut && resultado === "anomalia" && !anomalia.trim()) { setErro("Diga numa frase qual é a anomalia."); return; }
     if (t.tipo === "inspecao" && validade && validade <= dia) { setErroVal("A nova validade tem de ser depois do dia da inspeção."); return; }
+    if (tempo.erro) return;
     setErro(""); setErroVal("");
-    if (ehManut) manut.mutate({ tarefa: t, dia, pessoa, resultado, anomaliaTitulo: anomalia, nota, validade: validade || null, ficheiros: fotos });
-    else limpeza.mutate({ tarefa: t, dia, pessoa, nota, ficheiros: fotos });
+    if (ehManut) manut.mutate({ tarefa: t, dia, pessoa, resultado, anomaliaTitulo: anomalia, nota, validade: validade || null, ficheiros: fotos, tempoMin: tempo.corrigido });
+    else limpeza.mutate({ tarefa: t, dia, pessoa, nota, ficheiros: fotos, tempoMin: tempo.corrigido });
     aoFechar();
   };
 
@@ -119,6 +129,7 @@ export function FolhaFeita({ t, dia, pessoa, aoFechar }: { t: TarefaTecnico; dia
           {erroVal ? <p role="alert" className="mt-1 text-sm font-medium text-destructive">{erroVal}</p> : null}
         </div>
       )}
+      <CampoTempoReal t={t} valor={tempo.valor} aoMudar={tempo.aoMudar} erro={tempo.erro} />
       <Nota tipo={t.tipo} valor={nota} aoMudar={setNota} />
       <JuntarFotos titulo={t.titulo} ficheiros={fotos} aoMudar={setFotos} />
       <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
@@ -140,9 +151,11 @@ export function FolhaConcluirOcorrencia({ t, aoFechar }: { t: TarefaTecnico; aoF
   // estiver disponível para esta conta, a secção não aparece (o material regista-se na ficha da ocorrência).
   const det = useOcorrencia(t.ref_id);
   const o = det.detalhe?.ocorrencia;
+  const tempo = useTempoReal(t);
 
   return (
     <Folha aberta aoFechar={aoFechar} titulo={<>Concluir · {t.titulo}</>} descricao={descricaoDe(t)}>
+      <CampoTempoReal t={t} valor={tempo.valor} aoMudar={tempo.aoMudar} erro={tempo.erro} />
       <Nota tipo="ocorrencia" valor={nota} aoMudar={setNota} rotulo="O que foi feito" placeholder="Ex.: substituí o disjuntor do quadro do piso 2." />
       <JuntarFotos titulo={t.titulo} ficheiros={fotos} aoMudar={setFotos} />
       {o ? (
@@ -155,7 +168,7 @@ export function FolhaConcluirOcorrencia({ t, aoFechar }: { t: TarefaTecnico; aoF
         <Button type="button" variant="outline" size="lg" className="min-h-12" disabled={!nota.trim() && !fotos.length}
           onClick={() => { notaOc.mutate({ tarefa: t, nota, ficheiros: fotos }); aoFechar(); }}>Guardar sem concluir</Button>
         <Button type="button" size="lg" className="min-h-12"
-          onClick={() => { estado.mutate({ tarefa: t, estado: "resolvida", nota, ficheiros: fotos }); aoFechar(); }}>
+          onClick={() => { if (tempo.erro) return; estado.mutate({ tarefa: t, estado: "resolvida", nota, ficheiros: fotos, tempoMin: tempo.corrigido }); aoFechar(); }}>
           <Check className="mr-2 h-4 w-4" aria-hidden="true" />Concluir a ocorrência
         </Button>
       </div>

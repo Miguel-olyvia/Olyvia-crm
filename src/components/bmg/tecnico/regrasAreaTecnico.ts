@@ -86,7 +86,8 @@ export function agruparTarefas(tarefas: readonly TarefaTecnico[]): GruposTarefas
 export function tarefaAgora(g: GruposTarefas): { t: TarefaTecnico; depois: number } | null {
   const fila = [...(g.corrigir ?? []), ...g.atrasadas, ...g.doDia];
   if (!fila.length) return null;
-  const t = g.corrigir?.[0] ?? g.atrasadas[0] ?? fila.find((x) => x.estado === "em_curso") ?? fila[0]!;
+  // 23/12: a que está a contar é sempre a de agora
+  const t = fila.find((x) => x.tempo?.a_contar_desde) ?? g.corrigir?.[0] ?? g.atrasadas[0] ?? fila.find((x) => x.estado === "em_curso") ?? fila[0]!;
   return { t, depois: fila.length - 1 };
 }
 
@@ -158,11 +159,13 @@ export function diaCurto(dia: string): { letra: string; n: number } {
 
 /* ------------------------------------------------------------------ ações ------------------------------------------------------------------ */
 
-export type AcaoPrincipal = "feita" | "iniciar" | "concluir" | "ponto";
+export type AcaoPrincipal = "feita" | "iniciar" | "concluir" | "ponto" | "comecar" | "retomar" | "pausar";
 
 export interface AcoesTarefa {
   /** O botão principal do cartão (null = nenhum). */
   principal: AcaoPrincipal | null;
+  /** 23/12: o segundo botão (o tempo: pausar, retomar; ou marcar logo como feita). */
+  segunda?: AcaoPrincipal;
   /** Porque não há (ou está desativado) o principal. */
   porque: string;
   /** Mostrar «Anular» (só nas feitas com pode_anular e no dia que ainda se marca). */
@@ -171,11 +174,11 @@ export interface AcoesTarefa {
   portaria: boolean;
 }
 
-const ROTULO_ACAO: Record<AcaoPrincipal, string> = { feita: "Feita", iniciar: "Iniciar", concluir: "Concluir", ponto: "Entrar / Sair" };
+const ROTULO_ACAO: Record<AcaoPrincipal, string> = { feita: "Feita", iniciar: "Iniciar", concluir: "Concluir", ponto: "Entrar / Sair", comecar: "Comecei", retomar: "Retomar", pausar: "Pausar" };
 export const rotuloAcao = (a: AcaoPrincipal) => ROTULO_ACAO[a];
 
 /** O que cada tipo de tarefa permite a quem a vê, no dia `porta`. */
-export function acoesDaTarefa(t: Pick<TarefaTecnico, "tipo" | "estado" | "pode_anular" | "registo_id" | "ocorrencia">, perm: PermissoesAreaTecnico, porta: PortaDia, ehHoje: boolean): AcoesTarefa {
+export function acoesDaTarefa(t: Pick<TarefaTecnico, "tipo" | "estado" | "pode_anular" | "registo_id" | "ocorrencia" | "tempo">, perm: PermissoesAreaTecnico, porta: PortaDia, ehHoje: boolean): AcoesTarefa {
   const nada = (porque: string): AcoesTarefa => ({ principal: null, porque, anular: false, portaria: false });
   if (t.tipo === "turno") {
     // o ponto e a portaria são de agora: só no próprio dia
@@ -187,17 +190,25 @@ export function acoesDaTarefa(t: Pick<TarefaTecnico, "tipo" | "estado" | "pode_a
     return { principal: null, porque: "", anular, portaria: false };
   }
   if (!porta.marcar) return nada(porta.porque);
-  if (t.tipo === "limpeza") return perm.limpeza_registar ? { principal: "feita", porque: "", anular: false, portaria: false } : nada("Sem permissão para registar limpezas.");
+  // 23/12: o tempo conta-se só no próprio dia; começar é opcional (um servidor sem `tempo` fica como antes)
+  const comTempo = (feita: "feita" | "concluir"): AcoesTarefa => {
+    const a = { principal: feita as AcaoPrincipal, porque: "", anular: false, portaria: false };
+    if (!ehHoje || t.tempo === undefined) return a;
+    if (t.tempo?.a_contar_desde) return { ...a, segunda: "pausar" };
+    const outra: AcaoPrincipal = t.tempo ? "retomar" : "comecar";
+    return feita === "concluir" ? { ...a, segunda: outra } : { ...a, principal: outra, segunda: feita };
+  };
+  if (t.tipo === "limpeza") return perm.limpeza_registar ? comTempo("feita") : nada("Sem permissão para registar limpezas.");
   if (t.tipo === "revisao" || t.tipo === "inspecao") {
-    return perm.manutencao_registar ? { principal: "feita", porque: "", anular: false, portaria: false } : nada("Sem permissão para registar revisões e inspeções.");
+    return perm.manutencao_registar ? comTempo("feita") : nada("Sem permissão para registar revisões e inspeções.");
   }
   // ocorrência
   if (!perm.ocorrencias_executar) return nada("Sem permissão para executar ocorrências.");
   const e = t.ocorrencia?.estado ?? (t.estado === "em_curso" ? "em_curso" : "aberta");
   // 18/12: a ocorrência devolvida para correção volta a poder ser concluída
-  if (t.estado === "corrigir") return { principal: "concluir", porque: "", anular: false, portaria: false };
+  if (t.estado === "corrigir") return comTempo("concluir");
   if (e === "resolvida") return nada("A ocorrência já está resolvida.");
-  return { principal: e === "em_curso" ? "concluir" : "iniciar", porque: "", anular: false, portaria: false };
+  return e === "em_curso" ? comTempo("concluir") : { principal: "iniciar", porque: "", anular: false, portaria: false };
 }
 
 /* ------------------------------------------------------------------ ligações ------------------------------------------------------------------ */

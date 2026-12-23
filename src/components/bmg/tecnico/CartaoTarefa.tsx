@@ -2,7 +2,7 @@
 // (ícone, horas, estado, atraso), o edifício e o espaço, as pílulas Mapa (Google Maps com a morada) e Ligar (os contactos), os
 // detalhes (ocorrência: número, prioridade, SLA e descrição; equipamento) e um só botão principal (o que o tipo permite).
 import {
-  AlertTriangle, ArrowRight, Building2, Camera, Check, ClipboardCheck, DoorOpen, LogIn, LogOut, MapPin, Package, Phone, Play, RotateCcw, Sparkles,
+  AlertTriangle, ArrowRight, Building2, Camera, Check, ClipboardCheck, DoorOpen, LogIn, LogOut, MapPin, Package, Pause, Phone, Play, RotateCcw, Sparkles,
   TriangleAlert, UserRound, Wrench, type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,8 @@ import { ROTULO_PRIORIDADE, ROTULO_TIPO_OCORRENCIA } from "@/hooks/bmg/tipos";
 import type { EstadoTarefaTecnico, TarefaTecnico, TipoTarefaTecnico } from "@/hooks/bmg/tiposAreaTecnico";
 import { SeloEstadoOc } from "../ocorrencias/EstadoEmLinha";
 import { EstadoDoPonto, type EstadoPonto } from "./PontoDoTurno";
+import { TempoDoCartao } from "./TempoDaTarefa";
+import { textoDuracao } from "../duracao";
 import { SeloValidacao } from "../validacao/SeloValidacao";
 import { COR_TIPO_TAREFA, ROTULO_TIPO_TAREFA, horasDaTarefa, tituloComNumero, textoSla, urlMapa, urlTelefone, type AcaoPrincipal, type AcoesTarefa } from "./regrasAreaTecnico";
 
@@ -39,6 +41,16 @@ export interface PropsCartao {
   ocupado?: boolean;
 }
 
+/** O texto e o ícone de cada ação. Com o tempo começado, «Feita» diz-se «Terminei». */
+function botaoDe(a: AcaoPrincipal, t: Pick<TarefaTecnico, "tempo">): readonly [string, LucideIcon] {
+  if (a === "iniciar") return ["Iniciar", Play];
+  if (a === "comecar") return ["Comecei", Play];
+  if (a === "retomar") return ["Retomar", Play];
+  if (a === "pausar") return ["Pausar", Pause];
+  if (a === "concluir") return ["Concluir", Check];
+  return [t.tempo ? "Terminei" : "Feita", Check];
+}
+
 function BotaoPrincipal({ a, t, ponto, ocupado, aoAcao }: { a: AcaoPrincipal } & Pick<PropsCartao, "t" | "ponto" | "ocupado" | "aoAcao">) {
   if (a === "ponto") {
     const entrada = (ponto?.sentido ?? "entrada") === "entrada";
@@ -49,10 +61,19 @@ function BotaoPrincipal({ a, t, ponto, ocupado, aoAcao }: { a: AcaoPrincipal } &
       </Button>
     );
   }
-  const [rot, I] = a === "iniciar" ? ["Iniciar", Play] as const : a === "concluir" ? ["Concluir", Check] as const : ["Feita", Check] as const;
+  const [rot, I] = botaoDe(a, t);
   return (
     <Button type="button" size="lg" data-acao="" className="min-h-12 w-full text-base" disabled={ocupado} onClick={() => aoAcao(a, t)}>
       <I className="mr-2 h-5 w-5" aria-hidden="true" />{rot}{a === "iniciar" ? <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" /> : null}
+    </Button>
+  );
+}
+
+function BotaoSegundo({ a, t, ocupado, aoAcao }: { a: AcaoPrincipal } & Pick<PropsCartao, "t" | "ocupado" | "aoAcao">) {
+  const [rot, I] = botaoDe(a, t);
+  return (
+    <Button type="button" variant="outline" size="lg" className="min-h-12 w-full text-base" disabled={ocupado} onClick={() => aoAcao(a, t)}>
+      <I className="mr-2 h-5 w-5" aria-hidden="true" />{rot}
     </Button>
   );
 }
@@ -78,7 +99,7 @@ export function CartaoTarefa({ t, acoes, ponto, aoAcao, aoPortaria, ocupado }: P
             <Icone className="h-4 w-4" aria-hidden="true" />{ROTULO_TIPO_TAREFA[t.tipo]}{horas ? <> · <span className="tabular-nums">{horas}</span></> : null}
             {t.atraso && t.estado !== "feita" ? <b className="ml-1 rounded bg-white px-1.5 text-xs font-semibold text-amber-900">em atraso</b> : null}
           </p>
-          <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-semibold shadow-sm", TOM_ESTADO[t.estado])}>{ROTULO_ESTADO[t.estado]}</span>
+          <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-semibold shadow-sm", TOM_ESTADO[t.estado])}>{t.estado === "em_curso" && t.tempo && !t.tempo.a_contar_desde ? "Em pausa" : ROTULO_ESTADO[t.estado]}</span>
         </div>
         <h3 className="mt-1 text-xl font-semibold leading-snug tracking-tight">{tt.numero ? <span className="font-medium text-white/80">{tt.numero} · </span> : null}{tt.titulo}</h3>
         {onde ? <p className="mt-0.5 flex items-center gap-1.5 text-[15px] text-white/90"><Building2 className="h-4 w-4 shrink-0" aria-hidden="true" />{onde}</p> : null}
@@ -131,16 +152,21 @@ export function CartaoTarefa({ t, acoes, ponto, aoAcao, aoPortaria, ocupado }: P
 
         {t.tipo === "turno" && ponto ? <EstadoDoPonto p={ponto} /> : null}
 
+        <TempoDoCartao t={t} />
+
         {t.estado === "feita" ? (
           <p className="flex items-center gap-2 rounded-xl bg-success/[0.08] px-3 py-2.5 text-[15px] text-success">
-            <Check className="h-5 w-5 shrink-0" aria-hidden="true" />Feita{t.feita_em ? ` às ${new Date(t.feita_em).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" })}` : ""}
+            <Check className="h-5 w-5 shrink-0" aria-hidden="true" />Feita{t.feita_em ? ` às ${new Date(t.feita_em).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" })}` : ""}{t.real_min ? ` · demorou ${textoDuracao(t.real_min)}` : ""}
             {t.fotos.length ? <span className="ml-auto inline-flex items-center gap-1 text-sm text-muted-foreground"><Camera className="h-3.5 w-3.5" aria-hidden="true" />{t.fotos.length}</span> : null}
             <SeloValidacao v={t.validacao} className={t.fotos.length ? undefined : "ml-auto"} />
           </p>
         ) : null}
 
         {acoes.principal ? (
-          <BotaoPrincipal a={acoes.principal} t={t} ponto={ponto} ocupado={ocupado} aoAcao={aoAcao} />
+          <div className="space-y-2">
+            <BotaoPrincipal a={acoes.principal} t={t} ponto={ponto} ocupado={ocupado} aoAcao={aoAcao} />
+            {acoes.segunda ? <BotaoSegundo a={acoes.segunda} t={t} ocupado={ocupado} aoAcao={aoAcao} /> : null}
+          </div>
         ) : acoes.porque && t.estado !== "feita" ? (
           <p className="text-sm text-muted-foreground">{acoes.porque}</p>
         ) : null}

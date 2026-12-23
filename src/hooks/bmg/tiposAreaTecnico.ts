@@ -28,6 +28,17 @@ export interface EquipamentoDaTarefa {
   marca: string | null;
 }
 
+/** 23/12: o tempo real de uma tarefa começada e ainda por terminar. */
+export interface TempoTarefa {
+  comecada_em: string;
+  /** Segundos já contados, sem o troço que está a correr. */
+  segundos: number;
+  /** null = em pausa. */
+  a_contar_desde: string | null;
+  /** Ficou aberta mais de 12 h: esse troço não conta. */
+  por_confirmar: boolean;
+}
+
 export interface TarefaTecnico {
   /** Única no dia (tipo + ref + dia). */
   chave: string;
@@ -56,6 +67,10 @@ export interface TarefaTecnico {
   /** 18/12 (validação, opcionais): o estado da validação do registo feito e, se devolvido, o motivo. */
   validacao?: EstadoValidacao | "corrigir" | null;
   motivo_correcao?: string | null;
+  /** 23/12: a duração prevista, o tempo a contar (null = não começou; ausente = servidor antigo) e, na feita, o tempo real. */
+  duracao_min?: number | null;
+  tempo?: TempoTarefa | null;
+  real_min?: number | null;
 }
 
 export interface PessoaAreaTecnico {

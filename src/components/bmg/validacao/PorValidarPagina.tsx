@@ -10,9 +10,10 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import {
-  AlarmClock, Building2, Check, CheckCheck, ClipboardCheck, Hourglass, Keyboard, RotateCcw, ShieldCheck, Sparkles, TriangleAlert, UserRound,
+  AlarmClock, Building2, Check, CheckCheck, ClipboardCheck, Hourglass, Keyboard, RotateCcw, ShieldCheck, Sparkles, Timer, TriangleAlert, UserRound,
   Wrench, X, type LucideIcon,
 } from "lucide-react";
+import { textoPrevistoReal } from "../tempo";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -306,6 +307,9 @@ function CartaoValidacao({ i, indice, modo, sep, ativo, selecionado, refEl, aoFo
           {i.resultado === "ok" ? <span className="bmg-chip sla-bom"><Check className="h-3.5 w-3.5" aria-hidden="true" />Sem anomalias</span> : null}
         </div>
 
+        {textoPrevistoReal(i) ? (
+          <p className="flex items-center gap-1.5 text-sm tabular-nums" data-testid="previsto-real"><Timer className="h-4 w-4 text-muted-foreground" aria-hidden="true" />{textoPrevistoReal(i)}</p>
+        ) : null}
         {anomalia ? (
           <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#c4224a]/30 bg-[#c4224a]/[0.07] px-3 py-2 text-sm" role="note">
             <TriangleAlert className="h-4 w-4 flex-none text-[#c4224a]" aria-hidden="true" />

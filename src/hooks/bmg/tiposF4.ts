@@ -2,6 +2,7 @@
 // à mão a partir das migrações 20270164010000…040000 (bmg_ler_limpeza, bmg_ler_consumiveis, bmg_ler_concierge, bmg_ler_fm,
 // bmg_ler_equipas, bmg_ler_agenda, bmg_ler_operacao_carteira). Datas «YYYY-MM-DD», instantes em ISO, horas «HH:MM».
 
+import type { TempoTarefa } from "./tiposAreaTecnico";
 import type { EstadoValidacao, UltimoRegisto } from "./tiposValidacao";
 
 /* ------------------------------------------------------------------ limpeza ------------------------------------------------------------------ */
@@ -402,6 +403,8 @@ export interface BlocoAgendaF4 {
   /** A zona do edifício e a prioridade (ocorrência e backlog FM). */
   espaco?: string | null;
   prioridade?: "alta" | "media" | "baixa" | null;
+  /** 23/12: a tarefa começada pela pessoa do bloco e ainda por terminar. */
+  tempo?: TempoTarefa | null;
 }
 
 /** bmg_ler_bloco: o detalhe de uma tarefa da agenda. Cada tipo traz só os campos que tem. */
@@ -432,6 +435,11 @@ export interface DetalheBloco {
   sla_limite?: string | null;
   acesso_notas?: string | null;
   fotos?: string[];
+  /** 23/12: o tempo a contar (e de quem), o da última vez e o habitual (mediana de 3 a 10 vezes; só a quem gere). */
+  tempo?: (TempoTarefa & { pessoa?: string | null }) | null;
+  ultimo_real_min?: number | null;
+  habitual_min?: number | null;
+  habitual_n?: number | null;
 }
 
 export interface PessoaAgendaF4 {
