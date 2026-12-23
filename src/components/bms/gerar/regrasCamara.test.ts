@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FATIAS, conselho, contornos, eNovo, encher, fatiaDe, fatiasVistas, legenda, rumoDaCamara, salaVista, viragem } from "./regrasCamara";
+import { FATIAS, conselho, contornos, eNovo, encher, fatiaDe, fatiasVistas, ladoQueFalta, legenda, rumoDaCamara, salaVista, viragem } from "./regrasCamara";
 import { medir } from "./momentos";
 
 describe("para onde olha a câmara", () => {
@@ -28,6 +28,17 @@ describe("a volta à sala", () => {
     expect(salaVista(v)).toBe(true);
     expect(salaVista(new Set(fatiasVistas(90)))).toBe(false);
     expect(fatiaDe(-1)).toBe(FATIAS - 1);
+  });
+});
+
+describe("o que falta ler", () => {
+  const menos = (...f: number[]) => new Set(Array.from({ length: FATIAS }, (_, i) => i).filter((i) => !f.includes(i)));
+  it("diz o lado mais perto por onde falta", () => {
+    expect(ladoQueFalta(menos(3), 105)).toBe("em frente");
+    expect(ladoQueFalta(menos(3), 30)).toBe("à direita");
+    expect(ladoQueFalta(menos(3), 180)).toBe("à esquerda");
+    expect(ladoQueFalta(menos(0), 190)).toBe("atrás");
+    expect(ladoQueFalta(menos(), 10)).toBeNull();
   });
 });
 

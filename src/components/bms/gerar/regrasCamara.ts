@@ -27,6 +27,12 @@ export const fatiasVistas = (rumo: number, abertura = 50): number[] => [...new S
 /** Uma sala está vista com quase toda a volta: atrás da porta por onde se entra há sempre um canto que falta. */
 export const salaVista = (fatias: ReadonlySet<number>): boolean => fatias.size >= FATIAS - 2;
 
+/** Para que lado virar para ver o que falta, o mais perto primeiro. null: não falta nada. */
+export function ladoQueFalta(fatias: ReadonlySet<number>, rumo: number): "em frente" | "à direita" | "à esquerda" | "atrás" | null {
+  const faltam = Array.from({ length: FATIAS }, (_, i) => i).filter((i) => !fatias.has(i)).map((i) => viragem(rumo, (i + 0.5) * (360 / FATIAS))).sort((a, b) => Math.abs(a) - Math.abs(b)), g = faltam[0];
+  return g === undefined ? null : Math.abs(g) < 25 ? "em frente" : Math.abs(g) > 135 ? "atrás" : g > 0 ? "à direita" : "à esquerda";
+}
+
 export interface Divisao { n: number; nome: string; piso: number }
 export const NOMES_DIVISAO = ["Receção", "Corredor", "Escritório", "Sala de reuniões", "Copa", "Casa de banho", "Arrumos", "Sala técnica", "Loja", "Garagem", "Escadas", "Exterior"] as const;
 export const nomeDaDivisao = (d: Divisao): string => d.nome || `Divisão ${d.n}`;
