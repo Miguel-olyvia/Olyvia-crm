@@ -1,12 +1,13 @@
 // As peças do orçamento: números que se escrevem no sítio, a rotina, a margem e a linha de cada área, equipamento ou posto.
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { Check, ChevronDown, Clock, Minus, Plus, Repeat, Trash2 } from "lucide-react";
+import { Check, ChevronDown, Clock, Minus, Plus, Trash2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 import { numeroOuNulo } from "@/lib/bms/tipos";
 import { DIAS_SEMANA, type Frequencia } from "@/lib/bms/tiposOperacao";
 import { cn } from "@/lib/utils";
 import { descreverDuracao, usaDiasDaSemana } from "../../contratos/regrasContratos";
-import { BotaoLigeiro, TOM } from "../../pecas";
+import { BotaoLigeiro, MaisDetalhes, TOM } from "../../pecas";
 import { metros } from "../regrasLevantamento";
 import { dinheiro, milhares } from "../regrasPercurso";
 import { MARGEM_MAX, comFrequencia, custoDe, horasPorMes, margemDe, minutosDaLinha, mudarItem, mudarMargem, precoDe, rotinaPublica, textoRotina, type ItemOrc, type Orcamento, type RotinaItem } from "./contas";
@@ -42,29 +43,24 @@ export function Numero({ valor, aoMudar, rotulo, sufixo, casas = 2, min = 0, max
 const CURTAS: readonly { id: Frequencia; nome: string }[] = [
   { id: "diaria", nome: "Todos os dias" }, { id: "semanal", nome: "Por semana" }, { id: "quinzenal", nome: "15 em 15 dias" }, { id: "mensal", nome: "Por mês" }, { id: "trimestral", nome: "3 em 3 meses" }, { id: "semestral", nome: "6 em 6 meses" }, { id: "anual", nome: "Por ano" },
 ];
-const pilula = (sim: boolean) => cn("bms-mola min-h-11 rounded-full px-4 text-sm font-bold", sim ? "bg-primary text-primary-foreground" : "bg-[hsl(var(--botao-suave))] text-foreground hover:bg-[hsl(var(--botao-suave-hover))]");
-
 /** De quanto em quanto tempo, em que dias e a que horas. Tocar no que está escolhido não muda nada. */
-export function EditorRotina({ valor, aoMudar, rotulo, semHora }: { valor: RotinaItem | null; aoMudar: (r: RotinaItem | null) => void; rotulo: string; semHora?: boolean }) {
+export function EditorRotina({ valor, aoMudar, rotulo, semHora, titulo = "De quanto em quanto tempo" }: { titulo?: string; valor: RotinaItem | null; aoMudar: (r: RotinaItem | null) => void; rotulo: string; semHora?: boolean }) {
   const id = useId();
   return (
-    <div role="group" aria-label={rotulo} className="space-y-3">
-      <div className="flex flex-wrap gap-1.5">
-        {CURTAS.map((f) => <button key={f.id} type="button" aria-pressed={valor?.freq === f.id} onClick={() => { if (valor?.freq !== f.id) aoMudar(comFrequencia(valor, f.id)); }} className={pilula(valor?.freq === f.id)}>{f.nome}</button>)}
-        <button type="button" aria-pressed={!valor} onClick={() => aoMudar(null)} className={pilula(!valor)}>Sem rotina</button>
+    <div role="group" aria-label={rotulo} className="space-y-4">
+      <div className="flex flex-wrap items-end gap-x-3 gap-y-4">
+        <label className="min-w-0 flex-1 basis-48 space-y-2"><span className="block text-sm font-semibold">{titulo}</span>
+          <NativeSelect value={valor?.freq ?? "nenhuma"} onValueChange={(v) => aoMudar(v === "nenhuma" ? null : comFrequencia(valor, v as Frequencia))} options={[...CURTAS.map((f) => ({ value: f.id, label: f.nome })), { value: "nenhuma", label: "Sem rotina" }]} className="h-12 rounded-2xl border-0 bg-[hsl(var(--cartao-dentro))] px-4 text-[15px] font-bold" />
+        </label>
+        {valor && !semHora ? <label htmlFor={id} className="space-y-2"><span className="block text-sm font-semibold">A que horas</span><Input id={id} type="time" value={valor.hora} onChange={(e) => e.target.value && aoMudar({ ...valor, hora: e.target.value })} className="h-12 w-32 rounded-2xl font-bold" /></label> : null}
       </div>
-      {valor && (usaDiasDaSemana(valor.freq) || !semHora) ? (
-        <div className="bms-entra flex flex-wrap items-center gap-x-4 gap-y-2">
-          {usaDiasDaSemana(valor.freq) ? (
-            <div role="group" aria-label="Em que dias" className="flex gap-1">
+      {valor && usaDiasDaSemana(valor.freq) ? (
+            <div role="group" aria-label="Em que dias" className="bms-entra grid max-w-sm grid-cols-7 gap-1.5">
               {DIAS_SEMANA.map((d) => {
                 const sim = valor.dias.includes(d.id);
-                return <button key={d.id} type="button" aria-label={d.nome} aria-pressed={sim} onClick={() => aoMudar({ ...valor, dias: sim ? valor.dias.filter((x) => x !== d.id) : [...valor.dias, d.id].sort((a, b) => a - b) })} className={cn("bms-mola grid h-11 w-10 place-items-center rounded-2xl text-sm font-bold sm:w-11", sim ? "bg-primary text-primary-foreground" : "bg-[hsl(var(--botao-suave))] text-muted-foreground")}>{d.curto.slice(0, 1)}</button>;
+                return <button key={d.id} type="button" aria-label={d.nome} aria-pressed={sim} onClick={() => aoMudar({ ...valor, dias: sim ? valor.dias.filter((x) => x !== d.id) : [...valor.dias, d.id].sort((a, b) => a - b) })} className={cn("bms-mola grid h-11 place-items-center rounded-full text-sm font-bold", sim ? "bg-primary text-primary-foreground" : "bg-[hsl(var(--botao-suave))] text-muted-foreground")}>{d.curto.slice(0, 1)}</button>;
               })}
             </div>
-          ) : null}
-          {!semHora ? <label htmlFor={id} className="flex items-center gap-2 text-sm font-semibold">Às<Input id={id} type="time" value={valor.hora} onChange={(e) => e.target.value && aoMudar({ ...valor, hora: e.target.value })} className="h-11 w-28" /></label> : null}
-        </div>
       ) : null}
       {valor && usaDiasDaSemana(valor.freq) && !valor.dias.length ? <p role="alert" className="text-sm font-semibold text-destructive">Escolhe pelo menos um dia.</p> : null}
     </div>
@@ -119,11 +115,17 @@ export function LinhaServico({ o, i, mexer, aberta, abrir, comum, tirar, marcada
   const id = useId(), caixa = useRef<HTMLDivElement>(null);
   const custo = custoDe(o, i), preco = precoDe(o, i), m = margemDe(custo, preco), mudar = (d: Partial<ItemOrc>) => mexer((x) => mudarItem(x, i.id, d));
   const rotina = i.rotina ? textoRotina(rotinaPublica(o, i), i.tipo === "posto") : "Sem rotina", igual = comum !== undefined && comum != null && i.rotina != null && textoRotina(rotinaPublica(o, i)) === textoRotina({ ...comum, min: null });
-  const minutos = minutosDaLinha(o, i), horas = horasPorMes(o, i);
+  const minutos = minutosDaLinha(o, i), horas = horasPorMes(o, i), [mais, setMais] = useState(false), [propria, setPropria] = useState(false);
+  // o que falta escrever fica logo à vista, e não foge a meio de se escrever; o resto está em «Mais acertos»
+  const [comNome, setComNome] = useState(!i.nome.trim()), [aMao, setAMao] = useState(i.custo != null || custo == null);
+  if (!comNome && marcada && !i.nome.trim()) setComNome(true);
+  const custoAMao = aMao || i.tipo === "livre" || custo == null;
+  const nome = <label className="block space-y-2"><span className="block text-sm font-semibold">Nome</span><Input aria-label="Nome da linha" value={i.nome} maxLength={200} onChange={(e) => mudar({ nome: e.target.value })} placeholder={i.tipo === "livre" ? "Ex.: produtos e consumíveis" : "Nome"} className="h-12 font-bold" /></label>;
+  const linhaCusto = <Par rotulo="Custo por mês" ajuda={i.custo == null && horas ? `${descreverDuracao(horas * 60)} por mês` : i.custo != null ? "escrito à mão" : undefined}><Numero rotulo="Custo por mês" sufixo="€" fixo={i.custo != null} valor={custo} aoMudar={(n) => mudar({ custo: n })} className="w-32" /></Par>;
   useEffect(() => { if (marcada) caixa.current?.scrollIntoView({ block: "center", behavior: "smooth" }); }, [marcada]);
   return (
     <div ref={caixa} className={cn("rounded-3xl bg-card shadow-cartao transition-opacity", !i.incluido && "opacity-60", marcada && "ring-[3px] ring-primary")}>
-      <div className="flex items-center gap-1 p-1.5 pr-2">
+      <div className="flex items-center gap-1.5 p-3 pr-4">
         <button type="button" role="checkbox" aria-checked={i.incluido} aria-label={`Incluir ${i.nome || "esta linha"}`} onClick={() => mudar({ incluido: !i.incluido })} className="bms-mola grid h-11 w-11 shrink-0 place-items-center rounded-full">
           <span className={cn("grid h-7 w-7 place-items-center rounded-full", i.incluido ? "bg-primary text-primary-foreground" : "bg-muted")}>{i.incluido ? <Check className="h-4 w-4" aria-hidden="true" /> : null}</span>
         </button>
@@ -137,8 +139,8 @@ export function LinhaServico({ o, i, mexer, aberta, abrir, comum, tirar, marcada
         </button>
       </div>
       {aberta ? (
-        <div id={id} className="bms-entra space-y-4 px-4 pb-4 pt-1">
-          <Input aria-label="Nome da linha" value={i.nome} maxLength={200} onChange={(e) => mudar({ nome: e.target.value })} placeholder={i.tipo === "livre" ? "Ex.: produtos e consumíveis" : "Nome"} className="h-11 font-bold" />
+        <div id={id} className="bms-entra space-y-6 px-5 pb-6 pt-2 sm:px-6">
+          {comNome ? nome : null}
           {i.tipo === "ativo" && i.refs.length > 1 ? (
             <div role="group" aria-label={`Quais: ${i.nome}`} className="flex flex-wrap gap-1.5">
               {i.refs.map((r) => (
@@ -147,11 +149,10 @@ export function LinhaServico({ o, i, mexer, aberta, abrir, comum, tirar, marcada
               ))}
             </div>
           ) : null}
-          <div className="space-y-2">
-            <p className="flex items-center gap-2 text-sm font-bold"><Repeat className="h-4 w-4 text-muted-foreground" aria-hidden="true" />De quanto em quanto tempo</p>
-            <EditorRotina rotulo={`Rotina: ${i.nome}`} valor={i.rotina} aoMudar={(r) => mudar({ rotina: r })} />
-          </div>
-          <div className="grid gap-x-8 gap-y-1 sm:grid-cols-2">
+          {igual && !propria ? (
+            <div className="flex items-center justify-between gap-3"><p className="min-w-0 text-[15px]"><span className="font-bold">{rotina}</span> <span className="text-muted-foreground">como nas outras</span></p><BotaoLigeiro type="button" onClick={() => setPropria(true)} className="shrink-0 text-primary">Mudar só nesta</BotaoLigeiro></div>
+          ) : <EditorRotina rotulo={`Rotina: ${i.nome}`} valor={i.rotina} aoMudar={(r) => { setPropria(true); mudar({ rotina: r }); }} />}
+          <div className="grid gap-x-10 gap-y-4 empty:hidden sm:grid-cols-2">
             {i.tipo === "area" ? <Par rotulo="Área"><Numero rotulo="Metros quadrados" sufixo="m²" casas={1} max={100_000} valor={i.m2} aoMudar={(n) => mudar({ m2: n })} /></Par> : null}
             {i.tipo === "ativo" && i.refs.length <= 1 ? <Par rotulo="Quantos"><Passador rotulo="Quantos" valor={i.qtd} max={500} aoMudar={(n) => mudar({ qtd: n })} /></Par> : null}
             {i.tipo === "posto" ? <Par rotulo="Pessoas ao mesmo tempo"><Passador rotulo="Pessoas ao mesmo tempo" valor={i.qtd} aoMudar={(n) => mudar({ qtd: n })} /></Par> : null}
@@ -159,17 +160,24 @@ export function LinhaServico({ o, i, mexer, aberta, abrir, comum, tirar, marcada
               i.tipo === "posto" ? <Par rotulo="Horas por dia"><Numero rotulo="Horas por dia" sufixo="h" casas={2} min={0.25} max={24} valor={i.min == null ? null : i.min / 60} aoMudar={(n) => mudar({ min: n == null ? null : Math.round(n * 60) })} /></Par>
                 : <Par rotulo={i.tipo === "ativo" && i.qtd > 1 ? "Minutos por equipamento" : "Minutos de cada vez"} ajuda={i.tipo === "area" && i.min == null && minutos ? `contados pelos ${medida(i)}` : undefined}><Numero rotulo="Minutos de cada vez" sufixo="min" casas={0} min={1} max={1440} fixo={i.tipo === "area" && i.min != null} valor={i.tipo === "area" ? minutos : i.min} aoMudar={(n) => mudar({ min: n })} /></Par>
             ) : null}
-            <Par rotulo="Custo por mês" ajuda={i.custo == null && horas ? `${descreverDuracao(horas * 60)} por mês` : i.custo != null ? "escrito à mão" : undefined}><Numero rotulo="Custo por mês" sufixo="€" fixo={i.custo != null} valor={custo} aoMudar={(n) => mudar({ custo: n })} /></Par>
-            <Par rotulo="Preço por mês" ajuda={i.preco != null ? "escrito à mão" : undefined}><Numero rotulo="Preço por mês" sufixo="€" fixo={i.preco != null} valor={preco} aoMudar={(n) => mudar({ preco: n })} /></Par>
           </div>
-          <BarraMargem valor={m} disabled={custo == null} aoMudar={(v) => mexer((x) => mudarMargem(x, new Set([i.id]), v))} />
-          <Input aria-label={`O que inclui: ${i.nome}`} value={i.detalhe} maxLength={500} onChange={(e) => mudar({ detalhe: e.target.value })} placeholder="O que inclui? O cliente vê este texto (opcional)" className="h-11" />
-          {tirar || i.custo != null || i.preco != null ? (
-            <div className="flex flex-wrap justify-end gap-1">
-              {(i.custo != null || i.preco != null) && horas ? <BotaoLigeiro type="button" onClick={() => mudar({ custo: null, preco: null })}><Clock className="h-4 w-4" aria-hidden="true" />Voltar a calcular</BotaoLigeiro> : null}
-              {tirar ? <BotaoLigeiro type="button" onClick={tirar}><Trash2 className="h-4 w-4" aria-hidden="true" />Tirar</BotaoLigeiro> : null}
-            </div>
-          ) : null}
+          <div className="space-y-3 rounded-3xl bg-[hsl(var(--cartao-dentro))] p-4 sm:p-5">
+            {custoAMao ? linhaCusto : null}
+            <Par rotulo="Preço por mês" ajuda={i.preco != null ? "escrito à mão" : undefined}><Numero rotulo="Preço por mês" sufixo="€" fixo={i.preco != null} valor={preco} aoMudar={(n) => mudar({ preco: n })} className="w-32 [&_input]:text-lg" /></Par>
+            <BarraMargem valor={m} disabled={custo == null} aoMudar={(v) => mexer((x) => mudarMargem(x, new Set([i.id]), v))} />
+            {!custoAMao && custo != null ? <p className="text-sm text-muted-foreground">Custa {dinheiro(custo)}{horas ? `, por ${descreverDuracao(horas * 60)} de trabalho por mês` : ""}.</p> : null}
+          </div>
+          <MaisDetalhes rotulo="Mais acertos" aberto={mais} aoMudar={setMais}>
+            {comNome ? null : nome}
+            <label className="block space-y-2"><span className="block text-sm font-semibold">O que inclui, para o cliente ler</span><Input aria-label={`O que inclui: ${i.nome}`} value={i.detalhe} maxLength={500} onChange={(e) => mudar({ detalhe: e.target.value })} placeholder="Opcional" className="h-12" /></label>
+            {custoAMao ? null : linhaCusto}
+            {tirar || i.custo != null || i.preco != null ? (
+              <div className="flex flex-wrap gap-2">
+                {(i.custo != null || i.preco != null) && horas ? <BotaoLigeiro type="button" onClick={() => { setAMao(false); mudar({ custo: null, preco: null }); }}><Clock className="h-4 w-4" aria-hidden="true" />Voltar a calcular</BotaoLigeiro> : null}
+                {tirar ? <BotaoLigeiro type="button" onClick={tirar}><Trash2 className="h-4 w-4" aria-hidden="true" />Tirar esta linha</BotaoLigeiro> : null}
+              </div>
+            ) : null}
+          </MaisDetalhes>
         </div>
       ) : null}
     </div>

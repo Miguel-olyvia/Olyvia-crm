@@ -1,16 +1,16 @@
 // A proposta como o cliente a vai ver, mas editável no sítio: escreve-se por cima dos textos e dos valores e arrastam-se as partes e as linhas.
 // Os custos e as margens são uma camada só da equipa, que se liga e desliga; nunca seguem com a proposta.
 import { useId, useState } from "react";
-import { ChevronDown, Eye, EyeOff, Pencil, Plus, Trash2, TrendingUp } from "lucide-react";
+import { ChevronDown, Pencil, Plus, Trash2, TrendingUp } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { SERVICOS, type Servico } from "@/lib/bms/tipos";
 import { cn } from "@/lib/utils";
 import { BotaoLigeiro, BotaoSecundario, CARTAO, Pastilhas } from "../../pecas";
-import { BlocoValor, CabecaServico, Capa, DocumentoProposta, type ValorDaProposta } from "../DocumentoProposta";
+import { BlocoValor, CabecaServico, Capa, type ValorDaProposta } from "../DocumentoProposta";
 import { dinheiro, type BlocoDocumento } from "../regrasPercurso";
 import { Ordenavel, Peca, PegaArrastar } from "./Arrastar";
-import { custoDe, descricaoAutomatica, incluidos, itemPublico, linhasPublicas, mudarItem, novoId, ordenarItens, precoDe, repartir, resumir, textoRotina, type Orcamento } from "./contas";
+import { custoDe, descricaoAutomatica, incluidos, itemPublico, mudarItem, novoId, ordenarItens, precoDe, repartir, resumir, textoRotina, type Orcamento } from "./contas";
 import { ChipMargem, Numero, type Mexer } from "./pecasOrcamento";
 
 const MUITAS = 8;
@@ -21,7 +21,7 @@ const PRECOS = [{ id: "itens", nome: "Valor de cada linha" }, { id: "servicos", 
 export interface FolhaDaProposta { semente: string; cliente: string; edificio: string | null; hoje: string; valor: ValorDaProposta }
 
 export function PassoDocumento({ o, mexer, folha, resposta, irPara, item }: { o: Orcamento; mexer: Mexer; folha: FolhaDaProposta; /** Responde-se a um pedido do cliente. */ resposta: boolean; irPara: (p: Servico | "linhas", item?: string) => void; item?: string | null }) {
-  const id = useId(), [custos, setCustos] = useState(false), [ver, setVer] = useState(false), [novo, setNovo] = useState<string | null>(null);
+  const id = useId(), [custos, setCustos] = useState(false), [novo, setNovo] = useState<string | null>(null);
   const blocos = o.documento.blocos, porBloco = (b: BlocoDocumento) => (b.tipo === "servico" ? SERVICOS.find((s) => s.id === b.servico)!.nome : b.tipo === "texto" ? b.titulo || "Texto" : b.tipo === "valor" ? "O valor" : "As condições");
   const mudarBlocos = (f: (l: BlocoDocumento[]) => BlocoDocumento[]) => mexer((x) => ({ ...x, documento: { ...x.documento, blocos: f(x.documento.blocos) } }));
   function juntarTexto(titulo: string) {
@@ -32,22 +32,12 @@ export function PassoDocumento({ o, mexer, folha, resposta, irPara, item }: { o:
   }
   const cabeca = (
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <div className="min-w-0 flex-1 basis-64"><h3 className="text-2xl font-bold leading-tight">A proposta</h3><p className="text-sm text-muted-foreground">{ver ? "É assim que o cliente a recebe." : "Escreve por cima do que quiseres mudar e arrasta para trocar a ordem."}</p></div>
+      <div className="min-w-0 flex-1 basis-64"><h3 className="text-2xl font-bold leading-tight">A proposta</h3><p className="text-sm text-muted-foreground">Escreve por cima do que quiseres mudar e arrasta para trocar a ordem.</p></div>
       <div className="flex flex-wrap gap-2">
-        {!ver ? <BotaoSecundario type="button" aria-pressed={custos} onClick={() => setCustos((v) => !v)}><TrendingUp className="h-4 w-4" aria-hidden="true" />{custos ? "Esconder margens" : "Ver margens"}</BotaoSecundario> : null}
-        <BotaoSecundario type="button" aria-pressed={ver} onClick={() => setVer((v) => !v)}>{ver ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}{ver ? "Voltar a editar" : "Ver como o cliente"}</BotaoSecundario>
+        <BotaoSecundario type="button" aria-pressed={custos} onClick={() => setCustos((v) => !v)}><TrendingUp className="h-4 w-4" aria-hidden="true" />{custos ? "Esconder margens" : "Ver margens"}</BotaoSecundario>
       </div>
     </div>
   );
-  if (ver) {
-    return (
-      <div className="space-y-4">
-        {cabeca}
-        {o.mensagem.trim() ? <p className="whitespace-pre-line break-words px-2 text-center text-base text-muted-foreground">{o.mensagem}</p> : null}
-        <DocumentoProposta semente={folha.semente} empresa="BMG Services" cliente={folha.cliente} edificio={folha.edificio} titulo={o.titulo} enviada={folha.hoje} linhas={linhasPublicas(o)} documento={o.documento} valor={folha.valor} condicoes={o.condicoes} />
-      </div>
-    );
-  }
   return (
     <div className="space-y-4">
       {cabeca}

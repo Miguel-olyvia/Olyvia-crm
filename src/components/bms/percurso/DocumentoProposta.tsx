@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { Predio } from "../Predio";
 import { dataPorExtenso } from "../contratos/regrasContratos";
 import { ASPETO_SERVICO, CARTAO, TOM } from "../pecas";
+import { CartaoServico } from "./DetalheServico";
 import { textoRotina } from "./orcamento/contas";
 import { metros } from "./regrasLevantamento";
 import { cadaQuanto, comIva, dinheiro, type BlocoDocumento, type DocumentoProposta as Documento, type ItemProposta, type LinhaProposta, type Periodicidade } from "./regrasPercurso";
@@ -42,14 +43,14 @@ export function Capa({ semente, cima, titulo, baixo, children }: { semente: stri
   );
 }
 
-export function CabecaServico({ servico, texto, valor }: { servico: Servico; texto: ReactNode; valor: ReactNode }) {
-  const { Icone, tom } = ASPETO_SERVICO[servico];
+export function CabecaServico({ servico, texto, valor, como = "div" }: { servico: Servico; texto: ReactNode; valor: ReactNode; /** Dentro de um botão não cabem títulos nem blocos. */ como?: "div" | "span" }) {
+  const { Icone, tom } = ASPETO_SERVICO[servico], Caixa = como, Titulo = como === "span" ? "span" : "h3", Valor = como === "span" ? "span" : "p";
   return (
-    <div className="flex items-center gap-3">
+    <Caixa className="flex items-center gap-3">
       <span className={cn("grid h-12 w-12 shrink-0 place-items-center rounded-full", TOM[tom])}><Icone className="h-6 w-6" aria-hidden="true" /></span>
-      <div className="min-w-0 flex-1"><h3 className="text-xl font-bold leading-tight">{NOME_SERVICO.get(servico)}</h3>{texto}</div>
-      <p className="shrink-0 text-right text-lg font-bold tabular-nums">{valor}<span className="block text-xs font-medium text-muted-foreground">por mês</span></p>
-    </div>
+      <Caixa className="min-w-0 flex-1"><Titulo className="block text-xl font-bold leading-tight">{NOME_SERVICO.get(servico)}</Titulo>{texto}</Caixa>
+      <Valor className="shrink-0 text-right text-lg font-bold tabular-nums">{valor}<span className="block text-xs font-medium text-muted-foreground">por mês</span></Valor>
+    </Caixa>
   );
 }
 
@@ -140,7 +141,7 @@ export function DocumentoProposta({ semente, empresa, cliente, edificio, titulo,
       <Capa semente={semente} cima={<>{empresa} para {cliente}</>} titulo={<h2 className="break-words text-2xl font-bold leading-tight sm:text-3xl">{titulo}</h2>} baixo={<>{edificio && edificio !== titulo ? `${edificio}, ` : ""}{dataPorExtenso(enviada)}</>} />
       {blocosDoDocumento(documento, linhas).map((b) => {
         switch (b.tipo) {
-          case "servico": { const l = linhas.find((x) => x.servico === b.servico); return l ? <BlocoServico key={b.id} l={l} /> : null; }
+          case "servico": { const l = linhas.find((x) => x.servico === b.servico); return l ? l.itens?.length ? <CartaoServico key={b.id} l={l} /> : <BlocoServico key={b.id} l={l} /> : null; }
           case "texto": return b.titulo || b.texto ? <BlocoTexto key={b.id} titulo={b.titulo} texto={b.texto} /> : null;
           case "valor": return <BlocoValor key={b.id} v={valor} />;
           case "condicoes": return <BlocoCondicoes key={b.id} texto={condicoes} />;

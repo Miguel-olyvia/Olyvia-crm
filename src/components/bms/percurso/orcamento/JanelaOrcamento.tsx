@@ -1,7 +1,7 @@
 // O orçamento, passo a passo: o edifício, cada serviço com o que lhe é próprio, todas as linhas com a cobrança, e a proposta. O que se escreve
 // guarda-se sozinho; as contas veem-se sempre em baixo.
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Building2, Check, CloudOff, FileText, ListChecks, Loader2, Send, type LucideIcon } from "lucide-react";
+import { ArrowLeft, ArrowRight, Building2, Check, CloudOff, Eye, FileText, ListChecks, Loader2, Send, type LucideIcon } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { mensagemErro, useClientes } from "@/hooks/bms/useBms";
 import { useContratoRenovado } from "@/hooks/bms/useHistoricoBms";
@@ -19,10 +19,11 @@ import { TEXTO_FALTA, oQueFalta } from "../regrasLevantamento";
 import { somarDias } from "../../tarefas/regrasTarefas";
 import { PERIODICIDADES, comIva, dinheiro, inicioDaRenovacao, type Periodicidade } from "../regrasPercurso";
 import { aArrastar } from "./Arrastar";
-import { PassoDocumento } from "./PassoDocumento";
+import { PassoDocumento, type FolhaDaProposta } from "./PassoDocumento";
 import { PassoEdificio } from "./PassoEdificio";
 import { PassoLinhas } from "./PassoLinhas";
 import { PassoServico } from "./PassoServico";
+import { PassoVer } from "./PassoVer";
 import { acertarLevantamento, incluidos, orcamentoDaPropostaAnterior, orcamentoNovo, paraBase, problema, resumir, trocarServico, type Levantado, type Orcamento, type Partida, type Passo, type Precos } from "./contas";
 import { ChipMargem, type Mexer } from "./pecasOrcamento";
 
@@ -91,7 +92,7 @@ function Guiado({ negocio: n, resposta, fechar, enviada, rever, partida, levanta
   const mexer: Mexer = (f) => { setErro(null); setFoco(null); setO((x) => { const y = f(x); return y === x ? x : { ...y, intacto: false }; }); };
 
   const passos: { id: Passo; nome: string; Icone: LucideIcon }[] = [
-    { id: "edificio", nome: "Edifício", Icone: Building2 }, ...o.servicos.map((s) => ({ id: s as Passo, nome: SERVICOS.find((x) => x.id === s)!.nome, Icone: ASPETO_SERVICO[s].Icone })), { id: "linhas", nome: "Linhas", Icone: ListChecks }, { id: "documento", nome: "Proposta", Icone: FileText },
+    { id: "edificio", nome: "Edifício", Icone: Building2 }, ...o.servicos.map((s) => ({ id: s as Passo, nome: SERVICOS.find((x) => x.id === s)!.nome, Icone: ASPETO_SERVICO[s].Icone })), { id: "linhas", nome: "Linhas", Icone: ListChecks }, { id: "documento", nome: "Proposta", Icone: FileText }, { id: "ver", nome: "Ver e enviar", Icone: Eye },
   ];
   const k = Math.max(0, passos.findIndex((p) => p.id === passo)), t = resumir(o, incluidos(o)), meses = PERIODICIDADES.find((p) => p.id === o.periodicidade)!.meses, falta = faltaLevantar(o);
   const problemaDe = (): { passo: Passo; texto: string; item?: string } | null => {
@@ -128,14 +129,15 @@ function Guiado({ negocio: n, resposta, fechar, enviada, rever, partida, levanta
   }
   const mudouPrecos = !semModelos && (o.servicos.some((s) => o.taxas[s] && o.taxas[s] !== precosGuardados?.taxas?.[s]) || (o.servicos.includes("limpeza") && o.ritmo !== (precosGuardados?.ritmo ?? precos.ritmo)));
   const validade = somarDias(hoje(), o.validade_dias || 30);
-  const daResposta = resposta && (passo === "edificio" || passo === "documento") ? (
+  const folha: FolhaDaProposta = { semente: n.id, cliente: nomeCliente, edificio: levantado?.edificio ?? null, hoje: hoje(), valor: { valor_mes: t.preco, meses, iva_taxa: o.iva_taxa, periodicidade: o.periodicidade, data_inicio: o.data_inicio || hoje(), duracao_meses: o.duracao_meses, validade } };
+  const daResposta = resposta && (passo === "edificio" || passo === "documento" || passo === "ver") ? (
     <div className={cn("rounded-3xl px-5 py-4", resposta.ajuste ? TOM.azul : TOM.aviso)}><p className="text-[13px] font-semibold">{resposta.ajuste ? "O cliente pediu" : "O cliente não aceitou"}</p><p className="whitespace-pre-line break-words text-base font-bold">{resposta.texto}</p></div>
   ) : null;
 
   return (
     <Dialog open onOpenChange={(v) => !v && !aEnviar && fechar()}>
       <DialogContent closeLabel="Fechar" onEscapeKeyDown={(e) => { if (aArrastar()) e.preventDefault(); }} onInteractOutside={(e) => e.preventDefault()} className={cn("flex h-[96dvh] flex-col gap-0 overflow-hidden p-0 sm:h-[94dvh]", JANELA, "max-h-[96dvh] sm:max-h-[94dvh] sm:max-w-5xl")}>
-        <header className="space-y-3 px-4 pb-3 pt-4 sm:px-6 sm:pt-5">
+        <header className="space-y-4 px-4 pb-4 pt-4 sm:px-6 sm:pt-6">
           <div className="flex items-center gap-3 pr-12">
             <Predio semente={n.id} humor={humor} className="h-12 sm:h-14" />
             <div className="min-w-0 flex-1">
@@ -144,13 +146,13 @@ function Guiado({ negocio: n, resposta, fechar, enviada, rever, partida, levanta
             </div>
           </div>
           <nav aria-label="Os passos do orçamento">
-            <ol className="flex gap-1.5">
+            <ol className="flex gap-1">
               {passos.map((p, i) => {
                 const agora = i === k, feito = vistos.has(p.id) && i < iFalta && !agora;
                 return (
-                  <li key={p.id} className={cn("min-w-0", agora ? "flex-[3] md:flex-[1.4]" : "flex-1")}>
-                    <button type="button" aria-current={agora ? "step" : undefined} aria-label={`${p.nome}${feito ? ", pronto" : ""}`} onClick={() => ir(p.id)} className={cn("bms-mola flex h-12 w-full min-w-0 items-center justify-center gap-2 rounded-full px-2 text-sm font-bold", agora ? "bg-primary text-primary-foreground" : feito ? TOM.menta : "bg-card text-muted-foreground shadow-cartao")}>
-                      {feito ? <Check className="h-4 w-4 shrink-0" aria-hidden="true" /> : <p.Icone className="h-4 w-4 shrink-0" aria-hidden="true" />}<span className={cn("truncate", !agora && "max-md:hidden")}>{p.nome}</span>
+                  <li key={p.id} className={cn("min-w-0", agora ? "flex-[4] lg:flex-[1.3]" : "flex-1")}>
+                    <button type="button" aria-current={agora ? "step" : undefined} aria-label={`${p.nome}${feito ? ", pronto" : ""}`} onClick={() => ir(p.id)} className={cn("bms-mola flex h-12 w-full min-w-0 items-center justify-center gap-2 rounded-full px-2 text-sm font-bold", agora ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-card")}>
+                      {feito ? <span className={cn("grid h-6 w-6 shrink-0 place-items-center rounded-full", TOM.menta)}><Check className="h-3.5 w-3.5" aria-hidden="true" /></span> : <p.Icone className="h-4 w-4 shrink-0" aria-hidden="true" />}<span className={cn("truncate", !agora && "max-lg:hidden")}>{p.nome}</span>
                     </button>
                   </li>
                 );
@@ -158,8 +160,8 @@ function Guiado({ negocio: n, resposta, fechar, enviada, rever, partida, levanta
             </ol>
           </nav>
         </header>
-        <div ref={corpo} className="relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 pb-6 pt-1 sm:px-6">
-          <fieldset disabled={aEnviar} className="mx-auto min-w-0 max-w-4xl space-y-4">
+        <div ref={corpo} className="relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 pb-10 pt-3 sm:px-6">
+          <fieldset disabled={aEnviar} className="mx-auto min-w-0 max-w-3xl space-y-6">
             {guarda.estado === "conflito" ? <div role="alert" className={cn("flex flex-wrap items-center justify-between gap-3 rounded-3xl px-5 py-4", TOM.aviso)}><p className="min-w-0 flex-1 basis-60 text-sm font-semibold">Outra pessoa também está a mexer neste orçamento. O que mudares aqui não se está a guardar.</p><BotaoSecundario type="button" onClick={() => void guarda.ficarComEste(o)}>Ficar com o meu</BotaoSecundario></div> : null}
             {guarda.estado === "erro" ? <div role="alert" className={cn("flex flex-wrap items-center justify-between gap-3 rounded-3xl px-5 py-4", TOM.alerta)}><p className="min-w-0 flex-1 basis-60 text-sm font-semibold">Isto ainda não ficou guardado. {guarda.erro}</p><BotaoSecundario type="button" onClick={() => void guarda.gravarJa()}>Tentar outra vez</BotaoSecundario></div> : null}
             {nota ? <div role="status" className={cn("flex items-center gap-3 rounded-3xl py-2 pl-5 pr-2", TOM.azul)}><p className="min-w-0 flex-1 text-sm font-semibold">{nota}</p><BotaoLigeiro type="button" onClick={() => setNota(null)}>Está bem</BotaoLigeiro></div> : null}
@@ -171,7 +173,8 @@ function Guiado({ negocio: n, resposta, fechar, enviada, rever, partida, levanta
                   cliente={n.cliente_id ? null : { id: clienteId, nome, opcoes: clientes ?? [], escolher: setCliente, escrever: (v) => { setNome(v); setErro(null); } }}
                 />
               ) : passo === "linhas" ? <PassoLinhas o={o} mexer={mexer} hoje={hoje()} acaba={acaba} antes={antes} abrir={ir} />
-                : passo === "documento" ? <PassoDocumento o={o} mexer={mexer} resposta={!!resposta} irPara={ir} item={foco} folha={{ semente: n.id, cliente: nomeCliente, edificio: levantado?.edificio ?? null, hoje: hoje(), valor: { valor_mes: t.preco, meses, iva_taxa: o.iva_taxa, periodicidade: o.periodicidade, data_inicio: o.data_inicio || hoje(), duracao_meses: o.duracao_meses, validade } }} />
+                : passo === "documento" ? <PassoDocumento o={o} mexer={mexer} resposta={!!resposta} irPara={ir} item={foco} folha={folha} />
+                : passo === "ver" ? <PassoVer o={o} folha={folha} contacto={clientes?.find((c) => c.id === clienteId)?.contacto_nome ?? null} tituloNegocio={n.titulo} semSql={semSql} resposta={!!resposta} />
                 : <PassoServico s={passo} o={o} mexer={mexer} margem={precos.margem} item={foco} rever={rever ? () => void reverLevantamento() : undefined} guardarPrecos={mudouPrecos ? () => gravarModelos.mutate({ precos: { taxas: { ...precosGuardados?.taxas, ...o.taxas }, ritmo: o.ritmo, margem: precos.margem } }, { onError: (e) => setErro(mensagemErro(e)) }) : undefined} />}
             </div>
           </fieldset>

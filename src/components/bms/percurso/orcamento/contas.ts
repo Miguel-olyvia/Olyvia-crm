@@ -366,7 +366,7 @@ export function paraBase(o: Orcamento, simples = false): DadosProposta {
   return { ...geral, titulo: o.titulo.trim(), linhas, documento: { ...o.documento, blocos } };
 }
 
-export type Passo = "edificio" | Servico | "linhas" | "documento";
+export type Passo = "edificio" | Servico | "linhas" | "documento" | "ver";
 /** O primeiro problema, e em que passo se resolve. */
 export function problema(o: Orcamento, hoje: string): { passo: Passo; texto: string; item?: string } | null {
   if (!o.servicos.length) return { passo: "edificio", texto: "Escolhe pelo menos um serviço." };

@@ -20,7 +20,7 @@ const HUMOR: Record<EtapaCliente, Humor> = {
   responder: "feliz", a_ajustar: "assim", a_preparar: "feliz", assinar: "feliz", falta_bmg: "feliz", pagar: "feliz", a_confirmar: "feliz", servico: "feliz", suspenso: "dorme", fora_de_prazo: "dorme", recusada: "assim", terminado: "dorme", em_revisao: "dorme",
 };
 
-export function PercursoCliente({ percurso: p, agir, aAgir, erro }: { percurso: Percurso; agir: (a: AcaoPercurso) => Promise<unknown>; aAgir: boolean; erro: string | null }) {
+export function PercursoCliente({ percurso: p, agir, aAgir, erro, previa }: { percurso: Percurso; agir: (a: AcaoPercurso) => Promise<unknown>; aAgir: boolean; erro: string | null; /** A equipa está a ver antes de enviar: lê-se tudo, mas não se responde. */ previa?: boolean }) {
   const etapa = etapaDoPercurso(p);
   const { quando, festejar } = useFesta();
   const topo = useRef<HTMLDivElement>(null);
@@ -54,7 +54,7 @@ export function PercursoCliente({ percurso: p, agir, aAgir, erro }: { percurso: 
 
       {etapa === "responder" && p.anteriores?.[0] ? <OQueMudou p={p} /> : null}
       {etapa === "a_ajustar" && p.ajuste?.pedido ? <Pedido rotulo="O que pediu" texto={p.ajuste.pedido} em={p.ajuste.em} /> : null}
-      {etapa === "responder" || etapa === "a_ajustar" ? <Proposta key={p.id} p={p} aEspera={etapa === "a_ajustar"} agir={agir} aAgir={aAgir} erro={erro} /> : null}
+      {etapa === "responder" || etapa === "a_ajustar" ? <Proposta key={p.id} p={p} previa={previa} aEspera={etapa === "a_ajustar"} agir={agir} aAgir={aAgir} erro={erro} /> : null}
       {etapa === "a_preparar" && p.contrato ? <section aria-label="O que aceitou" className={cn(CARTAO, "space-y-4 p-4 sm:p-6")}><h2 className="px-1 text-xl font-bold">O que aceitou</h2><Resumo c={p.contrato.conteudo} /><Anexo c={p.contrato.conteudo} /></section> : null}
       {etapa === "assinar" && p.contrato ? <Assinar key={p.id} p={p} conteudo={p.contrato.conteudo} agir={agir} aAgir={aAgir} erro={erro} /> : null}
       {(etapa === "pagar" || etapa === "a_confirmar") && p.fatura ? <Pagar p={p} fatura={p.fatura} aConfirmar={etapa === "a_confirmar"} agir={agir} aAgir={aAgir} erro={erro} /> : null}
@@ -182,7 +182,7 @@ function PedirAjuste({ p, agir, aAgir, voltar }: Omit<Accao, "erro"> & { voltar:
 }
 
 /** `aEspera`: já pediu um ajuste. Enquanto a nova não chega, ainda pode aceitar esta como está. */
-function Proposta({ p, agir, aAgir, erro, aEspera }: Accao & { aEspera: boolean }) {
+function Proposta({ p, agir, aAgir, erro, aEspera, previa }: Accao & { aEspera: boolean; previa?: boolean }) {
   const x = p.proposta, total = comIva(x.valor_mes * x.meses, x.iva_taxa);
   const [modo, setModo] = useState<"ajustar" | "recusar" | null>(null);
   const [motivo, setMotivo] = useState("");
@@ -209,9 +209,9 @@ function Proposta({ p, agir, aAgir, erro, aEspera }: Accao & { aEspera: boolean 
           <BotaoLigeiro type="button" onClick={() => setModo("recusar")}>Já não quero avançar</BotaoLigeiro>
         </div>
       ) : (
-        <>
+        <fieldset disabled={previa} className="contents">
           {/* o documento pode ser comprido: a resposta anda com quem lê */}
-          <div className="sticky bottom-3 z-10 flex w-full flex-wrap items-center gap-3 rounded-[1.75rem] bg-card p-3 shadow-[0_18px_44px_-14px_rgba(34,38,90,0.45)] sm:pl-4">
+          <div className={cn("flex w-full flex-wrap items-center gap-3 rounded-[1.75rem] bg-card p-3 sm:pl-4", previa ? "shadow-cartao" : "sticky bottom-3 z-10 shadow-[0_18px_44px_-14px_rgba(34,38,90,0.45)]")}>
             <p className="min-w-0 pl-2 sm:flex-1"><span className="block text-lg font-bold leading-tight tabular-nums sm:text-xl">{dinheiro(total)}</span><span className="block text-xs text-muted-foreground">{cadaQuanto(x.periodicidade)}{x.iva_taxa > 0 ? ", com IVA" : ""}</span></p>
             <BotaoPrincipal onClick={() => void agir({ acao: "aceitar", nome: p.cliente.contacto ?? undefined })} disabled={aAgir} className="h-14 flex-1 text-lg">
               <HeartHandshake className="h-6 w-6" aria-hidden="true" />{aAgir ? "A aceitar…" : <span>Aceitar<span className="max-sm:sr-only"> a proposta</span></span>}
@@ -221,7 +221,7 @@ function Proposta({ p, agir, aAgir, erro, aEspera }: Accao & { aEspera: boolean 
           {p.ajuste ? <BotaoSecundario type="button" onClick={() => setModo("ajustar")} disabled={aAgir} className="h-12 w-full"><MessageCircle className="h-5 w-5" aria-hidden="true" />Pedir um ajuste</BotaoSecundario> : null}
           <BotaoLigeiro type="button" onClick={() => setModo("recusar")}>{p.ajuste ? "Não quero avançar" : "Agora não"}</BotaoLigeiro>
           </div>
-        </>
+        </fieldset>
       )}
     </div>
   );

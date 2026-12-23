@@ -27,16 +27,22 @@ export function PassoServico({ s, o, mexer, margem, guardarPrecos, rever, item }
   const grupos: { piso: string | null; l: ItemOrc[] }[] = [];
   for (const i of todas) { const p = s === "limpeza" ? i.piso : null, g = grupos.find((x) => x.piso === p); if (g) g.l.push(i); else grupos.push({ piso: p, l: [i] }); }
   function juntar(i: ItemOrc) { mexer((x) => ({ ...x, itens: [...x.itens, i] })); setAberta(i.id); }
+  const [contas, setContas] = useState(false), semTaxa = !o.taxas[s];
   const nova = () => juntar(s === "limpeza" ? areaNova(margem, comum ?? null) : s === "concierge" ? postoNovo(margem, "") : { ...linhaLivre(s, margem), tipo: "ativo", rotina: { freq: "trimestral", dias: [], hora: "09:00" }, min: 60 });
   const linha = (i: ItemOrc) => <LinhaServico key={i.id} o={o} i={i} mexer={mexer} comum={comum} aberta={aberta === i.id} abrir={(v) => setAberta(v ? i.id : null)} marcada={item === i.id} tirar={i.refs.length ? undefined : () => mexer((x) => ({ ...x, itens: x.itens.filter((y) => y.id !== i.id) }))} />;
   return (
-    <div className="space-y-4">
-      <div className="flex items-center gap-3">
+    <div className="space-y-6">
+      <div className="flex items-center gap-4">
         <span className={cn("grid h-12 w-12 shrink-0 place-items-center rounded-full", TOM[tom])}><Icone className="h-6 w-6" aria-hidden="true" /></span>
-        <div className="min-w-0"><h3 className="text-2xl font-bold leading-tight">{d.titulo}</h3><p className="text-sm text-muted-foreground">{SERVICOS.find((x) => x.id === s)?.nome}. Toca numa linha para acertar a rotina, o custo e o preço.</p></div>
+        <div className="min-w-0"><h3 className="text-2xl font-bold leading-tight">{d.titulo}</h3><p className="text-sm text-muted-foreground">{SERVICOS.find((x) => x.id === s)?.nome}. Toca numa linha para a acertar.</p></div>
       </div>
-      <section aria-label="As contas deste serviço" className={cn(CARTAO, "space-y-4 p-4 sm:p-5")}>
-        {s === "limpeza" && todas.length ? <div className="space-y-2"><p className="text-sm font-bold">Quando se limpa</p><EditorRotina rotulo="Quando se limpa" valor={comum ?? null} aoMudar={(x) => mexer((y) => mudarRotinaComum(y, s, x))} /></div> : null}
+      <section aria-label="As contas deste serviço" className={cn(CARTAO, "space-y-5 p-5 sm:p-6")}>
+        {s === "limpeza" && todas.length ? <EditorRotina titulo="Quando se limpa" rotulo="Quando se limpa" valor={comum ?? null} aoMudar={(x) => mexer((y) => mudarRotinaComum(y, s, x))} /> : null}
+        <div className="flex items-center justify-between gap-3">
+          <p className="min-w-0 text-[15px]">{semTaxa ? <span className="font-bold">Quanto vos custa uma hora?</span> : <><span className="font-bold">{dinheiro(o.taxas[s]!)}</span> <span className="text-muted-foreground">por hora</span>{r.margem != null ? <> <span className="text-muted-foreground">e margem de</span> <span className="font-bold">{Math.round(r.margem)}%</span></> : null}</>}</p>
+          {semTaxa ? null : <BotaoLigeiro type="button" aria-expanded={contas} onClick={() => setContas((v) => !v)} className="shrink-0 text-primary">{contas ? "Fechar" : "Acertar"}</BotaoLigeiro>}
+        </div>
+        {contas || semTaxa ? <div className="bms-entra space-y-5">
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
           <label className="flex min-w-0 flex-1 basis-64 items-center justify-between gap-3 text-sm font-semibold"><span>{d.hora}</span><Numero rotulo={d.hora} sufixo="€" max={1000} valor={o.taxas[s] ?? null} aoMudar={(n) => mexer((x) => ({ ...x, taxas: { ...x.taxas, [s]: n ?? undefined } }))} className={cn(!o.taxas[s] && "rounded-2xl ring-[3px] ring-primary")} /></label>
           {s === "limpeza" ? <label className="flex min-w-0 flex-1 basis-64 items-center justify-between gap-3 text-sm font-semibold"><span>Numa hora limpam-se</span><Numero rotulo="Metros quadrados por hora" sufixo="m²" casas={0} min={1} max={10_000} valor={o.ritmo} aoMudar={(n) => n && mexer((x) => ({ ...x, ritmo: n }))} /></label> : null}
@@ -45,6 +51,7 @@ export function PassoServico({ s, o, mexer, margem, guardarPrecos, rever, item }
         <BarraMargem rotulo="Margem de todas" valor={r.margem} disabled={r.semCusto === r.n} aoMudar={(m) => mexer((x) => mudarMargem(x, new Set(meus.map((i) => i.id)), m))} />
         {s === "limpeza" && m2Todos > 0 && r.preco ? <p className="text-sm text-muted-foreground">Dá {dinheiro(r.preco / m2Todos)} por m² em cada mês, e custa {dinheiro(r.custo / m2Todos)}.</p> : null}
         {guardarPrecos ? <BotaoLigeiro type="button" onClick={guardarPrecos} className="-ml-2"><Check className="h-4 w-4" aria-hidden="true" />Usar estes custos nos próximos</BotaoLigeiro> : null}
+        </div> : null}
       </section>
       {grupos.map((g, k) => {
         const dentro = g.l.filter((i) => i.incluido), m2 = dentro.reduce((t, i) => t + (i.m2 ?? 0), 0), tudo = dentro.length === g.l.length;
@@ -54,9 +61,9 @@ export function PassoServico({ s, o, mexer, margem, guardarPrecos, rever, item }
             {g.l.length > 1 ? <BotaoLigeiro type="button" onClick={() => mexer((x) => ({ ...x, itens: x.itens.map((i) => (g.l.some((y) => y.id === i.id) ? { ...i, incluido: !tudo } : i)) }))}>{tudo ? "Tirar todas" : "Pôr todas"}</BotaoLigeiro> : null}
           </div>
         ) : null;
-        const lista = <ul className="space-y-2">{g.l.map((i) => <li key={i.id}>{linha(i)}</li>)}</ul>;
+        const lista = <ul className="space-y-3">{g.l.map((i) => <li key={i.id}>{linha(i)}</li>)}</ul>;
         return (
-          <section key={g.piso ?? "tudo"} aria-label={g.piso ?? SERVICOS.find((x) => x.id === s)?.nome} className="space-y-2">
+          <section key={g.piso ?? "tudo"} aria-label={g.piso ?? SERVICOS.find((x) => x.id === s)?.nome} className="space-y-3">
             {cabeca}
             {todas.length > LIMITE_FECHADO && grupos.length > 1 && !g.l.some((i) => i.id === aberta) ? <details open={k === 0} className="group"><summary className="bms-mola flex min-h-12 cursor-pointer list-none items-center justify-between rounded-3xl bg-card px-4 text-sm font-bold shadow-cartao [&::-webkit-details-marker]:hidden">{dentro.length} de {g.l.length} áreas<span className="text-primary group-open:hidden">Ver</span><span className="hidden text-primary group-open:inline">Fechar</span></summary><div className="pt-2">{lista}</div></details> : lista}
           </section>
