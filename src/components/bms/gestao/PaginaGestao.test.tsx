@@ -63,6 +63,7 @@ describe("PaginaGestao", () => {
     fireEvent.change(screen.getByRole("slider", { name: "Preço das avenças" }), { target: { value: "10" } });
     expect(numero("Receita")).toHaveTextContent(/1100\s?€/);
     expect(screen.getByText("Simulação")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Reunião" })); expect(within(screen.getByRole("dialog")).getByText("Simulação")).toBeInTheDocument(); fireEvent.click(screen.getByRole("button", { name: "Sair do modo reunião" }));
     fireEvent.click(screen.getByRole("button", { name: "Fechar o simulador" }));
     expect(numero("Receita")).toHaveTextContent(/1000\s?€/);
     expect(screen.queryByText("Simulação")).toBeNull();

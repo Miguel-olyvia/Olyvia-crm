@@ -156,21 +156,25 @@ export function semanasDasPessoas(d: DadosGestao, mes: string, so?: Servico): { 
 export interface Estacao { id: string; nome: string; n: number; valor: number | null; /** Quantos estão parados aqui e porquê. */ parados: number; porque: string; para: string }
 export const DIAS_SEM_RESPOSTA = 7;
 /** Do pedido ao dinheiro: quantos estão em cada paragem agora, e onde encrava. */
-export function ligacoes({ d, m, negocios, agora, so }: { d: DadosGestao; m: Mes; negocios: readonly Pick<Negocio, "fase" | "valor_mensal" | "servicos" | "proximo_contacto" | "updated_at">[]; agora: Date; so?: Servico }): Estacao[] {
-  const meus = negocios.filter((n) => !so || n.servicos.length === 0 || n.servicos.includes(so)), em = (...f: Negocio["fase"][]) => meus.filter((n) => f.includes(n.fase)), soma = (l: readonly { valor_mensal: number | null }[]) => l.reduce((s, n) => s + Number(n.valor_mensal ?? 0), 0);
+/** `negocios` a `null`: ainda não se leram. `semCobrancas`: a base não as tem. Nos dois casos essas paragens não aparecem, em vez de dizerem zero. */
+export function ligacoes({ d, m, negocios, agora, so, semCobrancas = false }: { d: DadosGestao; m: Mes; semCobrancas?: boolean; negocios: readonly Pick<Negocio, "fase" | "valor_mensal" | "servicos" | "proximo_contacto" | "updated_at">[] | null; agora: Date; so?: Servico }): Estacao[] {
+  const meus = (negocios ?? []).filter((n) => !so || n.servicos.length === 0 || n.servicos.includes(so)), em = (...f: Negocio["fase"][]) => meus.filter((n) => f.includes(n.fase)), soma = (l: readonly { valor_mensal: number | null }[]) => l.reduce((s, n) => s + Number(n.valor_mensal ?? 0), 0);
   const velho = (n: { updated_at: string }) => agora.getTime() - Date.parse(n.updated_at) > DIAS_SEM_RESPOSTA * 864e5;
   const novos = em("lead", "qualificacao"), orc = em("orcamento"), prop = em("proposta"), ass = em("contrato", "levantamento");
   const vivos = d.contratos.filter((c) => c.estado === "ativo" && c.data_inicio <= d.hoje && (!c.data_fim || c.data_fim >= d.hoje) && (!so || m.porCliente.has(c.cliente_id)));
   const tarefas = d.tarefas.filter((t) => t.estado !== "cancelada" && (!so || t.servico === so) && mesDe(diaLisboa(t.inicio_previsto)) === mesDe(d.hoje)), porFazer = tarefas.filter((t) => t.estado !== "concluida" && !t.checkin_em && diaLisboa(t.inicio_previsto) < d.hoje).length;
-  const l: Estacao[] = [
+  const venda: Estacao[] = negocios === null ? [] : [
     { id: "pedidos", nome: "Interessados", n: novos.length, valor: null, parados: novos.filter((n) => (n.proximo_contacto ? diaLisboa(n.proximo_contacto) < d.hoje : velho(n))).length, porque: "por contactar", para: "/bmg/pipeline" },
     { id: "orcamentos", nome: "Orçamentos", n: orc.length, valor: soma(orc) || null, parados: orc.filter(velho).length, porque: `sem mexer há mais de ${DIAS_SEM_RESPOSTA} dias`, para: "/bmg/pipeline" },
     { id: "propostas", nome: "Propostas", n: prop.length, valor: soma(prop) || null, parados: prop.filter(velho).length, porque: `sem resposta há mais de ${DIAS_SEM_RESPOSTA} dias`, para: "/bmg/pipeline" },
     { id: "assinar", nome: "Por assinar", n: ass.length, valor: soma(ass) || null, parados: ass.filter(velho).length, porque: `parados há mais de ${DIAS_SEM_RESPOSTA} dias`, para: "/bmg/pipeline" },
+  ];
+  const l: Estacao[] = [
+    ...venda,
     { id: "contratos", nome: "Em serviço", n: vivos.length, valor: vivos.reduce((s, c) => s + (avencaPorMes(c) ?? 0), 0) || null, parados: 0, porque: "", para: "/bmg/clientes" },
     { id: "servicos", nome: "Serviços do mês", n: tarefas.length, valor: null, parados: porFazer, porque: "passaram do dia sem se fazerem", para: "/bmg/tarefas" },
   ];
-  if (!so) {
+  if (!so && !semCobrancas) {
     const abertas = d.faturas.filter((f) => f.estado === "preparada"), pagas = d.faturas.filter((f) => f.estado === "paga" && f.paga_em && mesDe(diaLisboa(f.paga_em)) === mesDe(d.hoje)), total = (x: readonly FaturaGestao[]) => x.reduce((s, f) => s + Number(f.total), 0);
     l.push({ id: "receber", nome: "Por receber", n: abertas.length, valor: total(abertas) || null, parados: abertas.filter((f) => f.vencimento < d.hoje && !f.pagamento_avisado_em).length, porque: "fora do prazo", para: "/bmg/cobrancas" }, { id: "banco", nome: "Recebido no mês", n: pagas.length, valor: total(pagas) || null, parados: 0, porque: "", para: "/bmg/cobrancas" });
   }
@@ -188,7 +192,6 @@ export function simular(d: DadosGestao, s: Simulacao): DadosGestao {
   return {
     ...d,
     contratos: d.contratos.map((c) => ({ ...c, valor_avenca: c.valor_avenca == null ? null : Number(c.valor_avenca) * x(s.preco) })),
-    faturas: d.faturas.map((f) => (f.contrato_id ? { ...f, valor: Number(f.valor) * x(s.preco) } : f)),
     custos: new Map([...d.custos].map(([id, c]): [string, CustoPessoa] => [id, { hora: vezes(c.hora), visita: vezes(c.visita) }])),
     tarefas: d.tarefas.map((t) => ({ ...t, duracao_min: (t.estado === "concluida" ? minutosFeitos(t) : t.duracao_min) * x(s.tempo), checkout_em: s.tempo && t.estado === "concluida" ? null : t.checkout_em })),
   };

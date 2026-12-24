@@ -52,7 +52,7 @@ export function ListaClientes({ aoCriar }: { /** Só quem pode criar clientes o 
 
   return (
     <div className="space-y-5">
-      <Cabecalho titulo="Clientes" descricao={n ? `${contar(n, "cliente", "clientes")} · ${contar(edificios.data?.length ?? 0, "edifício", "edifícios")}` : undefined} acoes={botaoNovo} />
+      <Cabecalho titulo="Clientes" descricao={n ? [contar(n, "cliente", "clientes"), edificios.data ? contar(edificios.data.length, "edifício", "edifícios") : null].filter(Boolean).join(" · ") : undefined} acoes={botaoNovo} />
       {clientes.isLoading ? <Carregando /> : clientes.error ? <ErroLeitura erro={clientes.error} /> : !n ? (
         <Vazio titulo="Ainda não há clientes" texto="Quando um negócio do Pipeline é aceite, o cliente aparece aqui sozinho." acao={botaoNovo} />
       ) : (
@@ -75,7 +75,7 @@ export function ListaClientes({ aoCriar }: { /** Só quem pode criar clientes o 
               const seus = porCliente.get(c.id) ?? [];
               return (
                 <li key={c.id} className="bms-entra" style={ordem(Math.min(i % MOSTRA, 12))}>
-                  <Linha c={c} seus={seus} humor={(id) => (contagem.data ? humorDoEdificio(contagem.data.get(id)) : "feliz")} r={resumos?.get(c.id)} lido={!!resumos} hoje={hoje} aberto={aberto === c.id} aoAbrir={() => setAberto((a) => (a === c.id ? null : c.id))}
+                  <Linha c={c} seus={seus} semEdificio={!!edificios.data && !seus.length} humor={(id) => (contagem.data ? humorDoEdificio(contagem.data.get(id)) : "feliz")} r={resumos?.get(c.id)} lido={!!resumos} hoje={hoje} aberto={aberto === c.id} aoAbrir={() => setAberto((a) => (a === c.id ? null : c.id))}
                     empresas={(deQuem.data?.get(c.id) ?? []).map((x) => nomeEmpresa.get(x.empresa_id) ?? "Outra empresa")} nomeEdificio={(id) => nomeEdificio.get(id) ?? ""} />
                 </li>
               );
@@ -109,7 +109,7 @@ function PastilhaFiltro({ id, nome, n, ativo, aoTocar }: { id: FiltroLista; nome
 
 const OUTRO = { por_comecar: "Contrato por começar", suspenso: "Contrato suspenso", terminado: "Contrato terminado" } as const;
 
-function Linha({ c, seus, humor, r, lido, hoje, aberto, aoAbrir, empresas, nomeEdificio }: { c: Cliente; seus: readonly Edificio[]; humor: (id: string) => Humor; r: ResumoCliente | undefined; lido: boolean; hoje: string; aberto: boolean; aoAbrir: () => void; empresas: readonly string[]; nomeEdificio: (id: string) => string }) {
+function Linha({ c, seus, semEdificio, humor, r, lido, hoje, aberto, aoAbrir, empresas, nomeEdificio }: { c: Cliente; seus: readonly Edificio[]; /** Já se leram os edifícios e não tem nenhum. */ semEdificio: boolean; humor: (id: string) => Humor; r: ResumoCliente | undefined; lido: boolean; hoje: string; aberto: boolean; aoAbrir: () => void; empresas: readonly string[]; nomeEdificio: (id: string) => string }) {
   const id = useId(), emServico = !!r?.contratos.length, temMais = !!r && !!(r.rotinas.length || r.seguintes.length || r.agora.length || r.pedidos.length || r.contratos.length);
   return (
     <article aria-label={c.nome} className={cn(CARTAO, "relative")}>
@@ -119,7 +119,7 @@ function Linha({ c, seus, humor, r, lido, hoje, aberto, aoAbrir, empresas, nomeE
           <span className="min-w-0">
             {/* a linha toda abre a ficha; o botão de abrir fica por cima */}
             <Link to={`/bmg/clientes/${c.id}`} className="bms-titulo block break-words text-lg font-semibold leading-tight after:absolute after:inset-0 after:rounded-[1.75rem]">{c.nome}</Link>
-            <span className="mt-0.5 block break-words text-sm text-muted-foreground">{[seus.length === 1 ? seus[0]!.nome : seus.length ? contar(seus.length, "edifício", "edifícios") : "Falta o edifício", c.codigo ? `n.º ${c.codigo}` : null].filter(Boolean).join(" · ")}</span>
+            <span className="mt-0.5 block break-words text-sm text-muted-foreground">{[seus.length === 1 ? seus[0]!.nome : seus.length ? contar(seus.length, "edifício", "edifícios") : semEdificio ? "Falta o edifício" : null, c.codigo ? `n.º ${c.codigo}` : null].filter(Boolean).join(" · ")}</span>
             {empresas.length ? <span className="mt-1 block text-sm font-semibold text-muted-foreground">{empresas.join(", ")}</span> : null}
           </span>
         </div>

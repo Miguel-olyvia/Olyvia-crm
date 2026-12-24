@@ -187,9 +187,10 @@ export function useNegocios(clienteId?: string, opcoes: { refazerMs?: number } =
     enabled: !!org,
     refetchInterval: opcoes.refazerMs ?? false,
     queryFn: () => {
-      let q = db.from("bmg_beta_negocios").select("*").eq("organization_id", org).is("deleted_at", null).order("updated_at", { ascending: false });
-      if (clienteId) q = q.eq("cliente_id", clienteId);
-      return ler<Negocio[]>(q);
+      return todas<Negocio>((de, ate) => {
+        const q = db.from("bmg_beta_negocios").select("*").eq("organization_id", org).is("deleted_at", null);
+        return (clienteId ? q.eq("cliente_id", clienteId) : q).order("updated_at", { ascending: false }).order("id").range(de, ate);
+      });
     },
   });
 }

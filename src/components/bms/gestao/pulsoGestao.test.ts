@@ -82,6 +82,11 @@ describe("simular", () => {
     expect(s.faturas[0]!.total).toBe(1230);
     expect(x.contratos[0]!.valor_avenca).toBe(1000);
   });
+  it("o que já se cobrou não muda com o preço que se experimenta", () => { const x = d({ faturas: [f()] }); expect(simular(x, { preco: 20, custo: 0, tempo: 0 }).faturas).toBe(x.faturas); });
+  it("sem se saberem os negócios ou as cobranças, essas paragens não aparecem", () => {
+    const x = d(), ids = (y: object) => ligacoes({ d: x, m: contasDoMes(x, "2026-12"), agora, negocios: [], ...y }).map((e) => e.id);
+    expect(ids({})).toEqual(["pedidos", "orcamentos", "propostas", "assinar", "contratos", "servicos", "receber", "banco"]); expect(ids({ negocios: null })[0]).toBe("contratos"); expect(ids({ semCobrancas: true })).not.toContain("receber");
+  });
   it("sem nada mexido devolve os mesmos dados", () => { const x = d(); expect(simular(x, SEM_SIMULAR)).toBe(x); });
 });
 it("as perguntas já trazem a resposta", () => {

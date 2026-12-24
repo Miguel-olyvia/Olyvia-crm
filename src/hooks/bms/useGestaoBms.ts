@@ -26,8 +26,8 @@ export function useGestao() {
       const da = (t: string, c: string) => dbBms.from(`bmg_beta_${t}`).select(c).eq("organization_id", org);
       const [contratos, faturas, tarefas, avaliacoes, pedidos, veCustos] = await Promise.all([
         paginas<ContratoGestao>((a, b) => da("contratos", "id, cliente_id, titulo, estado, data_inicio, data_fim, tem_avenca, valor_avenca, periodicidade_pagamento, linhas:conteudo->linhas").is("deleted_at", null).order("id").range(a, b)),
-        // tudo o que está por pagar, e o que se criou ou se pagou nestes meses
-        seHouver(paginas<FaturaGestao>((a, b) => da("faturas", "cliente_id, contrato_id, pedido_id, valor, total, vencimento, estado, pagamento_avisado_em, paga_em, created_at, periodo_inicio, periodo_fim").or(`estado.eq.preparada,created_at.gte.${de},paga_em.gte.${de}`).order("id").range(a, b))),
+        // tudo o que está por pagar, o que se criou ou se pagou nestes meses, e o que se pagou adiantado e ainda cobre algum deles
+        seHouver(paginas<FaturaGestao>((a, b) => da("faturas", "cliente_id, contrato_id, pedido_id, valor, total, vencimento, estado, pagamento_avisado_em, paga_em, created_at, periodo_inicio, periodo_fim").or(`estado.eq.preparada,created_at.gte.${de},paga_em.gte.${de},periodo_fim.gte.${primeiro}-01`).order("id").range(a, b))),
         paginas<TarefaGestao & { pedido_id: string | null }>((a, b) => da("tarefas", "id, cliente_id, pedido_id, servico, inicio_previsto, duracao_min, estado, tecnico_pessoa_id, tecnico_nome, checkin_em, checkout_em").is("deleted_at", null).neq("estado", "cancelada").gte("inicio_previsto", de).lt("inicio_previsto", ate).order("id").range(a, b)),
         seHouver(paginas<{ tarefa_id: string; estrelas: number }>((a, b) => da("avaliacoes", "tarefa_id, estrelas").eq("pre_visualizacao", false).gte("created_at", de).order("tarefa_id").range(a, b))),
         paginas<{ id: string; servico: Servico | null }>((a, b) => da("pedidos", "id, servico").order("id").range(a, b)),

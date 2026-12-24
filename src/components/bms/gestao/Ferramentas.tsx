@@ -47,12 +47,16 @@ export function Simulador({ s, mudar, antes, depois, fechar }: { s: Simulacao; m
   );
 }
 
-export function Perguntar({ perguntas, clientes, ir, fechar }: { perguntas: readonly Pergunta[]; clientes: readonly { id: string; nome: string }[]; ir: (s: Separador) => void; fechar: () => void }) {
+/** Diz que os números são de uma experiência: só com o simulador mexido. */
+const Aviso = ({ className }: { className?: string }) => <span className={cn("inline-flex rounded-full px-3 py-1 text-sm font-bold", TOM.lilas, className)}>Simulação</span>;
+
+export function Perguntar({ perguntas, clientes, ir, fechar, simulado }: { simulado?: boolean; perguntas: readonly Pergunta[]; clientes: readonly { id: string; nome: string }[]; ir: (s: Separador) => void; fechar: () => void }) {
   const [texto, setTexto] = useState(""), [aberta, setAberta] = useState<string | null>(null);
   const l = procurar(perguntas, texto, (p) => [p.pergunta, p.resposta]), nomes = texto.trim().length > 1 ? procurar(clientes, texto, (c) => [c.nome]).slice(0, 6) : [];
   return (
     <JanelaForm titulo="Perguntar" descricao="Escolhe uma pergunta, ou escreve o nome de um cliente." erro={null} aGravar={false} aoSubmeter={() => { if (l[0]) setAberta(l[0].id); }} fechar={fechar} semGravar larga>
       <div className="relative"><Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" /><Input autoFocus value={texto} onChange={(e) => { setTexto(e.target.value); setAberta(null); }} aria-label="Procurar uma pergunta ou um cliente" placeholder="Quem dá prejuízo?" className="h-12 rounded-full pl-11 text-base" /></div>
+      {simulado ? <p className="flex flex-wrap items-center gap-2 text-[15px] text-muted-foreground"><Aviso />As respostas usam os valores que estás a experimentar.</p> : null}
       <ul className="space-y-2">
         {l.map((p, i) => {
           const sim = aberta === p.id || (l.length === 1 && !!texto);
@@ -72,7 +76,7 @@ export function Perguntar({ perguntas, clientes, ir, fechar }: { perguntas: read
 
 export interface Folha { id: string; titulo: string; corpo: ReactNode }
 /** O modo reunião: uma coisa por ecrã, em grande. As setas do teclado andam; Esc sai. */
-export function Reuniao({ folhas, fechar }: { folhas: readonly Folha[]; fechar: () => void }) {
+export function Reuniao({ folhas, fechar, simulado }: { simulado?: boolean; folhas: readonly Folha[]; fechar: () => void }) {
   const [i, setI] = useState(0), f = folhas[i]!, andar = (n: number) => setI((x) => Math.max(0, Math.min(folhas.length - 1, x + n)));
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => { const n = e.key === "ArrowRight" || e.key === "PageDown" ? 1 : e.key === "ArrowLeft" || e.key === "PageUp" ? -1 : 0; if (n) { e.preventDefault(); setI((x) => Math.max(0, Math.min(folhas.length - 1, x + n))); } };
@@ -82,7 +86,7 @@ export function Reuniao({ folhas, fechar }: { folhas: readonly Folha[]; fechar: 
     <Dialog open onOpenChange={(o) => !o && fechar()}>
       <DialogContent closeLabel="Sair do modo reunião" className="bms-pagina left-0 top-0 flex h-[100dvh] max-h-none w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none border-0 bg-background p-0 sm:rounded-none [&>button]:right-3 [&>button]:top-4 [&>button]:grid [&>button]:h-11 [&>button]:w-11 [&>button]:place-items-center [&>button]:rounded-full [&>button]:bg-card [&>button]:shadow-cartao">
         <div aria-hidden="true" className="h-1.5 shrink-0 bg-muted"><div className="h-full rounded-r-full bg-primary transition-[width] duration-500" style={{ width: `${((i + 1) / folhas.length) * 100}%` }} /></div>
-        <div className="shrink-0 px-5 pb-2 pr-16 pt-5 sm:px-10"><DialogDescription className="text-sm font-semibold">{i + 1} de {folhas.length}</DialogDescription><DialogTitle className="text-2xl font-semibold sm:text-4xl">{f.titulo}</DialogTitle></div>
+        <div className="shrink-0 px-5 pb-2 pr-16 pt-5 sm:px-10"><DialogDescription className="text-sm font-semibold">{i + 1} de {folhas.length}{simulado ? <Aviso className="ml-3" /> : null}</DialogDescription><DialogTitle className="text-2xl font-semibold sm:text-4xl">{f.titulo}</DialogTitle></div>
         <div key={f.id} className="bms-entra min-h-0 flex-1 overflow-y-auto px-5 py-4 sm:px-10"><div className="mx-auto flex min-h-full max-w-6xl flex-col justify-center">{f.corpo}</div></div>
         <div className="flex shrink-0 items-center justify-between gap-3 px-5 py-4 sm:px-10">
           <BotaoLigeiro type="button" disabled={i === 0} onClick={() => andar(-1)}><ArrowLeft className="h-4 w-4" aria-hidden="true" />Anterior</BotaoLigeiro>

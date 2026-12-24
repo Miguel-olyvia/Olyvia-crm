@@ -1,9 +1,9 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-const f = vi.hoisted(() => ({ clientes: [] as unknown[], lista: {} as Record<string, unknown>, empresas: null as unknown }));
+const f = vi.hoisted(() => ({ clientes: [] as unknown[], edificios: undefined as unknown, lista: {} as Record<string, unknown>, empresas: null as unknown }));
 vi.mock("@/hooks/bms/useBms", () => ({
-  useClientes: () => ({ data: f.clientes }), useEdificios: () => ({ data: [{ id: "e1", cliente_id: "a", nome: "Sede", morada: "Rua Um" }, { id: "e2", cliente_id: "a", nome: "Armazém", morada: null }] }),
+  useClientes: () => ({ data: f.clientes }), useEdificios: () => ({ data: f.edificios }),
   useNegocios: () => ({ data: [{ cliente_id: "b", fase: "proposta" }] }), useSubempresas: () => ({ data: [{ id: "clean", nome: "BMClean Beta" }] }), useContagemAtivos: () => ({ data: new Map([["e1", { total: 3, comProblema: 2 }]]) }),
 }));
 vi.mock("@/hooks/bms/useClientesEmpresasBms", () => ({ useEmpresasDosClientes: () => ({ data: f.empresas }) }));
@@ -18,7 +18,7 @@ const dados = {
 };
 const abrir = (em = "/bmg/clientes") => render(<MemoryRouter initialEntries={[em]}><ListaClientes /></MemoryRouter>);
 const nomes = () => screen.getAllByRole("article").map((a) => a.getAttribute("aria-label"));
-beforeEach(() => { f.clientes = [{ id: "c", nome: "Zé Lda" }, { id: "b", nome: "Beta Lda" }, { id: "a", nome: "Atlas", codigo: "300" }]; f.lista = { data: dados }; f.empresas = new Map([["a", [{ empresa_id: "clean", codigo: "77" }]]]); });
+beforeEach(() => { f.edificios = [{ id: "e1", cliente_id: "a", nome: "Sede", morada: "Rua Um" }, { id: "e2", cliente_id: "a", nome: "Armazém", morada: null }]; f.clientes = [{ id: "c", nome: "Zé Lda" }, { id: "b", nome: "Beta Lda" }, { id: "a", nome: "Atlas", codigo: "300" }]; f.lista = { data: dados }; f.empresas = new Map([["a", [{ empresa_id: "clean", codigo: "77" }]]]); });
 
 describe("ListaClientes", () => {
   it("diz o contrato, as rotinas, o próximo serviço e o que precisa de alguém", () => {
@@ -47,5 +47,6 @@ describe("ListaClientes", () => {
     fireEvent.change(p, { target: { value: "nada disto" } }); fireEvent.click(screen.getByRole("button", { name: "Ver todos" })); expect(nomes()).toHaveLength(3);
   });
   it("se o que decorre não se conseguir ler, diz o erro e a lista continua", () => { f.lista = { data: undefined, error: new Error("Sem rede") }; abrir(); expect(screen.getByRole("alert")).toHaveTextContent("Sem rede"); expect(nomes()).toHaveLength(3); expect(screen.queryByText("Sem contrato")).toBeNull(); });
+  it("enquanto não se leem os edifícios, não diz que faltam", () => { const { unmount } = abrir(); expect(screen.getAllByText(/Falta o edifício/)).toHaveLength(2); unmount(); f.edificios = undefined; abrir(); expect(screen.queryByText(/Falta o edifício/)).toBeNull(); expect(screen.queryByText(/0 edifícios/)).toBeNull(); });
   it("o endereço guarda o filtro e a ordem", () => { abrir("/bmg/clientes?ver=venda&ordem=nome"); expect(nomes()).toEqual(["Beta Lda"]); expect(screen.getByRole("button", { name: "Ordenar: De A a Z" })).toBeInTheDocument(); });
 });

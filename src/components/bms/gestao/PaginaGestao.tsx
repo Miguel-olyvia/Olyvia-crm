@@ -62,7 +62,7 @@ export function PaginaGestao() {
 
   const emRenovacao = negocios && new Set(negocios.flatMap((n) => (n.renova_contrato_id && n.fase !== "perdido" ? [n.renova_contrato_id] : []))), meus = so ? daEmpresa(dados, m) : dados, abertos: readonly Negocio[] = negocios ?? [];
   const numeros = cincoNumeros({ d: meus, meses, mes, alvo, emRenovacao, semDividas: !!so || semCobrancas, dinheiro: inteiro }), decidir = decisoes({ d: meus, m, alvo, cliente: nome, dinheiro: inteiro, emRenovacao });
-  const pontos = pontosDoDia({ d: meus, negocios: abertos, agora, dinheiro: inteiro, so }), fluxo = cadaEuro(m), degraus = ateAoBanco(meus, m), estacoes = ligacoes({ d: meus, m: meses[meses.length - 1]!, negocios: abertos, agora, so });
+  const pontos = pontosDoDia({ d: meus, negocios: abertos, agora, dinheiro: inteiro, so }), fluxo = cadaEuro(m), degraus = ateAoBanco(meus, m), estacoes = ligacoes({ d: meus, m: meses[meses.length - 1]!, negocios, agora, so, semCobrancas });
   const semFluxo = <p className="text-[15px] text-muted-foreground">{m.total.semCusto ? `Falta o custo de ${m.total.semCusto === 1 ? "um serviço" : `${m.total.semCusto} serviços`}. Sem isso não se sabe para onde vai cada euro.` : "Ainda não entrou nem saiu dinheiro neste mês."}</p>;
   const semDinheiro = <p className="text-[15px] text-muted-foreground">{so ? "As cobranças são do cliente inteiro. Vê-as em «Todas»." : "As cobranças ainda não foram lidas."}</p>, comDinheiro = !so && !semCobrancas;
   const mapa = <MapaClientes m={m} alvo={alvo} nome={nome} />, pior = oPior(numeros);
@@ -133,8 +133,8 @@ export function PaginaGestao() {
       <p className="max-w-3xl text-sm text-muted-foreground">
         A receita é a parte do mês de cada avença em vigor, mais o que se cobrou à parte, sem IVA. O custo são as horas entre o check-in e o check-out vezes o custo por hora de cada pessoa; o que ainda não se fez conta pela duração prevista. Materiais, viagens e custos de escritório não estão incluídos.
       </p>
-      {janela === "perguntar" ? <Perguntar perguntas={perguntas({ m, numeros, cliente: nome, dinheiro: inteiro, alvo, horas })} clientes={clientes.data ?? []} ir={ir} fechar={() => setJanela(null)} /> : null}
-      {janela === "reuniao" ? <Reuniao folhas={folhas()} fechar={() => setJanela(null)} /> : null}
+      {janela === "perguntar" ? <Perguntar simulado={aSimular(s)} perguntas={perguntas({ m, numeros, cliente: nome, dinheiro: inteiro, alvo, horas })} clientes={clientes.data ?? []} ir={ir} fechar={() => setJanela(null)} /> : null}
+      {janela === "reuniao" ? <Reuniao simulado={aSimular(s)} folhas={folhas()} fechar={() => setJanela(null)} /> : null}
     </div>
   );
 }
