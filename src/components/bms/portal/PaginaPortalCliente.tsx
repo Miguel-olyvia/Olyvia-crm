@@ -3,7 +3,7 @@
 // Só o crítico: Edifícios (3D e ativos), Avença e rotinas, Pedidos (novo pedido, avaria, resposta à proposta) e os dados do cliente.
 // Ficam de fora nesta versão: documentos, faturas, chat com a IA e relatório mensal.
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { mensagemErro, useEscopoBms } from "@/hooks/bms/useBms";
@@ -33,6 +33,8 @@ export function PaginaPortalCliente({ clienteId }: { clienteId: string }) {
   const { pronto, ehMae } = useEscopoBms();
   const cliente = usePortalCliente(clienteId);
   const nome = cliente.data?.nome ?? "este cliente";
+  // guarda-se de onde se veio: dentro do portal o endereço muda
+  const [params] = useSearchParams(), [doOverview] = useState(params.get("de") === "overview");
 
   return (
     <div className="min-h-[100dvh] bg-background">
@@ -41,9 +43,9 @@ export function PaginaPortalCliente({ clienteId }: { clienteId: string }) {
           <p className="text-sm">
             Está a ver o portal como o cliente {nome} o vê. O que fizer aqui fica gravado e marcado como pré-visualização.
           </p>
-          <Link to={`/bmg/clientes/${clienteId}`} className="inline-flex min-h-11 shrink-0 items-center gap-1.5 text-sm font-semibold text-primary underline-offset-4 hover:underline">
+          <Link to={doOverview ? "/bmg/overview?v=clientes" : `/bmg/clientes/${clienteId}`} className="inline-flex min-h-11 shrink-0 items-center gap-1.5 text-sm font-semibold text-primary underline-offset-4 hover:underline">
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            Voltar à ficha do cliente
+            {doOverview ? "Voltar ao Overview" : "Voltar à ficha do cliente"}
           </Link>
         </div>
       </div>

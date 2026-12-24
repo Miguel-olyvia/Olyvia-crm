@@ -2,7 +2,7 @@
 // As duas cores passaram no validador do dataviz sobre branco (#4462FF e #E8743B, ΔE 31 para daltónicos).
 import { useState } from "react";
 import { cn } from "@/lib/utils";
-import { CARTAO, MaisDetalhes } from "../pecas";
+import { CARTAO, MaisDetalhes, ordem } from "../pecas";
 import { dinheiro } from "../percurso/regrasPercurso";
 import { custoTexto, margemTexto, nomeDoMes, topo, type Mes } from "./contasGestao";
 
@@ -28,7 +28,7 @@ export function GraficoMeses({ meses, escolhido, escolher, atual }: { meses: rea
               <button key={m.mes} type="button" aria-pressed={m.mes === escolhido} aria-label={`${nomeDoMes(m.mes)}: receita ${eur(t.receita)}, custo ${custoTexto(t, eur)}, margem ${margemTexto(t, eur)}`} onClick={() => escolher(m.mes)}
                 onPointerEnter={(e) => { if (e.pointerType === "mouse") setSobre(m.mes); }} onPointerLeave={() => setSobre(null)} onFocus={() => setSobre(m.mes)} onBlur={() => setSobre(null)} className="group relative flex h-full min-w-0 flex-1 flex-col">
                 <span aria-hidden="true" className="flex min-h-0 w-full flex-1 items-end justify-center gap-0.5 rounded-t-2xl transition-colors group-hover:bg-muted/50">
-                  <span className="w-[34%] max-w-6 rounded-t bg-[#4462FF] transition-[height] duration-500 motion-reduce:transition-none" style={{ height: alt(t.receita) }} /><span className="w-[34%] max-w-6 rounded-t bg-[#E8743B] transition-[height] duration-500 motion-reduce:transition-none" style={{ height: alt(t.custo) }} />
+                  <span className="bms-sobe w-[34%] max-w-6 rounded-t-lg bg-[#4462FF] transition-[height] duration-500 motion-reduce:transition-none" style={{ ...ordem(i), height: alt(t.receita) }} /><span className="bms-sobe w-[34%] max-w-6 rounded-t-lg bg-[#E8743B] transition-[height] duration-500 motion-reduce:transition-none" style={{ ...ordem(i + 1), height: alt(t.custo) }} />
                 </span>
                 <span aria-hidden="true" className={cn("mx-auto mt-1.5 grid h-7 min-w-11 place-items-center rounded-full px-2 text-sm", m.mes === escolhido ? "bg-primary font-bold text-primary-foreground" : "text-muted-foreground")}>{curto(m.mes)}</span>
                 {perto ? (

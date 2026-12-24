@@ -24,7 +24,7 @@ export function FaixaVerComo() {
     const antes = companies.find((c) => c.id === v.antes);
     deixarDeVerComo();
     if (antes && antes.id !== activeCompany?.id) setActiveCompany(antes);
-    navegar("/bmg/ver-como");
+    navegar("/bmg/overview");
   };
   return (
     // à direita fica o botão do chat; no computador, à esquerda fica o menu

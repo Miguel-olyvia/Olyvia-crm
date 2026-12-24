@@ -358,17 +358,6 @@ export const menuSections: MenuSection[] = [
     ],
   },
   {
-    // Ver como (23/12, BMG Services): a plataforma vista por cada pessoa da equipa, técnico, cliente ou fornecedor. Só administradores.
-    id: "bmg-ver-como",
-    modulo: "bmg_crm",
-    icon: Eye,
-    labelKey: "sidebar.bmgVerComo",
-    paths: ["/bmg/ver-como"],
-    permissions: [],
-    abreDireto: "/bmg/ver-como",
-    items: [{ to: "/bmg/ver-como", icon: Eye, labelKey: "sidebar.bmgVerComo", adminOnly: true }],
-  },
-  {
     id: "bmg-catalogo",
     modulo: "bmg_catalogo",
     icon: Package,

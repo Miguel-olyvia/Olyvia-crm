@@ -1,6 +1,6 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DadosGestao } from "./contasGestao";
 const f = vi.hoisted(() => ({ gestao: {} as Record<string, unknown> }));
 vi.mock("@/hooks/bms/useGestaoBms", () => ({ MESES: 6, useGestao: () => f.gestao }));
@@ -14,46 +14,98 @@ const dados: DadosGestao = {
   tarefas: [{ id: "t", cliente_id: "a", servico: "limpeza", inicio_previsto: "2026-12-10T09:00:00Z", duracao_min: 600, estado: "concluida", tecnico_pessoa_id: "p", tecnico_nome: "Ana Um", checkin_em: null, checkout_em: null }],
 };
 const abrir = (x: Record<string, unknown> = {}, em = "/bmg/gestao") => { f.gestao = { dados, dia: "2026-12-24", primeiro: "2026-07", ehMae: true, pronto: true, semCobrancas: false, negocios: [], erro: null, ...x }; return render(<MemoryRouter initialEntries={[em]}><PaginaGestao /></MemoryRouter>); };
-const caixa = (n: string) => screen.getByText(n, { selector: "dt" }).parentElement!;
+const numero = (n: string) => screen.getByRole("button", { name: new RegExp(`^\\d?${n}`) });
+const separador = (n: string) => fireEvent.click(within(screen.getByRole("group", { name: "O que ver" })).getByRole("button", { name: n }));
 beforeEach(() => { f.gestao = {}; });
+afterEach(() => vi.useRealTimers());
 
 describe("PaginaGestao", () => {
-  it("mostra receita, custo, margem e o que falta receber", () => {
+  it("o pulso mostra os cinco números, o pior em título e leva a tratar dele", () => {
     abrir();
-    expect(caixa("Receita")).toHaveTextContent(/1000\s?€/);
-    expect(caixa("Custo do trabalho")).toHaveTextContent(/100\s?€/);
-    expect(caixa("Margem prevista")).toHaveTextContent("90 % da receita. Objetivo: 30 %");
-    expect(caixa("Por receber hoje")).toHaveTextContent("em atraso");
+    expect(numero("Receita")).toHaveTextContent(/1000\s?€.*Bom.*Igual ao mês anterior/);
+    expect(numero("Margem prevista")).toHaveTextContent(/90 %.*Bom.*Sobram 900\s?€\. Objetivo: 30 %/);
+    expect(numero("Por receber hoje")).toHaveTextContent(/Crítico/);
+    expect(numero("Chegadas a horas")).toHaveTextContent("Por saber");
+    expect(screen.getByRole("heading", { level: 2, name: /1230\s?€ já passaram do prazo/ })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: /^Como está a casa: Crítico/ })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /em atraso/ })).toHaveAttribute("href", "/bmg/cobrancas");
   });
   it("muda de mês pelo gráfico e volta", () => {
     abrir();
     fireEvent.click(screen.getByRole("button", { name: /^novembro: receita/ }));
-    expect(caixa("Margem")).toHaveTextContent("100 % da receita");
-    expect(caixa("Custo do trabalho")).toHaveTextContent(/^Custo do trabalho0\s?€/);
+    expect(numero("Margem")).toHaveTextContent(/100 %/);
+    expect(screen.queryByText("Como o mês deve fechar")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Mês seguinte" }));
-    expect(caixa("Margem prevista")).toBeInTheDocument();
+    expect(screen.getByText("Como o mês deve fechar")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Mês seguinte" })).toBeDisabled();
   });
-  it("numa empresa só mostra o que é dela", () => {
-    abrir({}, "/bmg/gestao?empresa=manutencao");
-    expect(caixa("Receita")).toHaveTextContent(/0\s?€/);
-    expect(screen.queryByText("Por cliente")).toBeNull();
-    expect(screen.getByText("Está tudo no bom caminho este mês.")).toBeInTheDocument();
+  it("os meses passam sozinhos até ao atual e param", () => {
+    vi.useFakeTimers();
+    abrir({}, "/bmg/gestao?mes=2026-10");
+    fireEvent.click(screen.getByRole("button", { name: "Ver passar os meses" }));
+    act(() => { vi.advanceTimersByTime(1900); });
+    expect(screen.getByRole("group", { name: "Mês" })).toHaveTextContent("novembro 2026");
+    act(() => { vi.advanceTimersByTime(1900); });
+    expect(screen.getByRole("group", { name: "Mês" })).toHaveTextContent("dezembro 2026");
+    expect(screen.getByRole("button", { name: "Ver passar os meses" })).toBeInTheDocument();
   });
-  it("um endereço inventado abre o mês atual; um erro mostra-se e não fica a carregar", () => {
-    abrir({}, "/bmg/gestao?mes=1999-01&empresa=xpto");
+  it("cada separador abre a sua parte", () => {
+    abrir();
+    separador("Empresas"); expect(screen.getByText("Para onde vai cada euro")).toBeInTheDocument();
+    separador("Clientes"); expect(screen.getByRole("img", { name: /1 clientes pela receita/ })).toBeInTheDocument();
+    separador("Pessoas"); expect(screen.getByRole("table")).toHaveTextContent("Ana Um");
+    separador("Dinheiro"); expect(screen.getByText("Até 30 dias de atraso")).toBeInTheDocument();
+    separador("Ligações"); expect(screen.getByRole("link", { name: /Por receber.*1 fora do prazo/ })).toBeInTheDocument();
+  });
+  it("simular muda o painel e fechar repõe tudo", () => {
+    abrir();
+    fireEvent.click(screen.getByRole("button", { name: "Simular" }));
+    fireEvent.change(screen.getByRole("slider", { name: "Preço das avenças" }), { target: { value: "10" } });
+    expect(numero("Receita")).toHaveTextContent(/1100\s?€/);
+    expect(screen.getByText("Simulação")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Fechar o simulador" }));
+    expect(numero("Receita")).toHaveTextContent(/1000\s?€/);
+    expect(screen.queryByText("Simulação")).toBeNull();
+  });
+  it("Ctrl K pergunta e responde", () => {
+    abrir();
+    fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+    fireEvent.change(screen.getByLabelText("Procurar uma pergunta ou um cliente"), { target: { value: "paga mais" } });
+    expect(screen.getByText(/^Hotel, com 1000\s?€ por mês: 100 % da receita\.$/)).toBeInTheDocument();
+  });
+  it("a reunião anda com as setas e acaba na última folha", () => {
+    abrir();
+    fireEvent.click(screen.getByRole("button", { name: "Reunião" }));
+    const j = within(screen.getByRole("dialog"));
+    expect(j.getByRole("heading", { name: "Dezembro de 2026" })).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    expect(j.getByRole("heading", { name: "Receita" })).toBeInTheDocument();
+    for (let i = 0; i < 20; i++) fireEvent.keyDown(window, { key: "ArrowRight" });
+    fireEvent.click(j.getByRole("button", { name: "Terminar" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+  it("numa empresa só mostra o que é dela, e não as dívidas", () => {
+    abrir({}, "/bmg/gestao?empresa=manutencao");
+    expect(numero("Receita")).toHaveTextContent(/0\s?€/);
+    expect(numero("Serviços feitos")).toBeInTheDocument();
+    expect(screen.getByText("Está tudo no bom caminho este mês.")).toBeInTheDocument();
+    separador("Dinheiro"); expect(screen.getAllByText(/Vê-as em «Todas»/)).toHaveLength(2);
+  });
+  it("um endereço inventado abre o mês atual no pulso", () => {
+    abrir({}, "/bmg/gestao?mes=1999-01&empresa=xpto&sep=zzz");
     expect(within(screen.getByRole("group", { name: "Mês" })).getByText(/dezembro 2026/)).toBeInTheDocument();
+    expect(numero("Receita")).toBeInTheDocument();
   });
   it("com erro e sem dados, diz o erro", () => {
     abrir({ dados: null, erro: new Error("Sem rede") });
+    expect(screen.getByRole("alert")).toHaveTextContent("Sem rede");
     expect(screen.queryByText("A fazer as contas…")).toBeNull();
   });
   it("faltando custos, a margem não se inventa", () => {
     abrir({ dados: { ...dados, custos: new Map(), veCustos: false } });
-    expect(caixa("Custo do trabalho")).toHaveTextContent("Por saber");
-    expect(caixa("Margem prevista")).toHaveTextContent("Por saber");
+    expect(numero("Margem prevista")).toHaveTextContent(/Por saber.*Falta o custo de 1 serviço/);
     expect(screen.getByRole("note")).toHaveTextContent("Não tens permissão");
+    separador("Empresas"); expect(screen.getByText(/não se sabe para onde vai cada euro/)).toBeInTheDocument();
   });
   it("fora da BMG Services não abre", () => { abrir({ ehMae: false }); expect(screen.getByText("O controlo de gestão é da BMG Services.")).toBeInTheDocument(); });
 });

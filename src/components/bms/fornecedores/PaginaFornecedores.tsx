@@ -1,7 +1,7 @@
 // Fornecedores e subcontratados (23/12/2026): as empresas de fora que trabalham para a BMG Services, o que fazem e as pessoas que
 // mandam. Cada uma tem um portal próprio; aqui dá-se a ligação e aceita-se o que propõem. Um técnico aceite atribui-se como os da casa.
 import { useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowLeft, Check, ChevronRight, Eye, Handshake, Link2, Pencil, Plus, Search, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -27,11 +27,11 @@ type Janela =
   | { que: "nao"; t?: TecnicoFornecedor; s?: ServicoFornecedor } | { que: "retirar"; t: TecnicoFornecedor };
 
 export function PaginaFornecedores() {
-  const { ehMae, pronto } = useEscopoBms(), q = useFornecedores({ refazerMs: 60_000 }), [params, setParams] = useSearchParams(), [janela, setJanela] = useState<Janela | null>(null);
+  const navegar = useNavigate(), { ehMae, pronto } = useEscopoBms(), q = useFornecedores({ refazerMs: 60_000 }), [params, setParams] = useSearchParams(), [janela, setJanela] = useState<Janela | null>(null);
   const aberto = q.data?.fornecedores.find((f) => f.id === params.get("f")) ?? null;
   const abrir = (id: string | null) => { const p = new URLSearchParams(params); if (id) p.set("f", id); else p.delete("f"); setParams(p); };
   if (!pronto) return <Carregando />;
-  if (aberto && params.get("ver") === "portal") return <PortalVistoPelaEquipa key={aberto.id} f={aberto} voltar={() => { const p = new URLSearchParams(params); p.delete("ver"); setParams(p); }} />;
+  if (aberto && params.get("ver") === "portal") return <PortalVistoPelaEquipa key={aberto.id} f={aberto} doOverview={params.get("de") === "overview"} voltar={() => { if (params.get("de") === "overview") return navegar("/bmg/overview?v=fornecedores"); const p = new URLSearchParams(params); p.delete("ver"); setParams(p); }} />;
   if (!ehMae) return <Vazio titulo="Os fornecedores estão na BMG Services" texto="Muda para a BMG Services para os ver." />;
   return (
     <div className="space-y-6">

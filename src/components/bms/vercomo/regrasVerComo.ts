@@ -5,7 +5,7 @@ export interface ContaDaEquipa { id: string; nome: string; email: string | null;
 export type GrupoVer = "equipa" | "tecnicos" | "clientes" | "fornecedores";
 export const GRUPOS_VER: readonly { id: GrupoVer; nome: string; explica: string }[] = [
   { id: "equipa", nome: "Equipa", explica: "O menu e os ecrãs de quem tem conta na plataforma." },
-  { id: "tecnicos", nome: "Técnicos", explica: "A agenda no telemóvel, com o edifício em 3D e o check-in." },
+  { id: "tecnicos", nome: "Técnicos", explica: "O que cada um está a fazer agora. Toca num para ver o ecrã dele." },
   { id: "clientes", nome: "Clientes", explica: "O portal, com os edifícios, a proposta e os pedidos." },
   { id: "fornecedores", nome: "Fornecedores", explica: "O portal onde gerem os serviços e os técnicos deles." },
 ];

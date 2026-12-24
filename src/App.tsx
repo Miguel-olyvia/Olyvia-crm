@@ -508,7 +508,7 @@ const App = () => (
                         {/* 18/12: o portal do cliente em pré-visualização (secção 13), aberto pela equipa a partir da ficha do cliente. */}
                         <Route path="/bmg/portal/:clienteId" element={<ProtectedRoute permissions={["bmg.comercial.ver", "bmg.edificios.ver", "pessoas.view"]}><Bms key="portal" ecra="portal" /></ProtectedRoute>} />
                         {/* 18/12: Pedidos (secção 9) e Tarefas com «Atribuir técnico» (secção 10): só a BMG Services. */}
-                        <Route path="/bmg/ver-como" element={<ProtectedRoute adminOnly><Bms key="ver-como" ecra="ver-como" /></ProtectedRoute>} />
+                        <Route path="/bmg/ver-como" element={<Navigate to="/bmg/overview" replace />} />
                         {/* 24/12: Controlo de Gestão das quatro empresas: receita, custo do trabalho e margem. A mesma permissão do da Mudelar. */}
                         <Route path="/bmg/gestao" element={<ProtectedRoute permission="controlo_gestao.view"><Bms key="gestao" ecra="gestao" /></ProtectedRoute>} />
                         <Route path="/bmg/fornecedores" element={<ProtectedRoute permissions={["bmg.comercial.ver", "bmg.edificios.ver", "pessoas.view"]}><Bms key="fornecedores" ecra="fornecedores" /></ProtectedRoute>} />

@@ -2,26 +2,45 @@
 // Os técnicos (a mãe vê os das três filhas, por empresa; uma filha os seus): o que está a fazer agora e onde fez check-in. Refaz de
 // 30 em 30 segundos. Escolher um técnico (`?tec=`) mostra o Pulse dele: no computador numa moldura de telemóvel ao lado da lista,
 // no telemóvel em ecrã inteiro com «Voltar».
+// 24/12: para um administrador da BMG Services é também aqui que se vê a plataforma como outra pessoa a vê (equipa, técnicos, clientes e
+// fornecedores): era um ecrã à parte, «Ver como», que ninguém encontrava.
 // 18/12 (secção 20.5 I): por baixo dos técnicos, a liga dos edifícios pela saúde e a pontuação das subempresas (nunca por técnico).
 import { useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ArrowLeft, MapPin, X } from "lucide-react";
+import { usePermissionScope } from "@/hooks/usePermissionScope";
+import { useEscopoBms } from "@/hooks/bms/useBms";
 import { useTarefas, useTecnicosBeta } from "@/hooks/bms/useOperacao";
 import { useAgora, useEdificiosPorId } from "@/hooks/bms/usePulseBms";
 import type { EstadoTarefa, Tarefa, TecnicoBeta } from "@/lib/bms/tiposOperacao";
 import { cn } from "@/lib/utils";
 import { Cabecalho, Carregando, Chip, ErroLeitura, Etiqueta, Vazio } from "../pecas";
+import { EscolherPessoa } from "../vercomo/EscolherPessoa";
+import { lerGrupoVer } from "../vercomo/regrasVerComo";
 import { LigaEdificios } from "../jogo/LigaEdificios";
 import { Pulse } from "./Pulse";
 import { chaveDia, horaLisboa, intervaloDias, noIntervalo, oQueEstaAFazer, textoAtraso, textoDistanciaCheckin, ultimoCheckin } from "./regrasPulse";
-
-/** «17 de dezembro» (Lisboa). */
 
 const ESTADOS_EM_CURSO: readonly EstadoTarefa[] = ["em_curso"];
 const ESTADOS_ATRASADAS: readonly EstadoTarefa[] = ["atribuida"];
 const REFAZER_MS = 30_000;
 
 export function PaginaOverview() {
+  const { ehMae, pronto } = useEscopoBms(), { anewRoleCode, loading } = usePermissionScope(), [params, setParams] = useSearchParams();
+  if (!pronto || (loading && !anewRoleCode)) return <Carregando />;
+  // as ligações antigas a um técnico (?tec=) continuam a abrir o ecrã dele
+  if (!ehMae || (anewRoleCode !== "super_admin" && anewRoleCode !== "system_admin")) return <Agora />;
+  const grupo = params.get("tec") ? "tecnicos" : lerGrupoVer(params.get("v"));
+  return (
+    <div className="space-y-6">
+      <EscolherPessoa grupo={grupo} aoMudar={(v) => setParams({ v }, { replace: true })} />
+      {grupo === "tecnicos" ? <Agora semTitulo /> : null}
+    </div>
+  );
+}
+
+/** O que cada técnico está a fazer agora, e o ecrã dele ao lado. */
+function Agora({ semTitulo = false }: { semTitulo?: boolean }) {
   const [params, setParams] = useSearchParams();
   const tec = params.get("tec");
   const agora = useAgora(REFAZER_MS);
@@ -65,10 +84,7 @@ export function PaginaOverview() {
   return (
     <div className="lg:flex lg:items-start lg:gap-6">
       <div className={cn("min-w-0 flex-1 space-y-8", tec && "hidden lg:block")}>
-        <Cabecalho
-          titulo="Agora"
-          descricao="O que cada técnico está a fazer. Toca num para ver o ecrã dele."
-        />
+        {semTitulo ? null : <Cabecalho titulo="Agora" descricao="O que cada técnico está a fazer. Toca num para ver o ecrã dele." />}
         {tecnicos.isLoading || qHoje.isLoading || qAbertas.isLoading || qAtrasadas.isLoading ? <Carregando /> : erro ? <ErroLeitura erro={erro} /> : grupos.length === 0 ? (
           <Vazio titulo="Sem técnicos." texto="Não há técnicos com a função de técnico nas empresas que esta conta vê." />
         ) : (

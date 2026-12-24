@@ -1,64 +1,140 @@
-// Controlo de Gestão da BMG (24/12/2026): as quatro empresas num ecrã. Quanto entra, quanto custa o trabalho e o que sobra, mês a mês; o que pede
-// uma decisão; e a margem de cada empresa, cliente e pessoa. Cada número leva ao sítio onde se resolve.
-import { useMemo, type ReactNode } from "react";
+// Controlo de Gestão da BMG (24/12/2026, 2.ª versão): o painel da Mudelar refeito para as quatro empresas, com o nosso aspeto. O pulso mostra um
+// edifício vivo com cinco números à volta; os separadores abrem cada parte; os meses passam sozinhos; dá para simular, perguntar e apresentar.
+// O mês, a empresa e o separador vão no endereço. A simulação só vive neste ecrã.
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ArrowRight, ChevronLeft, ChevronRight, CircleAlert, Clock3, PartyPopper, Star } from "lucide-react";
+import { ArrowRight, ChevronLeft, ChevronRight, MessageCircleQuestion, Pause, Play, Presentation, SlidersHorizontal } from "lucide-react";
 import { useClientes } from "@/hooks/bms/useBms";
 import { MESES, useGestao } from "@/hooks/bms/useGestaoBms";
 import { usePrecosDeCasa } from "@/hooks/bms/useOrcamentoBms";
-import { SERVICOS, type Servico } from "@/lib/bms/tipos";
+import { useAgora } from "@/hooks/bms/usePulseBms";
+import { SERVICOS, type Negocio, type Servico } from "@/lib/bms/tipos";
 import { cn } from "@/lib/utils";
-import { CARTAO, Cabecalho, Carregando, Chip, ErroLeitura, Pastilhas, TOM, Vazio, ordem, type Tom } from "../pecas";
-import { dinheiro } from "../percurso/regrasPercurso";
+import { BotaoPrincipal, BotaoSecundario, CARTAO, Cabecalho, Carregando, ErroLeitura, Pastilhas, TOM, Vazio } from "../pecas";
+import { Perguntar, Reuniao, Simulador, type Folha } from "./Ferramentas";
 import { GraficoMeses } from "./GraficoMeses";
-import { contasDoMes, custoTexto, decisoes, dinheiroDoMes, margemTexto, mesDe, nomeDoMes, somarAoMes, type Conta, type DadosGestao, type Mes } from "./contasGestao";
+import { Clientes, Empresas, Historia, Pessoas } from "./Listas";
+import { AteAoBanco, CadaEuro, Idades, LinhaDasLigacoes, MapaClientes } from "./Mapas";
+import { Decisoes, Fecho, Heroi, Orbe } from "./Pulso";
+import { contasDoMes, decisoes, mesDe, nomeDoMes, somarAoMes, type DadosGestao, type Mes } from "./contasGestao";
+import { ChipEstado, Contar, Faisca, Quadro, escrever, horas, inteiro } from "./pecasGestao";
+import { SEM_SIMULAR, aSimular, ateAoBanco, cadaEuro, cincoNumeros, ligacoes, oPior, oQueAconteceu, perguntas, pontosDoDia, porIdade, semanasDasPessoas, simular, type Separador } from "./pulsoGestao";
 
 type Vista = "todas" | Servico;
-const inteiro = (n: number): string => dinheiro(Math.round(n)), pct = (n: number): string => `${Math.round(n)} %`;
-const horas = (min: number): string => `${(min / 60).toLocaleString("pt-PT", { maximumFractionDigits: min < 600 ? 1 : 0 })} h`;
-const tomDaMargem = (c: Conta, alvo: number | null): Tom => (c.percentagem === null ? "neutro" : c.margem < 0 ? "alerta" : alvo !== null && c.percentagem < alvo ? "aviso" : "ok");
+const SEPARADORES: readonly { id: Separador; nome: string }[] = [{ id: "pulso", nome: "Pulso" }, { id: "empresas", nome: "Empresas" }, { id: "clientes", nome: "Clientes" }, { id: "pessoas", nome: "Pessoas" }, { id: "dinheiro", nome: "Dinheiro" }, { id: "ligacoes", nome: "Ligações" }];
+const CADA_MES_MS = 1800;
+const diaPorExtenso = new Intl.DateTimeFormat("pt-PT", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 
 export function PaginaGestao() {
-  const { dados, dia, primeiro, ehMae, pronto, semCobrancas, negocios, erro } = useGestao(), clientes = useClientes(), casa = usePrecosDeCasa();
-  const [params, setParams] = useSearchParams(), atual = mesDe(dia);
+  const { dados: reais, dia, primeiro, ehMae, pronto, semCobrancas, negocios, erro } = useGestao(), clientes = useClientes(), casa = usePrecosDeCasa(), agora = useAgora();
+  const [params, setParams] = useSearchParams(), atual = mesDe(dia), [s, setS] = useState(SEM_SIMULAR), [ferramenta, setFerramenta] = useState<"simular" | null>(null), [janela, setJanela] = useState<"perguntar" | "reuniao" | null>(null), [aPassar, setAPassar] = useState(false);
   const pedido = params.get("mes") ?? "", mes = /^\d{4}-(0[1-9]|1[0-2])$/.test(pedido) && pedido >= primeiro && pedido <= atual ? pedido : atual;
-  const vista = (SERVICOS.some((s) => s.id === params.get("empresa")) ? params.get("empresa") : "todas") as Vista, so = vista === "todas" ? undefined : vista;
-  const mudar = (chave: "mes" | "empresa", v: string | null) => setParams((p) => { const x = new URLSearchParams(p); if (v) x.set(chave, v); else x.delete(chave); return x; }, { replace: true });
-  const meses = useMemo(() => (dados ? Array.from({ length: MESES }, (_, i) => contasDoMes(dados, somarAoMes(primeiro, i), so)) : []), [dados, primeiro, so]);
-  const nome = useMemo(() => new Map((clientes.data ?? []).map((c) => [c.id, c.nome])), [clientes.data]);
+  const vista = (SERVICOS.some((x) => x.id === params.get("empresa")) ? params.get("empresa") : "todas") as Vista, so = vista === "todas" ? undefined : vista, sep = SEPARADORES.find((x) => x.id === params.get("sep"))?.id ?? "pulso";
+  const mudar = useCallback((x: { mes?: string; empresa?: Vista; sep?: Separador }) => setParams((p) => {
+    const n = new URLSearchParams(p), por = (k: string, v: string | undefined, normal: string) => { if (v === undefined) return; if (v === normal) n.delete(k); else n.set(k, v); };
+    por("mes", x.mes, atual); por("empresa", x.empresa, "todas"); por("sep", x.sep, "pulso"); return n;
+  }, { replace: true }), [setParams, atual]);
+  const ir = (x: Separador) => { mudar({ sep: x }); document.getElementById("gestao-separadores")?.scrollIntoView?.({ behavior: "smooth", block: "start" }); };
+
+  const contas = useCallback((d: DadosGestao) => Array.from({ length: MESES }, (_, i) => contasDoMes(d, somarAoMes(primeiro, i), so)), [primeiro, so]);
+  const dados = useMemo(() => (reais ? simular(reais, s) : null), [reais, s]), meses = useMemo(() => (dados ? contas(dados) : []), [dados, contas]);
+  const mesesReais = useMemo(() => (reais && aSimular(s) ? contas(reais) : meses), [reais, s, contas, meses]);
+  const nomes = useMemo(() => new Map((clientes.data ?? []).map((c) => [c.id, c.nome])), [clientes.data]), nome = (id: string) => nomes.get(id) ?? "Um cliente";
   const m = meses.find((x) => x.mes === mes), alvo = casa.erro ? null : casa.precos.margem;
+
+  // a máquina do tempo: os meses passam um a um até ao atual
+  useEffect(() => {
+    if (!aPassar) return;
+    if (mes === atual) { setAPassar(false); return; }
+    const t = window.setTimeout(() => mudar({ mes: somarAoMes(mes, 1) }), CADA_MES_MS);
+    return () => window.clearTimeout(t);
+  }, [aPassar, mes, atual, mudar]);
+  const tocar = () => { if (aPassar) return setAPassar(false); if (mes === atual) mudar({ mes: primeiro }); setAPassar(true); };
+  useEffect(() => {
+    const f = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setJanela((j) => j ?? "perguntar"); } };
+    window.addEventListener("keydown", f); return () => window.removeEventListener("keydown", f);
+  }, []);
+
   if (!pronto) return <Carregando />;
   if (!ehMae) return <Vazio titulo="O controlo de gestão é da BMG Services." />;
   const falha = erro ?? clientes.error ?? casa.erro;
+  if (!m || !dados || !reais || casa.aLer) return <div className="space-y-6"><Cabecalho titulo="Controlo de gestão" />{falha ? <ErroLeitura erro={falha} /> : <Carregando texto="A fazer as contas…" />}</div>;
+
+  const emRenovacao = negocios && new Set(negocios.flatMap((n) => (n.renova_contrato_id && n.fase !== "perdido" ? [n.renova_contrato_id] : []))), meus = so ? daEmpresa(dados, m) : dados, abertos: readonly Negocio[] = negocios ?? [];
+  const numeros = cincoNumeros({ d: meus, meses, mes, alvo, emRenovacao, semDividas: !!so || semCobrancas, dinheiro: inteiro }), decidir = decisoes({ d: meus, m, alvo, cliente: nome, dinheiro: inteiro, emRenovacao });
+  const pontos = pontosDoDia({ d: meus, negocios: abertos, agora, dinheiro: inteiro, so }), fluxo = cadaEuro(m), degraus = ateAoBanco(meus, m), estacoes = ligacoes({ d: meus, m: meses[meses.length - 1]!, negocios: abertos, agora, so });
+  const semFluxo = <p className="text-[15px] text-muted-foreground">{m.total.semCusto ? `Falta o custo de ${m.total.semCusto === 1 ? "um serviço" : `${m.total.semCusto} serviços`}. Sem isso não se sabe para onde vai cada euro.` : "Ainda não entrou nem saiu dinheiro neste mês."}</p>;
+  const semDinheiro = <p className="text-[15px] text-muted-foreground">{so ? "As cobranças são do cliente inteiro. Vê-as em «Todas»." : "As cobranças ainda não foram lidas."}</p>, comDinheiro = !so && !semCobrancas;
+  const mapa = <MapaClientes m={m} alvo={alvo} nome={nome} />, pior = oPior(numeros);
+
+  const folhas = (): Folha[] => [
+    { id: "capa", titulo: `${nomeDoMes(mes)[0]!.toUpperCase()}${nomeDoMes(mes).slice(1)} de ${mes.slice(0, 4)}`, corpo: <div className="grid items-center gap-8 md:grid-cols-2"><Orbe numeros={numeros} className="max-w-[17rem] md:max-w-md" /><p className="text-balance text-center text-4xl font-semibold leading-tight md:text-left md:text-6xl">{pior ? pior.frase : "A casa está em ordem"}</p></div> },
+    ...numeros.map((n): Folha => ({ id: n.id, titulo: n.nome, corpo: <div className="space-y-5 text-center"><p className="text-6xl font-bold leading-none sm:text-8xl">{n.valor === null ? "Por saber" : <Contar valor={n.valor} escreve={(v) => escrever(v, n.formato)} />}</p><p><ChipEstado estado={n.estado} className="text-lg" /></p><p className="text-xl sm:text-2xl">{n.nota}</p>{n.serie ? <Faisca serie={n.serie} className="mx-auto h-24 max-w-sm" /> : null}<p className="mx-auto max-w-lg text-[15px] text-muted-foreground">{n.regra}</p></div> })),
+    { id: "decisoes", titulo: "O que é preciso decidir", corpo: <Decisoes l={decidir} grandes /> },
+    ...(so ? [] : [{ id: "empresas", titulo: "As três empresas", corpo: <Empresas m={m} alvo={alvo} abrir={(x) => { mudar({ empresa: x }); setJanela(null); }} /> }]),
+    { id: "mapa", titulo: "Os clientes, pelo que pagam e pelo que deixam", corpo: <div className={cn(CARTAO, "p-5 sm:p-8")}>{mapa}</div> },
+    ...(fluxo ? [{ id: "euro", titulo: "Para onde vai cada euro", corpo: <div className={cn(CARTAO, "p-5 sm:p-8")}><CadaEuro f={fluxo} /></div> }] : []),
+    ...(comDinheiro ? [{ id: "banco", titulo: "Do contrato ao banco", corpo: <div className={cn(CARTAO, "p-5 sm:p-8")}><AteAoBanco l={degraus} /></div> }] : []),
+  ];
 
   return (
     <div className="space-y-6">
       <Cabecalho titulo="Controlo de gestão" descricao="Quanto entra, quanto custa o trabalho e o que sobra, nas quatro empresas." acoes={(
-        <div role="group" aria-label="Mês" className="flex items-center rounded-full bg-card p-1 shadow-cartao">
-          <button type="button" aria-label="Mês anterior" disabled={mes <= primeiro} onClick={() => mudar("mes", somarAoMes(mes, -1))} className={SETA}><ChevronLeft className="h-5 w-5" aria-hidden="true" /></button>
-          <span aria-live="polite" className="min-w-36 text-center font-bold first-letter:uppercase">{nomeDoMes(mes)} {mes.slice(0, 4)}</span>
-          <button type="button" aria-label="Mês seguinte" disabled={mes >= atual} onClick={() => mudar("mes", somarAoMes(mes, 1) === atual ? null : somarAoMes(mes, 1))} className={SETA}><ChevronRight className="h-5 w-5" aria-hidden="true" /></button>
-        </div>
-      )} />
-      <Pastilhas rotulo="Empresa" valor={vista} aoMudar={(v) => mudar("empresa", v === "todas" ? null : v)} opcoes={[{ id: "todas" as Vista, nome: "Todas" }, ...SERVICOS.map((s) => ({ id: s.id as Vista, nome: s.empresa }))]} />
-      {falha ? <ErroLeitura erro={falha} /> : null}
-      {!m || !dados || casa.aLer ? (falha ? null : <Carregando texto="A fazer as contas…" />) : (
         <>
-          {dados.veCustos === false ? <p role="note" className={cn("rounded-3xl px-5 py-4 text-[15px]", TOM.aviso)}>Não tens permissão para ver o custo de todos os técnicos. Onde ele falta, o custo e a margem ficam por saber.</p> : null}
-          <Numeros m={m} alvo={alvo} atual={mes === atual} so={!!so} conta={dinheiroDoMes(dados.faturas, mes, dia)} semCobrancas={semCobrancas} />
-          <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-            <GraficoMeses meses={meses} escolhido={mes} escolher={(x) => mudar("mes", x === atual ? null : x)} atual={atual} />
-            <Decidir l={decisoes({ d: so ? daEmpresa(dados, m) : dados, m, alvo, cliente: (id) => nome.get(id) ?? "Um cliente", dinheiro: inteiro, emRenovacao: negocios && new Set(negocios.flatMap((n) => (n.renova_contrato_id && n.fase !== "perdido" ? [n.renova_contrato_id] : []))) })} />
-          </div>
-          {so ? null : <Empresas m={m} alvo={alvo} abrir={(s) => mudar("empresa", s)} />}
-          <Caminho l={(negocios ?? []).filter((n) => (n.fase === "proposta" || n.fase === "contrato") && (!so || n.servicos.includes(so)))} />
-          <Clientes m={m} alvo={alvo} nome={nome} />
-          <Pessoas m={m} />
-          <p className="max-w-3xl text-sm text-muted-foreground">
-            A receita é a parte do mês de cada avença em vigor, mais o que se cobrou à parte, sem IVA. O custo são as horas entre o check-in e o check-out vezes o custo por hora de cada pessoa; o que ainda não se fez conta pela duração prevista. Materiais, viagens e custos de escritório não estão incluídos.
-          </p>
+          <BotaoSecundario type="button" onClick={() => setJanela("perguntar")} title="Ctrl K"><MessageCircleQuestion className="h-4 w-4" aria-hidden="true" />Perguntar</BotaoSecundario>
+          <BotaoSecundario type="button" aria-expanded={ferramenta === "simular"} onClick={() => setFerramenta((f) => (f ? null : "simular"))}><SlidersHorizontal className="h-4 w-4" aria-hidden="true" />Simular</BotaoSecundario>
+          <BotaoPrincipal type="button" onClick={() => setJanela("reuniao")}><Presentation className="h-4 w-4" aria-hidden="true" />Reunião</BotaoPrincipal>
         </>
-      )}
+      )} />
+      <div className="flex flex-wrap items-center gap-3">
+        <div role="group" aria-label="Mês" className="flex items-center rounded-full bg-card p-1 shadow-cartao">
+          <button type="button" aria-label="Mês anterior" disabled={mes <= primeiro} onClick={() => { setAPassar(false); mudar({ mes: somarAoMes(mes, -1) }); }} className={SETA}><ChevronLeft className="h-5 w-5" aria-hidden="true" /></button>
+          <span aria-live="polite" className="min-w-32 text-center font-bold first-letter:uppercase">{nomeDoMes(mes)} {mes.slice(0, 4)}</span>
+          <button type="button" aria-label="Mês seguinte" disabled={mes >= atual} onClick={() => { setAPassar(false); mudar({ mes: somarAoMes(mes, 1) }); }} className={SETA}><ChevronRight className="h-5 w-5" aria-hidden="true" /></button>
+          <button type="button" aria-label={aPassar ? "Parar" : "Ver passar os meses"} title={aPassar ? "Parar" : "Ver passar os meses"} onClick={tocar} className={cn(SETA, "bg-secondary text-secondary-foreground", aPassar && "bg-primary text-primary-foreground")}>{aPassar ? <Pause className="h-4 w-4" aria-hidden="true" /> : <Play className="h-4 w-4" aria-hidden="true" />}</button>
+        </div>
+        <Pastilhas rotulo="Empresa" valor={vista} aoMudar={(v) => mudar({ empresa: v })} opcoes={[{ id: "todas" as Vista, nome: "Todas" }, ...SERVICOS.map((x) => ({ id: x.id as Vista, nome: x.empresa }))]} />
+      </div>
+      {falha ? <ErroLeitura erro={falha} /> : null}
+      {reais.veCustos === false ? <p role="note" className={cn("rounded-3xl px-5 py-4 text-[15px]", TOM.aviso)}>Não tens permissão para ver o custo de todos os técnicos. Onde ele falta, o custo e a margem ficam por saber.</p> : null}
+      {ferramenta === "simular" ? <Simulador s={s} mudar={setS} antes={mesesReais.find((x) => x.mes === mes)!.total} depois={m.total} fechar={() => { setS(SEM_SIMULAR); setFerramenta(null); }} /> : null}
+      <div id="gestao-separadores" className="scroll-mt-20"><Pastilhas rotulo="O que ver" valor={sep} opcoes={SEPARADORES} aoMudar={(x) => mudar({ sep: x })} /></div>
+
+      <div key={sep} className="space-y-6">
+        {sep === "pulso" ? (
+          <>
+            <Heroi numeros={numeros} pontos={pontos} dia={diaPorExtenso.format(new Date(`${dia}T12:00:00Z`))} simulado={aSimular(s)} ir={ir} apresentar={() => setJanela("reuniao")} perguntar={() => setJanela("perguntar")} historia={() => ir("dinheiro")} />
+            <section aria-label="Precisa de decisão" className="space-y-3"><h2 className="px-1 text-2xl font-semibold">{decidir.length > 1 ? "Para decidir primeiro" : "Para decidir"}</h2><Decisoes l={decidir} />{decidir.length > 3 ? <p className="px-1 text-sm text-muted-foreground">E mais {decidir.length - 3}, que se veem em «Clientes».</p> : null}</section>
+            <div className={cn("grid grid-cols-1 items-stretch gap-6", mes === atual && "xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]")}><GraficoMeses meses={meses} escolhido={mes} escolher={(x) => { setAPassar(false); mudar({ mes: x }); }} atual={atual} />{mes === atual ? <Fecho m={m} alvo={alvo} /> : null}</div>
+            <Caminho l={abertos.filter((n) => (n.fase === "proposta" || n.fase === "contrato") && (!so || n.servicos.includes(so)))} />
+          </>
+        ) : sep === "empresas" ? (
+          <>
+            {so ? null : <Empresas m={m} alvo={alvo} abrir={(x) => mudar({ empresa: x })} />}
+            <Quadro titulo="Para onde vai cada euro" nota="À esquerda o que cada empresa traz, à direita o que o trabalho leva e o que sobra. Sem IVA.">{fluxo ? <CadaEuro f={fluxo} /> : semFluxo}</Quadro>
+            <GraficoMeses meses={meses} escolhido={mes} escolher={(x) => mudar({ mes: x })} atual={atual} />
+          </>
+        ) : sep === "clientes" ? (
+          <>
+            <Quadro titulo="Quem paga e quem deixa margem" nota="Cada ponto é um cliente. Toca num para o abrir.">{mapa}</Quadro>
+            {decidir.length ? <section aria-label="Precisa de decisão" className="space-y-3"><h2 className="px-1 text-2xl font-semibold">Para decidir</h2><TodasAsDecisoes l={decidir} /></section> : null}
+            <Clientes m={m} alvo={alvo} nome={nome} />
+          </>
+        ) : sep === "pessoas" ? <Pessoas m={m} s={semanasDasPessoas(dados, mes, so)} /> : sep === "dinheiro" ? (
+          <div className="grid items-start gap-6 xl:grid-cols-2">
+            <Quadro titulo="Do contrato ao banco" nota={`O dinheiro de ${nomeDoMes(mes)}, sem IVA, e onde parou.`}>{comDinheiro ? <AteAoBanco l={degraus} /> : semDinheiro}</Quadro>
+            <Quadro titulo="O que falta receber" nota="Hoje, com IVA, pelo tempo que já passou do prazo." acao={<Link to="/bmg/cobrancas" className="inline-flex min-h-11 items-center gap-2 font-semibold text-primary">Abrir Cobranças<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>}>{comDinheiro ? <Idades l={porIdade(dados.faturas, dia)} /> : semDinheiro}</Quadro>
+            <Quadro titulo={`O que aconteceu em ${nomeDoMes(mes)}`} nota="Contratos, pagamentos e serviços, dia a dia. Carrega em ▶ em cima para ver passar os meses." className="xl:col-span-2"><Historia key={mes} dias={oQueAconteceu({ ...meus, contratos: so ? reais.contratos.filter((c) => m.porCliente.has(c.cliente_id)) : reais.contratos }, mes, so)} nome={nome} mes={mes} /></Quadro>
+          </div>
+        ) : (
+          <section aria-label="Ligações" className="space-y-4"><p className="px-1 text-[15px] text-muted-foreground">Do primeiro contacto ao dinheiro no banco, como está agora. Onde pulsa, está parado.</p><LinhaDasLigacoes l={estacoes} /></section>
+        )}
+      </div>
+      <p className="max-w-3xl text-sm text-muted-foreground">
+        A receita é a parte do mês de cada avença em vigor, mais o que se cobrou à parte, sem IVA. O custo são as horas entre o check-in e o check-out vezes o custo por hora de cada pessoa; o que ainda não se fez conta pela duração prevista. Materiais, viagens e custos de escritório não estão incluídos.
+      </p>
+      {janela === "perguntar" ? <Perguntar perguntas={perguntas({ m, numeros, cliente: nome, dinheiro: inteiro, alvo, horas })} clientes={clientes.data ?? []} ir={ir} fechar={() => setJanela(null)} /> : null}
+      {janela === "reuniao" ? <Reuniao folhas={folhas()} fechar={() => setJanela(null)} /> : null}
     </div>
   );
 }
@@ -66,142 +142,17 @@ export function PaginaGestao() {
 const daEmpresa = (d: DadosGestao, m: Mes): DadosGestao => ({ ...d, faturas: [], contratos: d.contratos.filter((c) => m.porCliente.has(c.cliente_id)), tarefas: d.tarefas.filter((t) => m.porServico.has(t.servico)) });
 const SETA = "bms-mola grid h-11 w-11 place-items-center rounded-full disabled:opacity-30";
 
-function Numeros({ m, alvo, atual, so, conta, semCobrancas }: { m: Mes; alvo: number | null; atual: boolean; so: boolean; conta: ReturnType<typeof dinheiroDoMes>; semCobrancas: boolean }) {
-  const t = m.total, l: { nome: string; valor: string; nota: string; tom: Tom }[] = [
-    { nome: "Receita", valor: inteiro(t.receita), nota: semCobrancas ? "Só avenças: as cobranças não foram lidas" : t.extras ? `${inteiro(t.avencas)} de avenças e ${inteiro(t.extras)} à parte` : "Tudo de avenças", tom: "azul" },
-    { nome: "Custo do trabalho", valor: custoTexto(t, inteiro), nota: t.semCusto ? `Falta o custo de ${t.semCusto === 1 ? "um serviço" : `${t.semCusto} serviços`}` : atual && t.custoPorFazer ? `${inteiro(t.custoFeito)} já feito, o resto previsto` : `${horas(t.minutosFeitos)} de trabalho`, tom: "pessego" },
-    { nome: atual ? "Margem prevista" : "Margem", valor: margemTexto(t, inteiro), nota: t.semCusto ? "Só se sabe com todos os custos" : t.percentagem === null ? "Sem receita neste mês" : `${pct(t.percentagem)} da receita${alvo === null ? "" : `. Objetivo: ${pct(alvo)}`}`, tom: tomDaMargem(t, alvo) },
-    // o dinheiro que se deve não se sabe de que serviço é: por empresa mostram-se os serviços
-    so || semCobrancas ? { nome: "Serviços feitos", valor: String(t.feitas), nota: t.porFazer ? `${t.porFazer} por fazer este mês` : "Nenhum por fazer", tom: "lilas" }
-      : { nome: "Por receber hoje", valor: inteiro(conta.porReceber), nota: conta.nAtraso ? `${inteiro(conta.emAtraso)} em atraso, com IVA` : "Nada em atraso, com IVA", tom: conta.nAtraso ? "alerta" : "lilas" },
-  ];
-  return (
-    <dl className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-      {l.map((c, i) => (
-        <div key={c.nome} style={ordem(i)} className={cn("bms-entra min-w-0 rounded-[1.75rem] px-4 py-4 sm:px-5", TOM[c.tom])}>
-          <dt className="text-[13px] font-semibold">{c.nome}</dt>
-          <dd className="break-words text-xl font-bold leading-tight tabular-nums sm:text-3xl">{c.valor}</dd>
-          <dd className="mt-1 text-xs font-medium sm:text-[13px]">{c.nota}</dd>
-        </div>
-      ))}
-    </dl>
-  );
+function TodasAsDecisoes({ l }: { l: ReturnType<typeof decisoes> }) {
+  return <ul className={cn(CARTAO, "max-h-[30rem] divide-y divide-border/50 overflow-y-auto px-2 py-1")}>{l.map((d) => <li key={d.id}><Link to={d.para} className="flex min-h-14 items-center gap-3 rounded-2xl p-3 hover:bg-muted/60"><span className="min-w-0 flex-1"><span className="block break-words font-bold leading-snug">{d.titulo}</span><span className="block text-sm text-muted-foreground">{d.detalhe}</span></span><ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" /></Link></li>)}</ul>;
 }
-
-const Bloco = ({ titulo, nota, children }: { titulo: string; nota?: string; children: ReactNode }) => (
-  <section aria-label={titulo} className="space-y-3">
-    <div className="flex flex-wrap items-baseline justify-between gap-x-4 px-1"><h2 className="text-2xl font-semibold">{titulo}</h2>{nota ? <p className="text-sm text-muted-foreground">{nota}</p> : null}</div>
-    {children}
-  </section>
-);
-
-function Decidir({ l }: { l: ReturnType<typeof decisoes> }) {
-  return (
-    <section aria-label="Precisa de decisão" className={cn(CARTAO, "p-5 sm:p-6")}>
-      <h2 className="text-xl font-semibold">Precisa de decisão</h2>
-      {l.length ? (
-        <ul className="mt-3 space-y-1">
-          {l.slice(0, 6).map((d) => (
-            <li key={d.id}>
-              <Link to={d.para} className="bms-mola -mx-2 flex min-h-11 items-center gap-3 rounded-3xl p-2 hover:bg-muted/60">
-                <span aria-hidden="true" className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-full", TOM[d.tom])}><CircleAlert className="h-5 w-5" /></span>
-                <span className="min-w-0 flex-1"><span className="block break-words font-bold leading-snug">{d.titulo}</span><span className="block text-sm text-muted-foreground">{d.detalhe}</span></span>
-                <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-              </Link>
-            </li>
-          ))}
-          {l.length > 6 ? <li className="px-1 pt-1 text-sm text-muted-foreground">E mais {l.length - 6}, que se veem nas listas abaixo.</li> : null}
-        </ul>
-      ) : <p className="mt-4 flex items-center gap-3 text-[15px]"><PartyPopper className="h-6 w-6 shrink-0 text-primary" aria-hidden="true" />Está tudo no bom caminho este mês.</p>}
-    </section>
-  );
-}
-
-/** Quanto da receita vai para o trabalho; o resto é margem. */
-function Barra({ c }: { c: Conta }) {
-  const p = c.receita > 0 ? Math.min(100, (c.custo / c.receita) * 100) : c.custo > 0 ? 100 : 0;
-  return <span aria-hidden="true" className="flex h-2.5 gap-0.5 overflow-hidden rounded-full"><span className="rounded-l-full bg-[#E8743B]" style={{ width: `${p}%` }} /><span className="flex-1 rounded-r-full bg-[#4462FF]" /></span>;
-}
-
-function Empresas({ m, alvo, abrir }: { m: Mes; alvo: number | null; abrir: (s: Servico) => void }) {
-  const outro = m.porServico.get("outro");
-  return (
-    <Bloco titulo="Por empresa">
-      <ul className="grid grid-cols-1 gap-3 md:grid-cols-3">
-        {SERVICOS.map((s, i) => {
-          const c = m.porServico.get(s.id);
-          return (
-            <li key={s.id} style={ordem(i)} className="bms-entra">
-              <button type="button" onClick={() => abrir(s.id)} className={cn(CARTAO, "bms-mola bms-levanta h-full w-full space-y-3 p-5 text-left")}>
-                <span className="flex items-start justify-between gap-2"><span className="min-w-0"><span className="block text-lg font-bold">{s.empresa}</span><span className="block text-sm text-muted-foreground">{s.nome}</span></span>
-                  {c ? <Chip tom={tomDaMargem(c, alvo)}>{c.percentagem === null ? "Margem por saber" : `${pct(c.percentagem)} de margem`}</Chip> : null}</span>
-                {c ? (
-                  <>
-                    {c.semCusto ? null : <Barra c={c} />}
-                    <span className="grid grid-cols-3 gap-2 text-sm"><Par n="Receita" v={inteiro(c.receita)} /><Par n="Custo" v={custoTexto(c, inteiro)} /><Par n="Margem" v={margemTexto(c, inteiro)} /></span>
-                    <span className="block text-sm text-muted-foreground">{c.feitas === 1 ? "1 serviço feito" : `${c.feitas} serviços feitos`}{c.porFazer ? `, ${c.porFazer} por fazer` : ""}</span>
-                  </>
-                ) : <span className="block text-sm text-muted-foreground">Ainda sem contratos nem serviços neste mês.</span>}
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-      {m.repartidas ? <p className="px-1 text-sm text-muted-foreground">Nos contratos em papel, que não dizem o valor de cada serviço, a avença divide-se pelas horas de cada um.</p> : null}
-      {outro && outro.receita > 0 ? <p className="px-1 text-sm text-muted-foreground">Há mais {inteiro(outro.receita)} de receita que não se sabe de que empresa é: contratos ainda sem serviços marcados ou cobranças sem serviço indicado. Conta no total.</p> : null}
-    </Bloco>
-  );
-}
-const Par = ({ n, v }: { n: string; v: string }) => <span className="min-w-0"><span className="block text-xs text-muted-foreground">{n}</span><span className="block break-words font-bold tabular-nums">{v}</span></span>;
 
 function Caminho({ l }: { l: readonly { id: string; fase: string; valor_mensal: number | null }[] }) {
-  const v = l.reduce((s, n) => s + Number(n.valor_mensal ?? 0), 0);
+  const v = l.reduce((x, n) => x + Number(n.valor_mensal ?? 0), 0);
   if (!v) return null;
   return (
     <Link to="/bmg/pipeline" className={cn(CARTAO, "bms-mola bms-levanta flex min-h-11 flex-wrap items-center gap-x-4 gap-y-1 p-5")}>
       <span className="min-w-0 flex-1 basis-60"><span className="block text-lg font-bold">Podem entrar mais {inteiro(v)} por mês</span><span className="block text-sm text-muted-foreground">{l.length === 1 ? "Um negócio com proposta ou contrato por assinar" : `${l.length} negócios com proposta ou contrato por assinar`}</span></span>
       <span className="inline-flex items-center gap-2 font-semibold text-primary">Ver no Pipeline<ArrowRight className="h-4 w-4" aria-hidden="true" /></span>
     </Link>
-  );
-}
-
-function Clientes({ m, alvo, nome }: { m: Mes; alvo: number | null; nome: ReadonlyMap<string, string> }) {
-  const l = [...m.porCliente].sort(([, a], [, b]) => b.receita - a.receita || b.custo - a.custo);
-  if (!l.length) return null;
-  return (
-    <Bloco titulo="Por cliente" nota={l.length === 1 ? "1 cliente" : `${l.length} clientes, do que paga mais ao que paga menos`}>
-      <ul className={cn(CARTAO, "max-h-[36rem] divide-y divide-border/50 overflow-y-auto px-2 py-1")}>
-        {l.map(([id, c]) => (
-          <li key={id}>
-            <Link to={`/bmg/clientes/${id}?sep=contratos`} className="grid min-h-14 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 rounded-2xl p-3 hover:bg-muted/60 md:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))_9rem]">
-              <span className="min-w-0 break-words font-bold">{nome.get(id) ?? "Cliente"}</span>
-              <span className="hidden text-sm md:block"><Par n="Receita" v={inteiro(c.receita)} /></span><span className="hidden text-sm md:block"><Par n="Custo" v={custoTexto(c, inteiro)} /></span><span className="hidden text-sm md:block"><Par n="Margem" v={margemTexto(c, inteiro)} /></span>
-              <span className="justify-self-end"><Chip tom={tomDaMargem(c, alvo)}>{c.semCusto ? "Falta o custo" : c.percentagem === null ? "Sem receita" : pct(c.percentagem)}</Chip></span>
-              <span className="col-span-2 text-sm text-muted-foreground md:hidden">{inteiro(c.receita)} de receita, {c.semCusto ? "custo por saber" : `${inteiro(c.custo)} de custo`}</span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </Bloco>
-  );
-}
-
-function Pessoas({ m }: { m: Mes }) {
-  const l = [...m.porPessoa.values()].sort((a, b) => b.minutos - a.minutos);
-  if (!l.length) return null;
-  return (
-    <Bloco titulo="Quem fez o trabalho" nota="Só os serviços já feitos">
-      <ul className={cn(CARTAO, "max-h-[36rem] divide-y divide-border/50 overflow-y-auto px-2 py-1")}>
-        {l.map((p) => (
-          <li key={p.id} className="flex min-h-14 flex-wrap items-center gap-x-4 gap-y-1 p-3">
-            <span className="min-w-0 flex-1 basis-44"><span className="block break-words font-bold">{p.nome}</span><span className="block text-sm text-muted-foreground">{p.feitas === 1 ? "1 serviço" : `${p.feitas} serviços`} em {horas(p.minutos)}{p.custo === null ? ", sem custo por hora" : `, ${inteiro(p.custo)} de custo`}</span></span>
-            <span className="flex flex-wrap gap-1.5">
-              {p.comHora ? <Chip tom={p.aHoras / p.comHora >= 0.9 ? "ok" : "aviso"}><Clock3 className="h-3 w-3" aria-hidden="true" />{pct((p.aHoras / p.comHora) * 100)} a horas</Chip> : null}
-              {p.estrelas !== null ? <Chip tom="aviso"><Star className="h-3 w-3 fill-current" aria-hidden="true" />{p.estrelas.toLocaleString("pt-PT", { maximumFractionDigits: 1 })}<span className="sr-only"> de 5 estrelas</span></Chip> : null}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </Bloco>
   );
 }

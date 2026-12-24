@@ -146,7 +146,7 @@ export function topo(max: number): number {
   return [1, 2, 2.5, 5, 10].map((x) => x * p).find((x) => x >= max)!;
 }
 
-export interface Decisao { id: string; tom: "alerta" | "aviso"; titulo: string; detalhe: string; para: string }
+export interface Decisao { id: string; tom: "alerta" | "aviso"; titulo: string; detalhe: string; para: string; /** O dinheiro em jogo, se se souber. */ valor?: number }
 export const DIAS_DE_RENOVAR = 60;
 /** O que pede uma decisão, do mais caro para o menos. */
 export function decisoes({ d, m, alvo, cliente, dinheiro, emRenovacao }: {
@@ -155,15 +155,15 @@ export function decisoes({ d, m, alvo, cliente, dinheiro, emRenovacao }: {
   const r: { peso: number; x: Decisao }[] = [], atraso = dinheiroDoMes(d.faturas, m.mes, d.hoje);
   for (const [id, c] of m.porCliente) {
     if (!(c.receita > 0) || c.semCusto) continue;
-    if (c.margem < 0) r.push({ peso: 1e6 - c.margem, x: { id: `perde-${id}`, tom: "alerta", titulo: `${cliente(id)} dá prejuízo`, detalhe: `Custa mais ${dinheiro(-c.margem)} do que paga este mês`, para: `/bmg/clientes/${id}?sep=contratos` } });
-    else if (alvo !== null && c.percentagem! < alvo / 2) r.push({ peso: (alvo / 100) * c.receita - c.margem, x: { id: `margem-${id}`, tom: "aviso", titulo: `${cliente(id)} fica com ${Math.round(c.percentagem!)} % de margem`, detalhe: `O objetivo é ${Math.round(alvo)} %. Faltam ${dinheiro((alvo / 100) * c.receita - c.margem)} por mês`, para: `/bmg/clientes/${id}?sep=contratos` } });
+    if (c.margem < 0) r.push({ peso: 1e6 - c.margem, x: { id: `perde-${id}`, tom: "alerta", titulo: `${cliente(id)} dá prejuízo`, detalhe: `Custa mais ${dinheiro(-c.margem)} do que paga este mês`, para: `/bmg/clientes/${id}?sep=contratos`, valor: -c.margem } });
+    else if (alvo !== null && c.percentagem! < alvo / 2) r.push({ peso: (alvo / 100) * c.receita - c.margem, x: { id: `margem-${id}`, tom: "aviso", titulo: `${cliente(id)} fica com ${Math.round(c.percentagem!)} % de margem`, detalhe: `O objetivo é ${Math.round(alvo)} %. Faltam ${dinheiro((alvo / 100) * c.receita - c.margem)} por mês`, para: `/bmg/clientes/${id}?sep=contratos`, valor: (alvo / 100) * c.receita - c.margem } });
   }
-  if (atraso.nAtraso) r.push({ peso: 1e5 + atraso.emAtraso, x: { id: "atraso", tom: "alerta", titulo: `${dinheiro(atraso.emAtraso)} em atraso`, detalhe: atraso.nAtraso === 1 ? "Um pagamento passou do prazo" : `${atraso.nAtraso} pagamentos passaram do prazo`, para: "/bmg/cobrancas" } });
+  if (atraso.nAtraso) r.push({ peso: 1e5 + atraso.emAtraso, x: { id: "atraso", tom: "alerta", titulo: `${dinheiro(atraso.emAtraso)} em atraso`, detalhe: atraso.nAtraso === 1 ? "Um pagamento passou do prazo" : `${atraso.nAtraso} pagamentos passaram do prazo`, para: "/bmg/cobrancas", valor: atraso.emAtraso } });
   const ate = new Date(Date.parse(`${d.hoje}T12:00:00Z`) + DIAS_DE_RENOVAR * 864e5).toISOString().slice(0, 10);
   for (const c of m.semPrazo) r.push({ peso: 2e4, x: { id: `prazo-${c.id}`, tom: "aviso", titulo: `Falta a periodicidade no contrato de ${cliente(c.cliente_id)}`, detalhe: `Diz ${dinheiro(Number(c.valor_avenca))}, mas não de quanto em quanto tempo. Não entra na receita`, para: `/bmg/clientes/${c.cliente_id}?sep=contratos` } });
   if (emRenovacao) for (const c of d.contratos) if (c.estado === "ativo" && c.data_fim && c.data_fim >= d.hoje && c.data_fim <= ate && !emRenovacao.has(c.id)) {
     const dias = Math.round((Date.parse(c.data_fim) - Date.parse(d.hoje)) / 864e5), porMes = avencaPorMes(c);
-    r.push({ peso: (porMes ?? 0) * 12, x: { id: `fim-${c.id}`, tom: "aviso", titulo: `O contrato de ${cliente(c.cliente_id)} acaba ${dias === 0 ? "hoje" : dias === 1 ? "amanhã" : `daqui a ${dias} dias`}`, detalhe: `${porMes ? `São ${dinheiro(porMes)} por mês. ` : ""}A renovação ainda não começou`, para: `/bmg/clientes/${c.cliente_id}?sep=contratos` } });
+    r.push({ peso: (porMes ?? 0) * 12, x: { id: `fim-${c.id}`, tom: "aviso", titulo: `O contrato de ${cliente(c.cliente_id)} acaba ${dias === 0 ? "hoje" : dias === 1 ? "amanhã" : `daqui a ${dias} dias`}`, detalhe: `${porMes ? `São ${dinheiro(porMes)} por mês. ` : ""}A renovação ainda não começou`, para: `/bmg/clientes/${c.cliente_id}?sep=contratos`, valor: porMes ?? undefined } });
   }
   const semCusto = new Set(d.tarefas.filter((t) => t.tecnico_pessoa_id && t.estado !== "cancelada" && mesDe(diaLisboa(t.inicio_previsto)) === m.mes && !d.custos.get(t.tecnico_pessoa_id)?.hora && !d.custos.get(t.tecnico_pessoa_id)?.visita).map((t) => t.tecnico_pessoa_id));
   if (semCusto.size && d.veCustos !== false) r.push({ peso: 1e4, x: { id: "sem-custo", tom: "aviso", titulo: semCusto.size === 1 ? "Um técnico sem custo por hora" : `${semCusto.size} técnicos sem custo por hora`, detalhe: "Sem isso não se sabe a margem dos clientes onde trabalham", para: "/bmg/tecnicos" } });
