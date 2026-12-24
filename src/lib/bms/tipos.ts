@@ -75,7 +75,12 @@ export interface Cliente {
   tem_avenca: boolean;
   notas: string | null;
   created_at: string;
+  /** O número na BMG Services e o tipo (migração 20270171200000). Sem ela, não vêm. */
+  codigo?: string | null;
+  tipo?: TipoCliente | null;
 }
+export type TipoCliente = "condominio" | "empresa" | "particular" | "instituicao";
+export const NOME_TIPO_CLIENTE: Record<TipoCliente, string> = { condominio: "Condomínio", empresa: "Empresa", particular: "Particular", instituicao: "Instituição" };
 
 export interface Edificio {
   id: string;

@@ -75,6 +75,16 @@ async function ler<T>(consulta: PromiseLike<{ data: T | null; error: unknown }>)
 /** Aos grupos de 100, para os pedidos por id. */
 const blocos = <T,>(l: readonly T[]): T[][] => Array.from({ length: Math.ceil(l.length / 100) }, (_, i) => l.slice(i * 100, i * 100 + 100));
 
+/** Página a página: a base dá 1000 linhas de cada vez. */
+async function todas<T>(pagina: (de: number, ate: number) => PromiseLike<{ data: T[] | null; error: unknown }>): Promise<T[]> {
+  const l: T[] = [];
+  for (let i = 0; ; i += 1000) {
+    const p = await ler<T[]>(pagina(i, i + 999));
+    l.push(...p);
+    if (p.length < 1000) return l;
+  }
+}
+
 // ---------- leituras ----------
 
 export function useClientes() {
@@ -83,7 +93,7 @@ export function useClientes() {
     queryKey: [CHAVE, org, "clientes"],
     enabled: !!org,
     queryFn: () =>
-      ler<Cliente[]>(db.from("bmg_beta_clientes").select("*").eq("organization_id", org).is("deleted_at", null).order("nome")),
+      todas<Cliente>((de, ate) => db.from("bmg_beta_clientes").select("*").eq("organization_id", org).is("deleted_at", null).order("nome").order("id").range(de, ate)),
   });
 }
 
@@ -114,7 +124,7 @@ export function useEdificios(clienteId?: string) {
         return partes.flat().sort((a, b) => a.nome.localeCompare(b.nome, "pt"));
       }
       if (clienteId) q = q.eq("cliente_id", clienteId);
-      return ler<Edificio[]>(q);
+      return todas<Edificio>((de, ate) => q.order("id").range(de, ate));
     },
   });
 }
@@ -141,17 +151,9 @@ export function useContagemAtivos(edificioIds: string[]) {
     enabled: pronto && edificioIds.length > 0,
     queryFn: async () => {
       // página a página (a base dá 1000 linhas de cada vez), e aos poucos: centenas de ids não cabem no endereço de um pedido
-      const linhas = (await Promise.all(blocos(edificioIds).map(async (b) => {
-        const l: { edificio_id: string; estado: string }[] = [];
-        for (let i = 0; ; i += 1000) {
-          const p = await ler<{ edificio_id: string; estado: string }[]>(
-            db.from("bmg_beta_ativos").select("edificio_id, estado").in("edificio_id", b).is("deleted_at", null)
-              .eq(ehMae ? "organization_id" : "empresa_responsavel_id", org).order("id").range(i, i + 999),
-          );
-          l.push(...p);
-          if (p.length < 1000) return l;
-        }
-      }))).flat();
+      const linhas = (await Promise.all(blocos(edificioIds).map((b) => todas<{ edificio_id: string; estado: string }>((de, ate) =>
+        db.from("bmg_beta_ativos").select("edificio_id, estado").in("edificio_id", b).is("deleted_at", null)
+          .eq(ehMae ? "organization_id" : "empresa_responsavel_id", org).order("id").range(de, ate))))).flat();
       const mapa = new Map<string, { total: number; comProblema: number }>();
       for (const l of linhas) {
         const c = mapa.get(l.edificio_id) ?? { total: 0, comProblema: 0 };

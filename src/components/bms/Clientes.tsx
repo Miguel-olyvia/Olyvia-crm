@@ -17,7 +17,7 @@ import { usePercursosCliente } from "@/hooks/bms/usePercursoBms";
 import { useSaudeDosEdificios } from "@/hooks/bms/useSaudeBms";
 import { MedalhaSaude } from "./jogo/PainelSaude";
 import { Festa, useFesta } from "./jogo/Festa";
-import { NOME_FASE, euros, numeroInvalido, numeroOuNulo, ouNulo, siglaDoNome, type Cliente, type Edificio, type Negocio } from "@/lib/bms/tipos";
+import { NOME_FASE, NOME_TIPO_CLIENTE, euros, numeroInvalido, numeroOuNulo, ouNulo, siglaDoNome, type Cliente, type Edificio, type Negocio, type TipoCliente } from "@/lib/bms/tipos";
 import { cn } from "@/lib/utils";
 import { JanelaForm } from "./contratos/JanelaForm";
 import { PagamentosDoCliente } from "./cobrancas/PagamentosDoCliente";
@@ -54,7 +54,7 @@ export function ListaClientes() {
   const filtrados = useMemo(() => {
     return (clientes ?? []).filter((c) => {
       const suas = deQuem.data?.get(c.id) ?? [];
-      return (empresa === "todas" || suas.some((x) => x.empresa_id === empresa)) && casaCom(pesquisa, [c.nome, c.nif, ...suas.map((x) => x.codigo), ...(porCliente.get(c.id) ?? []).map((e) => e.nome)]);
+      return (empresa === "todas" || suas.some((x) => x.empresa_id === empresa)) && casaCom(pesquisa, [c.nome, c.nif, c.codigo, ...suas.map((x) => x.codigo), ...(porCliente.get(c.id) ?? []).map((e) => e.nome)]);
     });
   }, [clientes, pesquisa, porCliente, deQuem.data, empresa]);
   // só se escolhe a empresa quando já há clientes ligados a alguma
@@ -270,6 +270,8 @@ export function FichaCliente() {
             <h2 className="text-xl font-semibold">Dados</h2>
             <Dados
               linhas={[
+                ...(cliente.codigo ? [{ rotulo: "Número", valor: cliente.codigo }] : []),
+                ...(cliente.tipo ? [{ rotulo: "Tipo", valor: NOME_TIPO_CLIENTE[cliente.tipo] }] : []),
                 { rotulo: "NIF", valor: cliente.nif },
                 { rotulo: "Avença", valor: cliente.tem_avenca ? "Sim" : "Não" },
                 { rotulo: "Morada de faturação", valor: cliente.morada_faturacao },
@@ -326,7 +328,9 @@ export function Caminho({ itens, atual }: { itens: { para: string; nome: string 
 }
 
 export function DialogoCliente({ cliente, fechar }: { cliente: Cliente | null; fechar: () => void }) {
-  const gravar = useGravarCliente();
+  const gravar = useGravarCliente(), conhecidos = useClientes().data;
+  // o tipo e o número só se pedem quando a base já os tem
+  const comTipo = "tipo" in (cliente ?? conhecidos?.[0] ?? {});
   const [f, setF] = useState({
     nome: cliente?.nome ?? "",
     nif: cliente?.nif ?? "",
@@ -336,6 +340,8 @@ export function DialogoCliente({ cliente, fechar }: { cliente: Cliente | null; f
     contacto_telefone: cliente?.contacto_telefone ?? "",
     tem_avenca: cliente?.tem_avenca ?? false,
     notas: cliente?.notas ?? "",
+    codigo: cliente?.codigo ?? "",
+    tipo: cliente?.tipo ?? null as TipoCliente | null,
   });
   const [detalhes, setDetalhes] = useState(!!cliente);
   const [erro, setErro] = useState<string | null>(null);
@@ -358,6 +364,7 @@ export function DialogoCliente({ cliente, fechar }: { cliente: Cliente | null; f
           contacto_telefone: ouNulo(f.contacto_telefone),
           tem_avenca: f.tem_avenca,
           notas: ouNulo(f.notas),
+          ...(comTipo ? { codigo: ouNulo(f.codigo), tipo: f.tipo } : {}),
         },
       },
       { onSuccess: fechar },
@@ -373,6 +380,13 @@ export function DialogoCliente({ cliente, fechar }: { cliente: Cliente | null; f
       <Campo id="c-nome" rotulo="Nome">
         <Input id="c-nome" value={f.nome} onChange={(e) => mudar("nome", e.target.value)} className="h-11" autoFocus={!cliente} />
       </Campo>
+      {comTipo ? (
+        <div role="group" aria-label="Tipo de cliente" className="flex flex-wrap gap-2">
+          {(Object.keys(NOME_TIPO_CLIENTE) as TipoCliente[]).map((t) => (
+            <button key={t} type="button" aria-pressed={f.tipo === t} onClick={() => mudar("tipo", f.tipo === t ? null : t)} className={cn("bms-mola min-h-11 rounded-full px-4 text-sm font-bold", f.tipo === t ? "bg-primary text-primary-foreground" : "bg-card text-muted-foreground shadow-cartao")}>{NOME_TIPO_CLIENTE[t]}</button>
+          ))}
+        </div>
+      ) : null}
       <div className="grid gap-4 sm:grid-cols-2">
         <Campo id="c-cnome" rotulo="Contacto">
           <Input id="c-cnome" value={f.contacto_nome} onChange={(e) => mudar("contacto_nome", e.target.value)} className="h-11" />
@@ -390,6 +404,7 @@ export function DialogoCliente({ cliente, fechar }: { cliente: Cliente | null; f
             <Input id="c-nif" value={f.nif} onChange={(e) => mudar("nif", e.target.value)} className="h-11" />
           </Campo>
         </div>
+        {comTipo ? <Campo id="c-codigo" rotulo="Número de cliente na BMG Services"><Input id="c-codigo" value={f.codigo} maxLength={40} onChange={(e) => mudar("codigo", e.target.value)} className="h-11" /></Campo> : null}
         <Campo id="c-morada" rotulo="Morada de faturação">
           <Input id="c-morada" value={f.morada_faturacao} onChange={(e) => mudar("morada_faturacao", e.target.value)} className="h-11" />
         </Campo>
