@@ -75,6 +75,9 @@ describe("menu das empresas Beta", () => {
     expect(rotaBloqueada("/bmg/edificios/123", MAE)).toBeNull();
     expect(rotaBloqueada("/bmg/edificios/123", FILHA)).toBeNull();
     expect(rotaBloqueada("/bmg/pipeline", FILHA)).not.toBeNull();
+    // 24/12: o RH abre todo nas quatro empresas, com os ecrãs a que só se chega por botões
+    for (const r of ["pessoas/1", "centros", "organizacao", "documentos/modelos", "processamento-salarial", "denuncias", "admissao/configuracao", "contratos/configuracao", "assiduidade-e-ausencias", "custos"])
+      for (const mapa of [MAE, FILHA]) expect(rotaBloqueada(`/rh-exemplo/${r}`, mapa)).toBeNull();
     expect(rotaBloqueada("/bmg/cobrancas", MAE)).toBeNull();
     expect(rotaBloqueada("/bmg/cobrancas", FILHA)).not.toBeNull();
     expect(rotaBloqueada("/catalogo/servicos", MAE)).toBeNull();

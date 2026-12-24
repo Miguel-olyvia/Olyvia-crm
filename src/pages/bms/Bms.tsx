@@ -6,6 +6,7 @@ import { FichaEdificio } from "@/components/bms/FichaEdificio";
 import { Pipeline } from "@/components/bms/Pipeline";
 import { PaginaCobrancas } from "@/components/bms/cobrancas/PaginaCobrancas";
 import { PaginaFornecedores } from "@/components/bms/fornecedores/PaginaFornecedores";
+import { PaginaGestao } from "@/components/bms/gestao/PaginaGestao";
 import { PaginaHoje } from "@/components/bms/hoje/PaginaHoje";
 import { EdificiosOndeTrabalham, Tecnicos } from "@/components/bms/Tecnicos";
 import { PaginaPedidos } from "@/components/bms/pedidos";
@@ -19,7 +20,7 @@ import { useParams } from "react-router-dom";
 
 export type EcraBms =
   | "hoje" | "pipeline" | "cobrancas" | "clientes" | "cliente" | "edificio" | "edificios" | "tecnicos" | "fornecedores"
-  | "pedidos" | "tarefas" | "agenda" | "ponto" | "pulse" | "overview" | "portal" | "ver-como";
+  | "pedidos" | "tarefas" | "agenda" | "ponto" | "pulse" | "overview" | "portal" | "ver-como" | "gestao";
 
 /** 18/12: o portal do cliente em pré-visualização (secção 13): a equipa da BMG Services abre-o «como o cliente» a partir da ficha. */
 function PortalDoCliente() {
@@ -44,6 +45,7 @@ export default function Bms({ ecra }: { ecra: EcraBms }) {
         : ecra === "ponto" ? <PaginaPonto />
         : ecra === "pulse" ? <PaginaPulse />
         : ecra === "overview" ? <PaginaOverview />
+        : ecra === "gestao" ? <PaginaGestao />
         : ecra === "ver-como" ? <PaginaVerComo />
         : ecra === "portal" ? <PortalDoCliente />
         : <Tecnicos />}

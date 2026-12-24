@@ -128,6 +128,7 @@ const UtilizadoresPerfis = lazyPagina(() => import("./pages/UtilizadoresPerfis")
 const PessoaRhDetalhe = lazyPagina(() => import("./pages/rh-exemplo/PessoaRhDetalhe"));
 const RhAssiduidadeEAusencias = lazyPagina(() => import("./pages/rh-exemplo/RhAssiduidadeEAusencias"));
 const RhMinhasAusencias = lazyPagina(() => import("./pages/rh-exemplo/RhMinhasAusencias"));
+const UmSoPonto = lazyPagina(() => import("./components/bms/ponto/UmSoPonto"));
 const RhMeuPonto = lazyPagina(() => import("./pages/rh-exemplo/RhMeuPonto"));
 const RhMeusDocumentos = lazyPagina(() => import("./pages/rh-exemplo/RhMeusDocumentos"));
 const RhMeusEquipamentos = lazyPagina(() => import("./pages/rh-exemplo/RhMeusEquipamentos"));
@@ -393,7 +394,7 @@ const App = () => (
                       <Route path="/rh-exemplo/pessoas/:id?" element={<ProtectedRoute permissions={["hr.pessoas.view", "hr.pessoas.view.own"]}><PessoaRhDetalhe /></ProtectedRoute>} />
                       <Route path="/rh-exemplo/assiduidade-e-ausencias" element={<ProtectedRoute permissions={["hr.ausencias.view", "hr.ausencias.aprovar.chefia", "hr.ausencias.aprovar.rh", "hr.assiduidade.view", "hr.assiduidade.equipa.view"]}><RhAssiduidadeEAusencias /></ProtectedRoute>} />
                       <Route path="/rh-exemplo/ausencias" element={<ProtectedRoute permissions={["hr.ausencias.view.own", "hr.ausencias.pedir"]}><RhMinhasAusencias /></ProtectedRoute>} />
-                      <Route path="/rh-exemplo/assiduidade" element={<ProtectedRoute permissions={["hr.assiduidade.view.own", "hr.assiduidade.picar"]}><RhMeuPonto /></ProtectedRoute>} />
+                      <Route path="/rh-exemplo/assiduidade" element={<ProtectedRoute permissions={["hr.assiduidade.view.own", "hr.assiduidade.picar"]}><UmSoPonto><RhMeuPonto /></UmSoPonto></ProtectedRoute>} />
                       <Route path="/rh-exemplo/documentos" element={<ProtectedRoute permissions={["hr.pessoas.documentos.view.own", "hr.pessoas.documentos.view"]}><RhMeusDocumentos /></ProtectedRoute>} />
                       {/* P9: os equipamentos entregues à própria pessoa e o aviso de uma avaria (a base resolve a pessoa pela conta). */}
                       <Route path="/rh-exemplo/meus-equipamentos" element={<ProtectedRoute permissions={["hr.pessoas.view.own"]}><RhMeusEquipamentos /></ProtectedRoute>} />
@@ -508,6 +509,8 @@ const App = () => (
                         <Route path="/bmg/portal/:clienteId" element={<ProtectedRoute permissions={["bmg.comercial.ver", "bmg.edificios.ver", "pessoas.view"]}><Bms key="portal" ecra="portal" /></ProtectedRoute>} />
                         {/* 18/12: Pedidos (secção 9) e Tarefas com «Atribuir técnico» (secção 10): só a BMG Services. */}
                         <Route path="/bmg/ver-como" element={<ProtectedRoute adminOnly><Bms key="ver-como" ecra="ver-como" /></ProtectedRoute>} />
+                        {/* 24/12: Controlo de Gestão das quatro empresas: receita, custo do trabalho e margem. A mesma permissão do da Mudelar. */}
+                        <Route path="/bmg/gestao" element={<ProtectedRoute permission="controlo_gestao.view"><Bms key="gestao" ecra="gestao" /></ProtectedRoute>} />
                         <Route path="/bmg/fornecedores" element={<ProtectedRoute permissions={["bmg.comercial.ver", "bmg.edificios.ver", "pessoas.view"]}><Bms key="fornecedores" ecra="fornecedores" /></ProtectedRoute>} />
                         <Route path="/bmg/pedidos" element={<ProtectedRoute permissions={["bmg.comercial.ver", "bmg.edificios.ver", "pessoas.view"]}><Bms key="pedidos" ecra="pedidos" /></ProtectedRoute>} />
                         <Route path="/bmg/tarefas" element={<ProtectedRoute permissions={["bmg.comercial.ver", "bmg.edificios.ver", "pessoas.view"]}><Bms key="tarefas" ecra="tarefas" /></ProtectedRoute>} />
@@ -516,7 +519,7 @@ const App = () => (
                       <Route element={<GuardaModuloBmg modulo="bmg_edificios_trabalho"><Outlet /></GuardaModuloBmg>}>
                         <Route path="/bmg/edificios" element={<ProtectedRoute permissions={["bmg.edificios.ver", "hr.pessoas.view", "pessoas.view"]}><Bms key="edificios" ecra="edificios" /></ProtectedRoute>} />
                         {/* 18/12: Pulse (secção 11.2), o ecrã do técnico com check-in pela localização. Os técnicos são das subempresas. */}
-                        <Route path="/bmg/pulse" element={<ProtectedRoute permissions={["bmg.edificios.ver", "hr.pessoas.view", "pessoas.view"]}><Bms key="pulse" ecra="pulse" /></ProtectedRoute>} />
+                        <Route path="/bmg/pulse" element={<ProtectedRoute permissions={["bmg.edificios.ver", "hr.pessoas.view", "pessoas.view", "hr.assiduidade.picar"]}><Bms key="pulse" ecra="pulse" /></ProtectedRoute>} />
                       </Route>
                       <Route element={<GuardaModuloBmg modulo="bmg_tecnicos"><Outlet /></GuardaModuloBmg>}>
                         <Route path="/bmg/tecnicos" element={<ProtectedRoute permissions={["bmg.edificios.ver", "hr.pessoas.view", "pessoas.view"]}><Bms key="tecnicos" ecra="tecnicos" /></ProtectedRoute>} />
@@ -525,7 +528,7 @@ const App = () => (
                       </Route>
                       <Route element={<GuardaModuloBmg modulo="bmg_rh"><Outlet /></GuardaModuloBmg>}>
                         {/* 23/12: Ponto. Cada colaborador marca o seu; quem vê a equipa decide-se na base (hr.assiduidade.view). */}
-                        <Route path="/bmg/ponto" element={<ProtectedRoute permissions={["bmg.edificios.ver", "hr.pessoas.view", "pessoas.view", "hr.assiduidade.picar"]}><Bms key="ponto" ecra="ponto" /></ProtectedRoute>} />
+                        <Route path="/bmg/ponto" element={<ProtectedRoute permissions={["bmg.edificios.ver", "hr.pessoas.view", "pessoas.view", "hr.assiduidade.picar", "hr.assiduidade.view.own"]}><Bms key="ponto" ecra="ponto" /></ProtectedRoute>} />
                       </Route>
                       <Route element={<GuardaModuloBmg modulo="bmg_overview"><Outlet /></GuardaModuloBmg>}>
                         {/* 18/12: Overview (secção 11.4): o ecrã de cada técnico, o que faz agora e onde fez check-in. */}

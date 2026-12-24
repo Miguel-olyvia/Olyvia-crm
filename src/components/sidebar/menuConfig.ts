@@ -251,6 +251,15 @@ export const topLevelItems: TopLevelItem[] = [
   // BMLar Beta (16/12, especificação «Grupo BMG 4 empresas», secções 4.2 e 4.3): só nas empresas com os módulos bmg_* novos ligados
   // (bmg_* fica desligado por omissão: a Mudelar e o Grupo BMLar não veem nada disto).
   {
+    // Controlo de Gestão (24/12, BMG Services): receita, custo do trabalho e margem das quatro empresas. A mesma permissão do da Mudelar.
+    id: "bmg-gestao",
+    modulo: "bmg_crm",
+    to: "/bmg/gestao",
+    icon: Gauge,
+    labelKey: "sidebar.controloGestao",
+    permissions: ["controlo_gestao.view"],
+  },
+  {
     // Técnicos: na BMG Services os das três subempresas (só leitura); numa subempresa os seus.
     id: "bmg-tecnicos",
     modulo: "bmg_tecnicos",
@@ -375,13 +384,23 @@ export const menuSections: MenuSection[] = [
     modulo: "bmg_rh",
     icon: IdCard,
     labelKey: "sidebar.rhExemploModulo",
-    paths: ["/rh-exemplo/pessoas", "/rh-exemplo/assiduidade-e-ausencias", "/rh-exemplo/custos", "/equipas-obra"],
+    // 24/12: o RH todo, como na Mudelar. A configuração da admissão e as regras de fim de contrato abrem por botões da
+    // lista de Pessoas: ficam em `paths` para esses botões não levarem ao início.
+    paths: [
+      "/rh-exemplo/pessoas", "/rh-exemplo/assiduidade-e-ausencias", "/rh-exemplo/custos", "/equipas-obra", "/rh-exemplo/centros", "/rh-exemplo/organizacao",
+      "/rh-exemplo/documentos/modelos", "/rh-exemplo/processamento-salarial", "/rh-exemplo/admissao", "/rh-exemplo/contratos", "/rh-exemplo/denuncias",
+    ],
     permissions: [],
     items: [
       { to: "/rh-exemplo/pessoas", icon: Users, labelKey: "sidebar.rhExemploPessoas", permissions: PERMISSOES_RH.pessoas },
+      { to: "/rh-exemplo/organizacao", icon: Network, labelKey: "sidebar.rhExemploOrganizacao", permissions: PERMISSOES_RH.organizacao },
       { to: "/equipas-obra", icon: UsersRound, labelKey: "sidebar.bmgEquipas", permissions: ["negocios.obra.planear", "users.create"] },
       { to: "/rh-exemplo/assiduidade-e-ausencias", icon: CalendarRange, labelKey: "sidebar.bmgHorariosAusencias", permissions: PERMISSOES_RH.assiduidadeEAusencias },
       { to: "/rh-exemplo/custos", icon: Coins, labelKey: "sidebar.bmgCustosHora", permissions: PERMISSOES_RH.custos },
+      { to: "/rh-exemplo/centros", icon: MapPin, labelKey: "sidebar.rhExemploCentros", permissions: PERMISSOES_RH.centros },
+      { to: "/rh-exemplo/documentos/modelos", icon: FileText, labelKey: "sidebar.rhExemploModelos", permissions: PERMISSOES_RH.modelos },
+      { to: "/rh-exemplo/processamento-salarial", icon: Receipt, labelKey: "sidebar.rhExemploProcessamento", permissions: PERMISSOES_RH.processamento },
+      { to: "/rh-exemplo/denuncias", icon: ShieldAlert, labelKey: "sidebar.rhExemploDenuncias", permissions: PERMISSOES_RH.denuncias, textCounter: "rhDenunciasPorConfirmar" },
     ],
   },
   {
