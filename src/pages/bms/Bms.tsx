@@ -8,7 +8,8 @@ import { PaginaCobrancas } from "@/components/bms/cobrancas/PaginaCobrancas";
 import { PaginaFornecedores } from "@/components/bms/fornecedores/PaginaFornecedores";
 import { PaginaGestao } from "@/components/bms/gestao/PaginaGestao";
 import { PaginaHoje } from "@/components/bms/hoje/PaginaHoje";
-import { EdificiosOndeTrabalham, Tecnicos } from "@/components/bms/Tecnicos";
+import { ClientesDaEmpresa } from "@/components/bms/clientes/ClientesDaEmpresa";
+import { Tecnicos } from "@/components/bms/Tecnicos";
 import { PaginaPedidos } from "@/components/bms/pedidos";
 import { PaginaTarefas } from "@/components/bms/tarefas/PaginaTarefas";
 import { PaginaAgenda } from "@/components/bms/agenda/PaginaAgenda";
@@ -37,7 +38,7 @@ export default function Bms({ ecra }: { ecra: EcraBms }) {
         : ecra === "clientes" ? <ListaClientes />
         : ecra === "cliente" ? <FichaCliente />
         : ecra === "edificio" ? <FichaEdificio />
-        : ecra === "edificios" ? <EdificiosOndeTrabalham />
+        : ecra === "edificios" ? <ClientesDaEmpresa />
         : ecra === "fornecedores" ? <PaginaFornecedores />
         : ecra === "pedidos" ? <PaginaPedidos />
         : ecra === "tarefas" ? <PaginaTarefas />

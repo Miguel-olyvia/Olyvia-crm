@@ -3,14 +3,14 @@
 // Pipeline › Cliente › Edifícios › Ativos (não há menu Ativos à parte, secção 5.1).
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Check, ChevronRight, LocateFixed, Mail, MapPin, Pencil, Phone, Plus, Search, Smartphone } from "lucide-react";
+import { Check, ChevronRight, LocateFixed, Mail, MapPin, Pencil, Phone, Plus, Smartphone } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useOrgContexto } from "@/hooks/useOrgContexto";
 import {
-  useCliente, useClientes, useContagemAtivos, useEdificios, useGravarCliente, useGravarEdificio, useGravarNegocio, useNegocios, useOrgAtivaBms,
+  useCliente, useClientes, useContagemAtivos, useEdificios, useGravarCliente, useGravarEdificio, useGravarNegocio, useNegocios, useOrgAtivaBms, useSubempresas,
 } from "@/hooks/bms/useBms";
 import { useContratos } from "@/hooks/bms/useContratosBms";
 import { usePercursosCliente } from "@/hooks/bms/usePercursoBms";
@@ -21,6 +21,10 @@ import { NOME_FASE, euros, numeroInvalido, numeroOuNulo, ouNulo, siglaDoNome, ty
 import { cn } from "@/lib/utils";
 import { JanelaForm } from "./contratos/JanelaForm";
 import { PagamentosDoCliente } from "./cobrancas/PagamentosDoCliente";
+import { MostrarMais, Procurar } from "./clientes/ClientesDaEmpresa";
+import { EmpresasDoCliente } from "./clientes/EmpresasDoCliente";
+import { MOSTRA, casaCom } from "./clientes/regrasClientes";
+import { useEmpresasDosClientes } from "@/hooks/bms/useClientesEmpresasBms";
 import { SeparadorContratos } from "./contratos/SeparadorContratos";
 import { SeparadorPedidos } from "./pedidos";
 import { LigacaoDoPortal } from "./portal/LigacaoDoPortal";
@@ -38,7 +42,8 @@ export function ListaClientes() {
   const { data: clientes, isLoading, error } = useClientes();
   const { data: edificios } = useEdificios();
   const contagem = useContagemAtivos((edificios ?? []).map((e) => e.id));
-  const [pesquisa, setPesquisa] = useState("");
+  const deQuem = useEmpresasDosClientes(), empresas = useSubempresas();
+  const [pesquisa, setPesquisa] = useState(""), [empresa, setEmpresa] = useState("todas"), [ate, setAte] = useState(MOSTRA);
   const [novo, setNovo] = useState(false);
 
   const porCliente = useMemo(() => {
@@ -47,9 +52,13 @@ export function ListaClientes() {
     return m;
   }, [edificios]);
   const filtrados = useMemo(() => {
-    const p = pesquisa.trim().toLowerCase();
-    return (clientes ?? []).filter((c) => !p || c.nome.toLowerCase().includes(p) || (c.nif ?? "").includes(p) || (porCliente.get(c.id) ?? []).some((e) => e.nome.toLowerCase().includes(p)));
-  }, [clientes, pesquisa, porCliente]);
+    return (clientes ?? []).filter((c) => {
+      const suas = deQuem.data?.get(c.id) ?? [];
+      return (empresa === "todas" || suas.some((x) => x.empresa_id === empresa)) && casaCom(pesquisa, [c.nome, c.nif, ...suas.map((x) => x.codigo), ...(porCliente.get(c.id) ?? []).map((e) => e.nome)]);
+    });
+  }, [clientes, pesquisa, porCliente, deQuem.data, empresa]);
+  // só se escolhe a empresa quando já há clientes ligados a alguma
+  const filtros = deQuem.data?.size ? [{ id: "todas", nome: "Todos" }, ...(empresas.data ?? []).map((e) => ({ id: e.id, nome: e.nome.replace(/\s*Beta$/, "") }))] : [];
   const botaoNovo = podeEditar ? <BotaoPrincipal onClick={() => setNovo(true)}><Plus className="h-5 w-5" aria-hidden="true" />Novo cliente</BotaoPrincipal> : undefined;
 
   return (
@@ -59,16 +68,22 @@ export function ListaClientes() {
         <Vazio titulo="Ainda não há clientes" texto="Quando um negócio do Pipeline é aceite, o cliente aparece aqui sozinho." acao={botaoNovo} />
       ) : (
         <>
-          <div className="relative max-w-md">
-            <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-            <Input aria-label="Pesquisar clientes" placeholder="Procurar cliente ou edifício" value={pesquisa} onChange={(e) => setPesquisa(e.target.value)} className="h-12 rounded-full border-0 bg-card pl-12 shadow-cartao" />
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="w-full max-w-md"><Procurar valor={pesquisa} aoMudar={(v) => { setPesquisa(v); setAte(MOSTRA); }} /></div>
+            {filtros.length ? (
+              <div role="group" aria-label="Clientes de que empresa" className="flex max-w-full flex-wrap gap-1 rounded-[1.75rem] bg-card p-1 shadow-cartao">
+                {filtros.map((f) => <button key={f.id} type="button" aria-pressed={empresa === f.id} onClick={() => { setEmpresa(f.id); setAte(MOSTRA); }} className={cn("bms-mola min-h-11 rounded-full px-4 text-sm font-bold", empresa === f.id ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted")}>{f.nome}</button>)}
+              </div>
+            ) : null}
           </div>
+          {deQuem.error ? <ErroLeitura erro={deQuem.error} /> : null}
+          {filtrados.length === 0 ? <Vazio titulo="Nenhum cliente assim" texto="Procura por outro nome, ou vê os de todas as empresas." /> : null}
           <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {filtrados.map((c, i) => {
+            {filtrados.slice(0, ate).map((c, i) => {
               const seus = porCliente.get(c.id) ?? [];
               const problemas = seus.reduce((s, e) => s + (contagem.data?.get(e.id)?.comProblema ?? 0), 0);
               return (
-                <li key={c.id} className="bms-entra" style={ordem(i)}>
+                <li key={c.id} className="bms-entra" style={ordem(i % MOSTRA)}>
                   <Link to={`/bmg/clientes/${c.id}`} className={cn(CARTAO, "bms-mola bms-levanta group flex h-full flex-col gap-4 p-5")}>
                     <span className="flex h-20 items-end gap-1">
                       {seus.length === 0 ? <Predio semente={c.id} humor="dorme" className="h-16 opacity-60" /> : seus.slice(0, 4).map((e) => <Predio key={e.id} semente={e.id} humor={contagem.data ? humorDoEdificio(contagem.data.get(e.id)) : "feliz"} className="h-[4.5rem]" />)}
@@ -81,9 +96,10 @@ export function ListaClientes() {
                       </span>
                       <ChevronRight className="mb-0.5 h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
                     </span>
-                    {c.tem_avenca || problemas ? (
+                    {c.tem_avenca || problemas || deQuem.data?.get(c.id)?.length ? (
                       <span className="flex flex-wrap gap-1.5">
                         {c.tem_avenca ? <Chip tom="azul">Avença</Chip> : null}
+                        {(deQuem.data?.get(c.id) ?? []).map((x) => <Chip key={x.empresa_id}>{(empresas.data?.find((e) => e.id === x.empresa_id)?.nome ?? "Outra empresa").replace(/\s*Beta$/, "")}</Chip>)}
                         {problemas ? <Chip tom="alerta">{contar(problemas, "problema", "problemas")}</Chip> : null}
                       </span>
                     ) : null}
@@ -92,7 +108,7 @@ export function ListaClientes() {
               );
             })}
           </ul>
-          {filtrados.length === 0 ? <p className="py-6 text-center text-muted-foreground">Nada encontrado com «{pesquisa}».</p> : null}
+          <MostrarMais total={filtrados.length} ate={ate} aoMostrar={() => setAte((n) => n + MOSTRA)} />
         </>
       )}
       {novo ? <DialogoCliente cliente={null} fechar={() => setNovo(false)} /> : null}
@@ -262,6 +278,7 @@ export function FichaCliente() {
               ]}
             />
           </section>
+          <EmpresasDoCliente clienteId={cliente.id} podeEditar={podeEditar} />
           <section aria-label="Negócios do cliente" className={cn(CARTAO, "space-y-4 p-5")}>
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-xl font-semibold">Negócios</h2>

@@ -72,6 +72,9 @@ async function ler<T>(consulta: PromiseLike<{ data: T | null; error: unknown }>)
   return data as T;
 }
 
+/** Aos grupos de 100, para os pedidos por id. */
+const blocos = <T,>(l: readonly T[]): T[][] => Array.from({ length: Math.ceil(l.length / 100) }, (_, i) => l.slice(i * 100, i * 100 + 100));
+
 // ---------- leituras ----------
 
 export function useClientes() {
@@ -106,7 +109,9 @@ export function useEdificios(clienteId?: string) {
       else {
         const ids = await edificiosDaSubempresa(org!);
         if (ids.length === 0) return [] as Edificio[];
-        q = q.in("id", ids);
+        // aos poucos: centenas de ids não cabem no endereço de um pedido
+        const partes = await Promise.all(blocos(ids).map((b) => { const p = db.from("bmg_beta_edificios").select("*").is("deleted_at", null).in("id", b); return ler<Edificio[]>(clienteId ? p.eq("cliente_id", clienteId) : p); }));
+        return partes.flat().sort((a, b) => a.nome.localeCompare(b.nome, "pt"));
       }
       if (clienteId) q = q.eq("cliente_id", clienteId);
       return ler<Edificio[]>(q);
@@ -135,10 +140,18 @@ export function useContagemAtivos(edificioIds: string[]) {
     queryKey: [CHAVE, org, ehMae, "contagem-ativos", [...edificioIds].sort().join(",")],
     enabled: pronto && edificioIds.length > 0,
     queryFn: async () => {
-      const linhas = await ler<{ edificio_id: string; estado: string }[]>(
-        db.from("bmg_beta_ativos").select("edificio_id, estado").in("edificio_id", edificioIds).is("deleted_at", null)
-          .eq(ehMae ? "organization_id" : "empresa_responsavel_id", org),
-      );
+      // página a página (a base dá 1000 linhas de cada vez), e aos poucos: centenas de ids não cabem no endereço de um pedido
+      const linhas = (await Promise.all(blocos(edificioIds).map(async (b) => {
+        const l: { edificio_id: string; estado: string }[] = [];
+        for (let i = 0; ; i += 1000) {
+          const p = await ler<{ edificio_id: string; estado: string }[]>(
+            db.from("bmg_beta_ativos").select("edificio_id, estado").in("edificio_id", b).is("deleted_at", null)
+              .eq(ehMae ? "organization_id" : "empresa_responsavel_id", org).order("id").range(i, i + 999),
+          );
+          l.push(...p);
+          if (p.length < 1000) return l;
+        }
+      }))).flat();
       const mapa = new Map<string, { total: number; comProblema: number }>();
       for (const l of linhas) {
         const c = mapa.get(l.edificio_id) ?? { total: 0, comProblema: 0 };
