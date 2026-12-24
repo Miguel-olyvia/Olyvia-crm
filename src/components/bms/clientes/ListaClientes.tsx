@@ -1,0 +1,193 @@
+// A lista de clientes (refeita a 24/12/2026: «não consigo ver nada do que está a decorrer, nem rotinas»). Cada cliente diz quem lá está agora,
+// o próximo serviço, o contrato, as rotinas e o que precisa de alguém. Abre-se ali mesmo para ver tudo, sem sair da lista.
+import { useId, useMemo, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { AlertTriangle, ArrowRight, CalendarClock, ChevronDown, FileText, Plus, Repeat } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { useClientes, useContagemAtivos, useEdificios, useNegocios, useSubempresas } from "@/hooks/bms/useBms";
+import { useEmpresasDosClientes } from "@/hooks/bms/useClientesEmpresasBms";
+import { useListaClientes } from "@/hooks/bms/useListaClientesBms";
+import { useAgora } from "@/hooks/bms/usePulseBms";
+import { NOME_FASE, type Cliente, type Edificio } from "@/lib/bms/tipos";
+import { ESTADOS_PEDIDO } from "@/lib/bms/tiposOperacao";
+import { cn } from "@/lib/utils";
+import { diaMes } from "../cobrancas/regrasCobrancas";
+import { dataPorExtenso } from "../contratos/regrasContratos";
+import { Predio, humorDoEdificio, type Humor } from "../Predio";
+import { ASPETO_SERVICO, BotaoPrincipal, BotaoSecundario, CARTAO, Cabecalho, Carregando, Chip, ChipServico, ErroLeitura, Vazio, ordem } from "../pecas";
+import { diaLisboa, diaPorExtenso, horaLisboa } from "../tarefas/regrasTarefas";
+import { MostrarMais, Procurar } from "./ClientesDaEmpresa";
+import { MOSTRA, casaCom } from "./regrasClientes";
+import { FILTROS_LISTA, ORDENS_LISTA, ordenarClientes, passaNoFiltro, problemasPorCliente, quando, quandoSeFaz, resumirClientes, ritmo, type FiltroLista, type OrdemLista, type ResumoCliente } from "./regrasLista";
+
+const contar = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+const curto = (n: string) => n.replace(/\s*Beta$/, "");
+const inteiros = new Intl.NumberFormat("pt-PT", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
+const dinheiro = (n: number) => inteiros.format(n);
+/** «21 ago 2027»: nas colunas, a data por extenso parte em duas linhas. */
+const curta = (d: string) => `${diaMes(d)} ${d.slice(0, 4)}`;
+
+export function ListaClientes({ aoCriar }: { /** Só quem pode criar clientes o recebe. */ aoCriar?: () => void }) {
+  const clientes = useClientes(), edificios = useEdificios(), negocios = useNegocios(), lista = useListaClientes(), deQuem = useEmpresasDosClientes(), empresas = useSubempresas(), agora = useAgora(60_000);
+  const contagem = useContagemAtivos((edificios.data ?? []).map((e) => e.id));
+  const [sp, setSp] = useSearchParams(), [ate, setAte] = useState(MOSTRA), [aberto, setAberto] = useState<string | null>(null);
+  const pesquisa = sp.get("q") ?? "", empresa = sp.get("empresa") ?? "todas", filtro = FILTROS_LISTA.find((f) => f.id === sp.get("ver"))?.id ?? "todos", porOrdem = ORDENS_LISTA.find((o) => o.id === sp.get("ordem"))?.id ?? "urgentes";
+  // no endereço: voltar da ficha do cliente devolve a lista como estava
+  const mudar = (k: string, v: string, omissao: string) => { setAte(MOSTRA); setSp((a) => { const n = new URLSearchParams(a); if (v === omissao) n.delete(k); else n.set(k, v); return n; }, { replace: true }); };
+  const hoje = diaLisboa(agora);
+
+  const porCliente = useMemo(() => { const m = new Map<string, Edificio[]>(); for (const e of edificios.data ?? []) m.set(e.cliente_id, [...(m.get(e.cliente_id) ?? []), e]); return m; }, [edificios.data]);
+  const resumos = useMemo(() => (lista.data ? resumirClientes({ d: lista.data, negocios: negocios.data ?? [], problemas: problemasPorCliente(edificios.data ?? [], contagem.data), agora, hoje, dinheiro }) : null), [lista.data, negocios.data, edificios.data, contagem.data, agora, hoje]);
+  const procurados = useMemo(() => (clientes.data ?? []).filter((c) => {
+    const suas = deQuem.data?.get(c.id) ?? [], r = resumos?.get(c.id);
+    return (empresa === "todas" || suas.some((x) => x.empresa_id === empresa)) && casaCom(pesquisa, [c.nome, c.nif, c.codigo, c.contacto_nome, ...suas.map((x) => x.codigo), ...(porCliente.get(c.id) ?? []).flatMap((e) => [e.nome, e.morada]), ...(r?.rotinas.map((x) => x.nome) ?? [])]);
+  }), [clientes.data, pesquisa, porCliente, deQuem.data, empresa, resumos]);
+  const quantos = useMemo(() => new Map(FILTROS_LISTA.map((f) => [f.id, resumos ? procurados.filter((c) => passaNoFiltro(resumos.get(c.id), f.id)).length : null])), [procurados, resumos]);
+  const vistos = useMemo(() => (resumos ? ordenarClientes(procurados.filter((c) => passaNoFiltro(resumos.get(c.id), filtro)), resumos, porOrdem) : procurados), [procurados, resumos, filtro, porOrdem]);
+
+  const nomeEmpresa = new Map((empresas.data ?? []).map((e) => [e.id, curto(e.nome)])), nomeEdificio = new Map((edificios.data ?? []).map((e) => [e.id, e.nome]));
+  const botaoNovo = aoCriar ? <BotaoPrincipal onClick={aoCriar}><Plus className="h-5 w-5" aria-hidden="true" />Novo cliente</BotaoPrincipal> : undefined, n = clientes.data?.length ?? 0;
+  // só se escolhe a empresa quando já há clientes ligados a alguma
+  const comEmpresas = !!deQuem.data?.size;
+
+  return (
+    <div className="space-y-5">
+      <Cabecalho titulo="Clientes" descricao={n ? `${contar(n, "cliente", "clientes")} · ${contar(edificios.data?.length ?? 0, "edifício", "edifícios")}` : undefined} acoes={botaoNovo} />
+      {clientes.isLoading ? <Carregando /> : clientes.error ? <ErroLeitura erro={clientes.error} /> : !n ? (
+        <Vazio titulo="Ainda não há clientes" texto="Quando um negócio do Pipeline é aceite, o cliente aparece aqui sozinho." acao={botaoNovo} />
+      ) : (
+        <>
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="w-full max-w-md"><Procurar valor={pesquisa} aoMudar={(v) => mudar("q", v, "")} /></div>
+            {comEmpresas ? <Escolha rotulo="Clientes de que empresa" valor={empresa} opcoes={[{ id: "todas", nome: "Todas as empresas" }, ...[...nomeEmpresa].map(([id, nome]) => ({ id, nome }))]} aoMudar={(v) => mudar("empresa", v, "todas")} /> : null}
+            {resumos ? <Escolha rotulo="Ordenar" valor={porOrdem} opcoes={ORDENS_LISTA} aoMudar={(v) => mudar("ordem", v, "urgentes")} /> : null}
+          </div>
+          {resumos ? (
+            <div role="group" aria-label="Que clientes ver" className="flex flex-wrap gap-2">
+              {FILTROS_LISTA.map((f) => <PastilhaFiltro key={f.id} id={f.id} nome={f.nome} n={quantos.get(f.id) ?? 0} ativo={filtro === f.id} aoTocar={() => mudar("ver", f.id, "todos")} />)}
+            </div>
+          ) : null}
+          {[lista.error, deQuem.error, edificios.error, negocios.error, contagem.error].filter(Boolean).slice(0, 1).map((e, i) => <ErroLeitura key={i} erro={e} />)}
+          {lista.isLoading ? <Carregando texto="A ver o que está a decorrer…" /> : null}
+          {vistos.length === 0 ? <Vazio titulo="Nenhum cliente assim" texto="Procura por outro nome, ou vê todos." acao={<BotaoSecundario type="button" onClick={() => { setAte(MOSTRA); setSp({}, { replace: true }); }}>Ver todos</BotaoSecundario>} /> : null}
+          <ul className="space-y-3">
+            {vistos.slice(0, ate).map((c, i) => {
+              const seus = porCliente.get(c.id) ?? [];
+              return (
+                <li key={c.id} className="bms-entra" style={ordem(Math.min(i % MOSTRA, 12))}>
+                  <Linha c={c} seus={seus} humor={(id) => (contagem.data ? humorDoEdificio(contagem.data.get(id)) : "feliz")} r={resumos?.get(c.id)} lido={!!resumos} hoje={hoje} aberto={aberto === c.id} aoAbrir={() => setAberto((a) => (a === c.id ? null : c.id))}
+                    empresas={(deQuem.data?.get(c.id) ?? []).map((x) => nomeEmpresa.get(x.empresa_id) ?? "Outra empresa")} nomeEdificio={(id) => nomeEdificio.get(id) ?? ""} />
+                </li>
+              );
+            })}
+          </ul>
+          <MostrarMais total={vistos.length} ate={ate} aoMostrar={() => setAte((x) => x + MOSTRA)} />
+        </>
+      )}
+    </div>
+  );
+}
+
+function Escolha<T extends string>({ rotulo, valor, opcoes, aoMudar }: { rotulo: string; valor: T; opcoes: readonly { id: T; nome: string }[]; aoMudar: (v: T) => void }) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild><button type="button" aria-label={`${rotulo}: ${opcoes.find((o) => o.id === valor)?.nome ?? ""}`} className="bms-mola inline-flex min-h-12 items-center gap-2 rounded-full bg-card px-5 text-[15px] font-bold shadow-cartao">{opcoes.find((o) => o.id === valor)?.nome ?? opcoes[0]?.nome}<ChevronDown className="h-4 w-4 text-muted-foreground" aria-hidden="true" /></button></DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="rounded-3xl border-0 p-2 shadow-cartao"><DropdownMenuRadioGroup value={valor} onValueChange={(v) => aoMudar(v as T)}>{opcoes.map((o) => <DropdownMenuRadioItem key={o.id} value={o.id} className="min-h-11 rounded-2xl pr-4 text-[15px]">{o.nome}</DropdownMenuRadioItem>)}</DropdownMenuRadioGroup></DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+function PastilhaFiltro({ id, nome, n, ativo, aoTocar }: { id: FiltroLista; nome: string; n: number; ativo: boolean; aoTocar: () => void }) {
+  if (!n && !ativo && id !== "todos") return null;
+  return (
+    <button type="button" aria-pressed={ativo} onClick={aoTocar} className={cn("bms-mola inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-[15px] font-bold", ativo ? "bg-primary text-primary-foreground" : "bg-card shadow-cartao")}>
+      {id === "agora" ? <span className={cn("h-2.5 w-2.5 rounded-full bms-bate", ativo ? "bg-primary-foreground" : "bg-emerald-600")} aria-hidden="true" /> : null}
+      {nome}<span className={cn("tabular-nums", ativo ? "opacity-80" : "text-muted-foreground")}>{n}</span>
+    </button>
+  );
+}
+
+const OUTRO = { por_comecar: "Contrato por começar", suspenso: "Contrato suspenso", terminado: "Contrato terminado" } as const;
+
+function Linha({ c, seus, humor, r, lido, hoje, aberto, aoAbrir, empresas, nomeEdificio }: { c: Cliente; seus: readonly Edificio[]; humor: (id: string) => Humor; r: ResumoCliente | undefined; lido: boolean; hoje: string; aberto: boolean; aoAbrir: () => void; empresas: readonly string[]; nomeEdificio: (id: string) => string }) {
+  const id = useId(), emServico = !!r?.contratos.length, temMais = !!r && !!(r.rotinas.length || r.seguintes.length || r.agora.length || r.pedidos.length || r.contratos.length);
+  return (
+    <article aria-label={c.nome} className={cn(CARTAO, "relative")}>
+      <div className="grid items-center gap-x-6 gap-y-4 p-4 sm:grid-cols-3 sm:items-start lg:items-center sm:p-5 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1.1fr)_minmax(0,.85fr)_minmax(0,1fr)_2.75rem]">
+        <div className="flex min-w-0 items-center gap-3 pr-12 sm:col-span-3 lg:col-span-1 lg:pr-0">
+          <span className="flex h-12 w-14 shrink-0 items-end justify-center">{seus.length ? seus.slice(0, 2).map((e, i) => <Predio key={e.id} semente={e.id} humor={humor(e.id)} className={cn("h-12", i && "-ml-3")} />) : <Predio semente={c.id} humor="dorme" className="h-11 opacity-60" />}</span>
+          <span className="min-w-0">
+            {/* a linha toda abre a ficha; o botão de abrir fica por cima */}
+            <Link to={`/bmg/clientes/${c.id}`} className="bms-titulo block break-words text-lg font-semibold leading-tight after:absolute after:inset-0 after:rounded-[1.75rem]">{c.nome}</Link>
+            <span className="mt-0.5 block break-words text-sm text-muted-foreground">{[seus.length === 1 ? seus[0]!.nome : seus.length ? contar(seus.length, "edifício", "edifícios") : "Falta o edifício", c.codigo ? `n.º ${c.codigo}` : null].filter(Boolean).join(" · ")}</span>
+            {empresas.length ? <span className="mt-1 block text-sm font-semibold text-muted-foreground">{empresas.join(", ")}</span> : null}
+          </span>
+        </div>
+        {!lido ? null : (
+          <>
+            <Parte Icone={CalendarClock} rotulo={r?.agora.length ? "Agora" : "A seguir"} vivo={!!r?.agora.length}>
+              {r?.agora.length ? <><b className="block break-words">{r.agora[0]!.titulo}</b><span className="block text-sm text-muted-foreground">{r.agora[0]!.tecnico_nome ?? "Sem nome"}, desde as {horaLisboa(r.agora[0]!.checkin_em!)}{r.agora.length > 1 ? ` e mais ${r.agora.length - 1}` : ""}</span></>
+                : r?.seguintes.length ? <><b className="block">{quando(r.seguintes[0]!.inicio_previsto, hoje)}</b><span className="block break-words text-sm text-muted-foreground">{r.seguintes[0]!.titulo}, {r.seguintes[0]!.tecnico_nome ?? "sem técnico"}</span></>
+                  : <span className="block text-muted-foreground">{r?.ultimo ? `Último a ${diaPorExtenso(diaLisboa(r.ultimo.inicio_previsto))}` : "Nada marcado"}</span>}
+            </Parte>
+            <Parte Icone={FileText} rotulo="Contrato">
+              {emServico ? <><b className="block tabular-nums">{r!.porMes ? `${dinheiro(r!.porMes)} por mês` : "Em vigor"}</b><span className="block text-sm text-muted-foreground">{r!.acaba ? `Até ${curta(r!.acaba)}` : "Sem data de fim"}</span></>
+                : <><span className="block text-muted-foreground">{r?.outro ? OUTRO[r.outro] : "Sem contrato"}</span>{r?.venda ? <span className="block text-sm font-semibold text-primary">Em venda: {NOME_FASE[r.venda].toLowerCase()}</span> : null}</>}
+            </Parte>
+            <Parte Icone={Repeat} rotulo="Rotinas">
+              {r?.rotinas.length ? <><b className="block">{contar(r.rotinas.length, "rotina", "rotinas")}</b><span className="block text-sm text-muted-foreground">{ritmo(r.rotinas)}</span></> : <span className="block text-muted-foreground">Nenhuma</span>}
+            </Parte>
+          </>
+        )}
+        {temMais ? (
+          <button type="button" aria-expanded={aberto} aria-controls={id} aria-label={aberto ? `Fechar o que decorre em ${c.nome}` : `Ver o que decorre em ${c.nome}`} onClick={aoAbrir} className="bms-mola absolute right-3 top-4 z-10 grid h-11 w-11 place-items-center rounded-full bg-muted lg:static"><ChevronDown className={cn("h-5 w-5 transition-transform", aberto && "rotate-180")} aria-hidden="true" /></button>
+        ) : null}
+      </div>
+      {r?.avisos.length || r?.servicos.length ? (
+        <div className="flex flex-wrap gap-1.5 px-4 pb-4 sm:px-5 sm:pb-5">
+          {r.avisos.slice(0, 3).map((a) => <Chip key={a.id} tom={a.tom}><AlertTriangle className="mr-1 inline h-3.5 w-3.5" aria-hidden="true" />{a.texto}</Chip>)}
+          {r.avisos.length > 3 ? <Chip>mais {r.avisos.length - 3}</Chip> : null}
+          {r.servicos.map((s) => <ChipServico key={s} servico={s} />)}
+        </div>
+      ) : null}
+      {aberto && r ? <Detalhe id={id} c={c} r={r} hoje={hoje} nomeEdificio={seus.length > 1 ? nomeEdificio : () => ""} /> : null}
+    </article>
+  );
+}
+
+function Parte({ Icone, rotulo, vivo, children }: { Icone: typeof Repeat; rotulo: string; vivo?: boolean; children: React.ReactNode }) {
+  return (
+    <div className="flex min-w-0 gap-3">
+      <span className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-full", vivo ? "bms-bate bg-emerald-600 text-white" : "bg-muted text-muted-foreground")}><Icone className="h-4 w-4" aria-hidden="true" /></span>
+      <div className="min-w-0 text-[15px] leading-snug"><span className={cn("block text-sm", vivo ? "font-bold text-emerald-700" : "text-muted-foreground")}>{rotulo}</span>{children}</div>
+    </div>
+  );
+}
+
+const TODAS = 6;
+function Detalhe({ id, c, r, hoje, nomeEdificio }: { id: string; c: Cliente; r: ResumoCliente; hoje: string; nomeEdificio: (id: string) => string }) {
+  const servicos = [...r.agora, ...r.seguintes], onde = (e: string) => { const n = nomeEdificio(e); return n ? `${n} · ` : ""; };
+  return (
+    <div id={id} className="bms-entra relative z-10 space-y-5 rounded-b-[1.75rem] bg-muted/50 p-4 sm:p-5">
+      <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+        <Bloco titulo="Rotinas" vazio="Ainda não tem rotinas." sobra={r.rotinas.length - TODAS}>
+          {r.rotinas.slice(0, TODAS).map((x) => { const { Icone } = ASPETO_SERVICO[x.servico]; return <Item key={x.id} Icone={Icone} titulo={x.nome} texto={`${onde(x.edificio_id)}${quandoSeFaz(x)}${x.hora_inicio ? ` às ${x.hora_inicio.slice(0, 5)}` : ""}`} />; })}
+        </Bloco>
+        <Bloco titulo="Próximos serviços" vazio="Nada marcado nas próximas 3 semanas." sobra={servicos.length - TODAS}>
+          {servicos.slice(0, TODAS).map((x) => { const { Icone } = ASPETO_SERVICO[x.servico], la = r.agora.includes(x); return <Item key={x.id} Icone={Icone} vivo={la} titulo={x.titulo} texto={`${onde(x.edificio_id)}${la ? "A decorrer" : quando(x.inicio_previsto, hoje)}, ${x.tecnico_nome ?? "sem técnico"}`} />; })}
+        </Bloco>
+        <Bloco titulo={r.pedidos.length ? "Pedidos em aberto" : "Contrato"} vazio="Sem contrato em vigor." sobra={r.pedidos.length - TODAS}>
+          {r.pedidos.length ? r.pedidos.slice(0, TODAS).map((p) => <Item key={p.id} titulo={p.titulo} texto={ESTADOS_PEDIDO.find((e) => e.id === p.estado)?.nome ?? ""} />)
+            : r.contratos.map((k) => <Item key={k.id} titulo={k.titulo} texto={`Desde ${dataPorExtenso(k.data_inicio)}${k.data_fim ? `, até ${dataPorExtenso(k.data_fim)}` : ""}`} />)}
+        </Bloco>
+      </div>
+      <Link to={`/bmg/clientes/${c.id}`} className="bms-mola inline-flex min-h-11 items-center gap-2 rounded-full bg-card px-5 text-[15px] font-bold text-primary shadow-cartao">Abrir a ficha<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
+    </div>
+  );
+}
+function Bloco({ titulo, vazio, sobra, children }: { titulo: string; vazio: string; sobra: number; children: React.ReactNode[] }) {
+  return <section aria-label={titulo}><h3 className="mb-2 font-semibold">{titulo}</h3>{children.length ? <ul className="space-y-3">{children}</ul> : <p className="text-[15px] text-muted-foreground">{vazio}</p>}{sobra > 0 ? <p className="mt-2 text-sm text-muted-foreground">e mais {sobra}, na ficha</p> : null}</section>;
+}
+function Item({ Icone, titulo, texto, vivo }: { Icone?: typeof Repeat; titulo: string; texto: string; vivo?: boolean }) {
+  return <li className="flex gap-2.5 text-[15px] leading-snug">{Icone ? <Icone className={cn("mt-0.5 h-4 w-4 shrink-0", vivo ? "text-emerald-700" : "text-muted-foreground")} aria-hidden="true" /> : null}<span className="min-w-0"><span className="block break-words font-semibold">{titulo}</span><span className="block break-words text-sm text-muted-foreground">{texto}</span></span></li>;
+}
