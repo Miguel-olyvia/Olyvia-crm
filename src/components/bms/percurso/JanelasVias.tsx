@@ -22,7 +22,7 @@ import { clienteComONome } from "../regrasFluxo";
 import { diaLisboa, normalizar } from "../tarefas/regrasTarefas";
 import { Caminho, useDesenho } from "./JanelaLevantamento";
 import { TEXTO_FALTA, metros, oQueFalta, resumoMedidas } from "./regrasLevantamento";
-import { diaUtilDaquiA, ligacaoDoPortal, telefoneLimpo } from "./regrasPercurso";
+import { atalhosDeDia, diaUtilDaquiA, ligacaoDoPortal, telefoneLimpo } from "./regrasPercurso";
 import { horaDaVisita, instanteEmLisboa, visitaAoMesmoTempo } from "./regrasVias";
 
 const figura = (n: Negocio) => <Predio semente={n.id} humor="feliz" className="h-14" />;
@@ -73,7 +73,7 @@ function MarcarVisita({ negocio: n, marcada, morada: sabida, fechar, voltar, fei
   const [pessoa, setPessoa] = useState<string | null>(null), [outra, setOutra] = useState<boolean | null>(null), [nome, setNome] = useState(n.visita_quem ?? "");
   const [todos, setTodos] = useState(false), [texto, setTexto] = useState(""), [onde, setOnde] = useState<string | null>(null), [erro, setErro] = useState<string | null>(null);
   const morada = onde ?? sabida, quando = instanteEmLisboa(dia, hora), inicio = quando ?? instanteEmLisboa(hoje(), "09:30")!;
-  const dias = [{ id: diaUtilDaquiA(hoje(), 1), nome: "Amanhã" }, { id: diaUtilDaquiA(hoje(), 3), nome: "3 dias" }, { id: diaUtilDaquiA(hoje(), 7), nome: "Uma semana" }].filter((d, i, l) => l.findIndex((x) => x.id === d.id) === i);
+  const dias = atalhosDeDia(hoje());
 
   const quem = useQuemPode({ id: "visita", edificio_id: n.edificio_id ?? "", servico: n.servicos[0] ?? "limpeza", especialidade: null, tecnico_pessoa_id: null, inicio_previsto: inicio, duracao_min: 60 });
   const lista = [...quem.lista.internos, ...quem.lista.subcontratados].map((a) => ({ a, visita: visitaAoMesmoTempo(outros.data ?? [], n.id, a.tecnico.nome, inicio) })).map((x) => ({ ...x, pode: x.a.podeEscolher && !x.visita })).sort((x, y) => Number(y.pode) - Number(x.pode));

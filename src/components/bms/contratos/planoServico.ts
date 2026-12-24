@@ -1,5 +1,6 @@
 // Do contrato ao trabalho (22/12/2026): com a avença ativa, propõe-se logo o plano pelo que há em cada edifício: limpar os espaços,
 // cuidar de cada equipamento, ter alguém nos postos. O supervisor tira o que não quer e confirma. Regras puras, com testes.
+import { diaUtil } from "@/lib/bms/feriados";
 import type { Ativo, Edificio, Servico } from "@/lib/bms/tipos";
 import type { Frequencia, Rotina } from "@/lib/bms/tiposOperacao";
 import { textoFrequencia } from "../percurso/orcamento/contas";
@@ -12,8 +13,6 @@ export interface RotinaProposta {
 }
 const M2_POR_HORA = 250, DIAS_UTEIS = [1, 2, 3, 4, 5];
 const maisDias = (dia: string, n: number): string => new Date(Date.parse(`${dia}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
-/** O dia útil seguinte (ou o próprio). */
-const util = (dia: string): string => { const d = new Date(`${dia}T00:00:00Z`).getUTCDay(); return d === 0 ? maisDias(dia, 1) : d === 6 ? maisDias(dia, 2) : dia; };
 
 /**
  * O que falta para os ativos do contrato terem trabalho marcado. Os equipamentos espalham-se pelos dias úteis seguintes, a horas
@@ -28,18 +27,18 @@ export function proporPlano(d: { edificios: readonly Pick<Edificio, "id" | "nome
     const porLimpar = espacos.filter((a) => !tem("limpeza", a.id));
     if (porLimpar.length) {
       const m2 = porLimpar.reduce((s, a) => s + (Number(a.area_m2) || 20), 0), min = Math.min(480, Math.max(30, Math.ceil(((m2 / M2_POR_HORA) * 60) / 30) * 30));
-      out.push({ chave: `l:${e.id}`, edificio_id: e.id, ativo_id: null, servico: "limpeza", nome: `Limpeza diária: ${e.nome}`, frequencia: "diaria", dias_semana: DIAS_UTEIS, hora_inicio: "07:00", duracao_min: min, data_inicio: util(d.hoje) });
+      out.push({ chave: `l:${e.id}`, edificio_id: e.id, ativo_id: null, servico: "limpeza", nome: `Limpeza diária: ${e.nome}`, frequencia: "diaria", dias_semana: DIAS_UTEIS, hora_inicio: "07:00", duracao_min: min, data_inicio: diaUtil(d.hoje) });
     }
     for (const a of meus) {
       if (a.tipo === "equipamento" && !tem("manutencao", a.id)) {
         // seis por dia, de hora e meia em hora e meia, a partir do dia útil seguinte
-        let dia = util(maisDias(d.hoje, 1));
-        for (let i = 0; i < Math.floor(n / 6); i++) dia = util(maisDias(dia, 1));
+        let dia = diaUtil(maisDias(d.hoje, 1));
+        for (let i = 0; i < Math.floor(n / 6); i++) dia = diaUtil(maisDias(dia, 1));
         const min = 8 * 60 + 30 + (n % 6) * 90;
         out.push({ chave: `m:${a.id}`, edificio_id: e.id, ativo_id: a.id, servico: "manutencao", nome: `Manutenção: ${a.nome}`, frequencia: "trimestral", dias_semana: [], hora_inicio: `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`, duracao_min: 60, data_inicio: dia });
         n++;
       }
-      if (a.tipo === "posto" && !tem("concierge", a.id)) out.push({ chave: `p:${a.id}`, edificio_id: e.id, ativo_id: a.id, servico: "concierge", nome: `Posto: ${a.nome}`, frequencia: "diaria", dias_semana: DIAS_UTEIS, hora_inicio: "08:00", duracao_min: 480, data_inicio: util(d.hoje) });
+      if (a.tipo === "posto" && !tem("concierge", a.id)) out.push({ chave: `p:${a.id}`, edificio_id: e.id, ativo_id: a.id, servico: "concierge", nome: `Posto: ${a.nome}`, frequencia: "diaria", dias_semana: DIAS_UTEIS, hora_inicio: "08:00", duracao_min: 480, data_inicio: diaUtil(d.hoje) });
     }
   }
   return out;
@@ -57,7 +56,7 @@ const diasDe = (i: ItemProposta): number[] => (!i.freq || !usaDiasDaSemana(i.fre
  */
 export function rotinasDoContrato(d: { contratoId: string; linhas: readonly LinhaProposta[]; edificio: Pick<Edificio, "id" | "nome">; ativos: readonly Pick<Ativo, "id" | "edificio_id" | "nome">[]; rotinas: readonly JaMarcada[]; inicio: string }): { rotinas: RotinaProposta[]; /** As que já existem para o mesmo trabalho, mas noutros dias ou a outra hora. */ diferentes: number; tratados: Pick<Rotina, "edificio_id" | "ativo_id" | "servico" | "ativa">[] } {
   const vivas = d.rotinas.filter((r) => r.ativa), out: RotinaProposta[] = [], tratados: Pick<Rotina, "edificio_id" | "ativo_id" | "servico" | "ativa">[] = [], onde = new Map(d.ativos.map((a) => [a.id, a]));
-  const inicio = util(d.inicio), casa = (ativo: string | null | undefined) => (ativo && onde.get(ativo)?.edificio_id) || d.edificio.id;
+  const inicio = diaUtil(d.inicio), casa = (ativo: string | null | undefined) => (ativo && onde.get(ativo)?.edificio_id) || d.edificio.id;
   let n = 0;
   for (const l of d.linhas) {
     const itens = l.itens ?? [], servico = l.servico;
@@ -84,7 +83,7 @@ export function rotinasDoContrato(d: { contratoId: string; linhas: readonly Linh
         for (const a of cada) {
           // as que são de longe a longe espalham-se: seis por dia, de hora e meia em hora e meia, a partir do dia útil seguinte
           let dia = inicio;
-          if (!certo) { dia = util(maisDias(d.inicio, 1)); for (let x = 0; x < Math.floor(n / 6); x++) dia = util(maisDias(dia, 1)); }
+          if (!certo) { dia = diaUtil(maisDias(d.inicio, 1)); for (let x = 0; x < Math.floor(n / 6); x++) dia = diaUtil(maisDias(dia, 1)); }
           out.push({ chave: `cm:${k}:${a ?? ""}`, edificio_id: casa(a), ativo_id: a, servico, nome: curto(`Manutenção: ${(cada.length > 1 && a && onde.get(a)?.nome) || i.nome}`, 200), ...(i.detalhe ? { descricao: curto(i.detalhe, 2000) } : {}), frequencia: i.freq!, dias_semana: diasDe(i), hora_inicio: certo ? relogio(emMinutos(i.hora, 540)) : relogio(510 + (n % 6) * 90), duracao_min: min, data_inicio: dia });
           if (!certo) n++;
         }
@@ -130,11 +129,18 @@ function descontar(propostas: readonly RotinaProposta[], vivas: readonly JaMarca
 }
 
 /** Os mesmos trabalhos, juntos por edifício e serviço: é assim que se confirmam. */
-export interface GrupoPlano { chave: string; edificio_id: string; servico: Servico; rotinas: RotinaProposta[] }
+export interface GrupoPlano { chave: string; edificio_id: string; servico: Servico; rotinas: RotinaProposta[]; /** Há no edifício, mas o contrato não o inclui: o serviço todo, ou só estes ativos de um serviço contratado. Só entra se a equipa o escolher. */ extra?: "servico" | "lista" }
 export function agruparPlano(l: readonly RotinaProposta[]): GrupoPlano[] {
   const m = new Map<string, GrupoPlano>();
   for (const r of l) { const k = `${r.edificio_id}|${r.servico}${r.pessoa ? `|${r.pessoa}` : ""}`, g = m.get(k); if (g) g.rotinas.push(r); else m.set(k, { chave: k, edificio_id: r.edificio_id, servico: r.servico, rotinas: [r] }); }
   return [...m.values()];
+}
+
+/** Junta o que ficou combinado ao que se propõe pelo edifício. O que o contrato não inclui fica à parte: ninguém trabalha de graça por distração.
+ *  Um contrato em papel não diz os serviços: aí propõe-se tudo. */
+export function gruposDoContrato(d: { linhas: readonly { servico: Servico }[] | null | undefined; /** As linhas dizem cada área, equipamento e posto, e sabe-se o edifício. */ detalhado: boolean; combinadas: readonly RotinaProposta[]; propostas: readonly RotinaProposta[] }): GrupoPlano[] {
+  const pagos = d.linhas?.length ? new Set(d.linhas.map((l) => l.servico)) : null, fora = (r: RotinaProposta) => !!pagos && (d.detalhado || !pagos.has(r.servico));
+  return [...agruparPlano([...d.combinadas, ...d.propostas.filter((r) => !fora(r))]), ...agruparPlano(d.propostas.filter(fora)).map((g) => ({ ...g, chave: `${g.chave}|extra`, extra: pagos!.has(g.servico) ? "lista" as const : "servico" as const }))];
 }
 
 const cadaVez = (r: RotinaProposta): string => textoFrequencia(r.frequencia, r.dias_semana);

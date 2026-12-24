@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  centimos, codigoDaLigacao, comIva, diaUtilDaquiA, etapaDoPercurso, ligacaoDoCliente, milhares, passosFeitos, telefoneLimpo, textoDoConvite,
+  atalhosDeDia, centimos, codigoDaLigacao, comIva, diaUtilDaquiA, etapaDoPercurso, ligacaoDoCliente, milhares, passosFeitos, telefoneLimpo, textoDoConvite,
   type Percurso, oQueMudou, textoDoAjuste, MAX_AJUSTE, TEMAS_AJUSTE, type PropostaRespondida } from "./regrasPercurso";
 
 describe("os valores", () => {
@@ -61,6 +61,9 @@ describe("a etapa do cliente", () => {
 describe("a chamada e a ligação", () => {
   it("volta a ligar num dia útil", () => {
     expect(diaUtilDaquiA("2026-12-22", 1)).toBe("2026-12-23");
+    expect(diaUtilDaquiA("2026-12-24", 1)).toBe("2026-12-28");
+    expect(atalhosDeDia("2026-12-24").map((d) => d.nome)).toEqual(["Segunda", "Uma semana"]);
+    expect(atalhosDeDia("2026-12-21")[0]).toEqual({ id: "2026-12-22", nome: "Amanhã" });
     expect(diaUtilDaquiA("2026-12-25", 1)).toBe("2026-12-28");
   });
   it("arruma os telefones", () => {

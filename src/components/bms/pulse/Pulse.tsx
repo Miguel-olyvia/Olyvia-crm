@@ -740,7 +740,8 @@ function ResumoConcluida({ tarefa: t }: { tarefa: Tarefa }) {
           { rotulo: "Check-in", valor: t.checkin_em ? [horaLisboa(t.checkin_em), textoDistanciaCheckin(t.checkin_distancia_m)].filter(Boolean).join(", ") : null },
           { rotulo: "Check-out", valor: t.checkout_em ? horaLisboa(t.checkout_em) : null },
           { rotulo: "Tempo no local", valor: tempo },
-          { rotulo: "Fotos", valor: !fotos.length && entregues ? `${entregues} ${entregues === 1 ? "entregue" : "entregues"}` : null },
+          // com as fotos à vista por baixo, a linha não se repete
+          ...(fotos.length ? [] : [{ rotulo: "Fotos", valor: entregues ? `${entregues} ${entregues === 1 ? "entregue" : "entregues"}` : null }]),
           { rotulo: "Notas", valor: t.notas_fecho ? <span className="whitespace-pre-wrap">{t.notas_fecho}</span> : null },
         ]}
       />

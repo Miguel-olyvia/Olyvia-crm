@@ -19,7 +19,7 @@ import { PedidosDaPessoa } from "./JanelaEntradas";
 import { TextoContrato } from "./PercursoCliente";
 import { CamposPerdido } from "./PerderNegocio";
 import { validarPerdido, type MotivoPerdido } from "./regrasHistorico";
-import { diaUtilDaquiA, dinheiro, ligacaoDoCliente, pedeData, telefoneLimpo, textoDoConvite, type ResultadoChamada } from "./regrasPercurso";
+import { atalhosDeDia, diaUtilDaquiA, dinheiro, ligacaoDoCliente, pedeData, telefoneLimpo, textoDoConvite, type ResultadoChamada } from "./regrasPercurso";
 
 const OPCOES_SERVICO = SERVICOS.map((s) => ({ id: s.id, nome: s.nome, ...ASPETO_SERVICO[s.id] }));
 
@@ -43,8 +43,7 @@ export function JanelaLigar({ negocio: n, dito, fechar, voltar, querProposta, co
   const [servicos, setServicos] = useState<Servico[]>((dito ?? n).servicos), [tipo, setTipo] = useState<TipoEdificio | null>((dito ?? n).tipo_edificio ?? null);
   const [erro, setErro] = useState<string | null>(null);
   const numero = telefoneLimpo(telefone);
-  const datas = [{ id: diaUtilDaquiA(hoje(), 1), nome: "Amanhã" }, { id: diaUtilDaquiA(hoje(), 3), nome: "3 dias" }, { id: diaUtilDaquiA(hoje(), 7), nome: "Uma semana" }]
-    .filter((d, i, l) => l.findIndex((x) => x.id === d.id) === i);
+  const datas = atalhosDeDia(hoje());
 
   async function submeter() {
     if (!resultado) return setErro("Diz como correu a chamada.");
@@ -151,7 +150,7 @@ export function JanelaPartilhar({ negocio: n, propostaId, clienteId, nova, assin
     >
       {!url ? (
         <div className="space-y-3 rounded-[1.75rem] bg-card p-5 text-center shadow-cartao">
-          <p className="text-sm text-muted-foreground">Se o cliente já tem uma ligação deste negócio, ela abre esta proposta. Criar outra faz a antiga deixar de funcionar.</p>
+          <p className="text-sm text-muted-foreground">{nova ? "Cria a ligação e envia-a ao cliente. Se ele já tinha uma, deixa de funcionar." : "Se o cliente já tem uma ligação deste negócio, ela abre esta proposta. Criar outra faz a antiga deixar de funcionar."}</p>
           <BotaoPrincipal type="button" onClick={gerar} disabled={criar.isPending} className="w-full">{criar.isPending ? "A criar…" : nova ? "Criar a ligação do cliente" : "Criar uma ligação nova"}</BotaoPrincipal>
         </div>
       ) : (

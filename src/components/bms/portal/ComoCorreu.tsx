@@ -49,7 +49,7 @@ export function ComoCorreu({ clienteId, edificios }: { clienteId: string; edific
       <div className="flex items-center gap-4">
         <Predio semente={s.edificio_id} humor={dado && dado.estrelas <= 2 ? "triste" : dado && dado.estrelas === 3 ? "assim" : "feliz"} className="h-16 shrink-0" />
         <div className="min-w-0">
-          <h2 className="text-xl font-semibold leading-tight">{dado ? "Obrigado!" : "Como correu?"}</h2>
+          <h2 className="text-xl font-semibold leading-tight">{dado ? "Estrelas entregues" : "Como correu?"}</h2>
           <p className="break-words font-medium">{s.titulo}</p>
           <p className="text-sm text-muted-foreground">{[tituloDia(diaLisboa(s.checkout_em), hojeLisboa()), onde].filter(Boolean).join(" · ")}</p>
         </div>

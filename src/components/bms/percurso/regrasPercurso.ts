@@ -1,5 +1,6 @@
 // O percurso da venda (22/12/2026): chamada › orçamento › proposta no portal › contrato assinado › pagamento › serviço a andar.
 // Os tipos do que a base devolve (migração 20270169200000) e as contas, sem React nem base de dados.
+import { diaUtil } from "@/lib/bms/feriados";
 import { SERVICOS, euros, type Servico } from "@/lib/bms/tipos";
 import type { Frequencia } from "@/lib/bms/tiposOperacao";
 
@@ -215,12 +216,17 @@ export function milhares(v: string | undefined): string {
 export type ResultadoChamada = "quer" | "pensar" | "nao_atendeu" | "nao_quer";
 export const pedeData = (r: ResultadoChamada | null): boolean => r === "pensar" || r === "nao_atendeu";
 
-/** O dia útil daqui a `dias` dias (ao fim de semana passa para segunda). `hoje` e o resultado em AAAA-MM-DD. */
+/** O dia útil daqui a `dias` dias (fins de semana e feriados nacionais passam para o dia útil a seguir). `hoje` e o resultado em AAAA-MM-DD. */
 export function diaUtilDaquiA(hoje: string, dias: number): string {
   const d = new Date(`${hoje}T12:00:00Z`);
   d.setUTCDate(d.getUTCDate() + dias);
-  while (d.getUTCDay() === 0 || d.getUTCDay() === 6) d.setUTCDate(d.getUTCDate() + 1);
-  return d.toISOString().slice(0, 10);
+  return diaUtil(d.toISOString().slice(0, 10));
+}
+const DA_SEMANA = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
+/** Os dias que se oferecem num toque. «Amanhã» só se chama assim quando é mesmo amanhã: na véspera do Natal, o primeiro é «Segunda». */
+export function atalhosDeDia(hoje: string): { id: string; nome: string }[] {
+  const amanha = new Date(Date.parse(`${hoje}T12:00:00Z`) + 864e5).toISOString().slice(0, 10), [a, b, c] = [1, 3, 7].map((n) => diaUtilDaquiA(hoje, n)) as [string, string, string];
+  return [{ id: a, nome: a === amanha ? "Amanhã" : DA_SEMANA[new Date(`${a}T12:00:00Z`).getUTCDay()]! }, { id: b, nome: "3 dias" }, { id: c, nome: "Uma semana" }].filter((d, i, l) => l.findIndex((x) => x.id === d.id) === i);
 }
 
 /** Um número de telefone para `tel:` e WhatsApp: só algarismos e o «+». Um número português de 9 algarismos leva o 351. */

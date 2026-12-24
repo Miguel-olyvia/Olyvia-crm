@@ -151,7 +151,7 @@ function Guiado({ negocio: n, resposta, fechar, voltar, enviada, rever, partida,
               {passos.map((p, i) => {
                 const agora = i === k, feito = vistos.has(p.id) && i < iFalta && !agora;
                 return (
-                  <li key={p.id} className={cn("min-w-0", agora ? "flex-[4] lg:flex-[1.3]" : "flex-1")}>
+                  <li key={p.id} className={cn("min-w-0", agora ? "flex-[4]" : "flex-1", "lg:flex-auto")}>
                     <button type="button" aria-current={agora ? "step" : undefined} aria-label={`${p.nome}${feito ? ", pronto" : ""}`} onClick={() => ir(p.id)} className={cn("bms-mola flex h-12 w-full min-w-0 items-center justify-center gap-2 rounded-full px-2 text-sm font-bold", agora ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-card")}>
                       {feito ? <span className={cn("grid h-6 w-6 shrink-0 place-items-center rounded-full", TOM.menta)}><Check className="h-3.5 w-3.5" aria-hidden="true" /></span> : <p.Icone className="h-4 w-4 shrink-0" aria-hidden="true" />}<span className={cn("truncate", !agora && "max-lg:hidden")}>{p.nome}</span>
                     </button>

@@ -44,7 +44,7 @@ export function JanelaPreparar({ negocio: n, contratoId, fechar, voltar, feito }
   const inicio: Escrito = aMeio.get(contratoId) ?? {
     partes: {
       empresa: { ...EMPRESA_BASE, ...e },
-      cliente: { nome: k.cliente.nome, nif: k.cliente.nif || cl?.nif || "", morada: k.cliente.morada || cl?.morada_faturacao || "", representante: k.cliente.representante ?? cl?.contacto_nome ?? "" },
+      cliente: { nome: k.cliente.nome, nif: k.cliente.nif || cl?.nif || "", morada: k.cliente.morada || cl?.morada_faturacao || edificio.data?.morada || "", representante: k.cliente.representante ?? cl?.contacto_nome ?? "" },
       edificio: k.edificio ?? edificio.data?.nome ?? null,
     },
     clausulas: jaEscrito ?? clausulasQueEntram(minutas[0]!, k.linhas), minuta: jaEscrito ? "" : minutas[0]!.id,
