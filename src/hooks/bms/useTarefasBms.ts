@@ -54,9 +54,11 @@ export function useNomesAtivos(ids: readonly string[]) {
     enabled: pronto && lista.length > 0,
     staleTime: 5 * 60_000,
     queryFn: async () => {
-      const linhas = await lerBms<{ id: string; nome: string; codigo: string | null }[]>(
-        dbBms.from("bmg_beta_ativos").select("id, nome, codigo").in("id", lista).is("deleted_at", null),
-      );
+      // aos cem: com centenas de ativos, o endereço do pedido ficava grande de mais
+      const blocos = Array.from({ length: Math.ceil(lista.length / 100) }, (_, i) => lista.slice(i * 100, i * 100 + 100));
+      const linhas = (await Promise.all(blocos.map((b) => lerBms<{ id: string; nome: string; codigo: string | null }[]>(
+        dbBms.from("bmg_beta_ativos").select("id, nome, codigo").in("id", b).is("deleted_at", null),
+      )))).flat();
       return new Map(linhas.map((a) => [a.id, a.codigo ? `${a.codigo} · ${a.nome}` : a.nome]));
     },
   });
@@ -115,9 +117,6 @@ export function useNomesTarefas(tarefas: readonly Pick<Tarefa, "ativo_id" | "cli
   return { cliente, edificio, ativo: ativos.data ?? new Map<string, string>(), erro, aCarregar };
 }
 export type NomesTarefas = ReturnType<typeof useNomesTarefas>;
-
-/** O limite de linhas da leitura das tarefas (useTarefas lê até 2000). */
-export const LIMITE_TAREFAS = 2000;
 
 const diaDeLisboa = (d: Date = new Date()): string =>
   new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Lisbon", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);

@@ -1,6 +1,6 @@
 // A lista de clientes (refeita a 24/12/2026: «não consigo ver nada do que está a decorrer, nem rotinas»). Cada cliente diz quem lá está agora,
 // o próximo serviço, o contrato, as rotinas e o que precisa de alguém. Abre-se ali mesmo para ver tudo, sem sair da lista.
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { AlertTriangle, ArrowRight, CalendarClock, ChevronDown, FileText, Plus, Repeat } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -34,6 +34,10 @@ export function ListaClientes({ aoCriar }: { /** Só quem pode criar clientes o 
   const pesquisa = sp.get("q") ?? "", empresa = sp.get("empresa") ?? "todas", filtro = FILTROS_LISTA.find((f) => f.id === sp.get("ver"))?.id ?? "todos", porOrdem = ORDENS_LISTA.find((o) => o.id === sp.get("ordem"))?.id ?? "urgentes";
   // no endereço: voltar da ficha do cliente devolve a lista como estava
   const mudar = (k: string, v: string, omissao: string) => { setAte(MOSTRA); setSp((a) => { const n = new URLSearchParams(a); if (v === omissao) n.delete(k); else n.set(k, v); return n; }, { replace: true }); };
+  // o que se escreve fica aqui e só depois passa ao endereço: a escrever depressa, o endereço chega atrasado e comia letras
+  const [escrito, setEscrito] = useState(pesquisa), enviados = useRef([pesquisa]);
+  useEffect(() => { const i = enviados.current.lastIndexOf(pesquisa); if (i >= 0) enviados.current.splice(0, i); else { enviados.current = [pesquisa]; setEscrito(pesquisa); } }, [pesquisa]);
+  useEffect(() => { if (escrito === enviados.current[enviados.current.length - 1]) return; const t = setTimeout(() => { enviados.current.push(escrito); mudar("q", escrito, ""); }, 200); return () => clearTimeout(t); });
   const hoje = diaLisboa(agora);
 
   const porCliente = useMemo(() => { const m = new Map<string, Edificio[]>(); for (const e of edificios.data ?? []) m.set(e.cliente_id, [...(m.get(e.cliente_id) ?? []), e]); return m; }, [edificios.data]);
@@ -43,7 +47,11 @@ export function ListaClientes({ aoCriar }: { /** Só quem pode criar clientes o 
     return (empresa === "todas" || suas.some((x) => x.empresa_id === empresa)) && casaCom(pesquisa, [c.nome, c.nif, c.codigo, c.contacto_nome, ...suas.map((x) => x.codigo), ...(porCliente.get(c.id) ?? []).flatMap((e) => [e.nome, e.morada]), ...(r?.rotinas.map((x) => x.nome) ?? [])]);
   }), [clientes.data, pesquisa, porCliente, deQuem.data, empresa, resumos]);
   const quantos = useMemo(() => new Map(FILTROS_LISTA.map((f) => [f.id, resumos ? procurados.filter((c) => passaNoFiltro(resumos.get(c.id), f.id)).length : null])), [procurados, resumos]);
-  const vistos = useMemo(() => (resumos ? ordenarClientes(procurados.filter((c) => passaNoFiltro(resumos.get(c.id), filtro)), resumos, porOrdem) : procurados), [procurados, resumos, filtro, porOrdem]);
+  const vistos = useMemo(() => {
+    const l = resumos ? ordenarClientes(procurados.filter((c) => passaNoFiltro(resumos.get(c.id), filtro)), resumos, porOrdem) : procurados;
+    // a procurar, quem tem o texto no nome vem antes de quem só o tem na morada ou numa rotina
+    return pesquisa.trim() ? [...l].sort((x, y) => Number(casaCom(pesquisa, [y.nome])) - Number(casaCom(pesquisa, [x.nome]))) : l;
+  }, [procurados, resumos, filtro, porOrdem, pesquisa]);
 
   const nomeEmpresa = new Map((empresas.data ?? []).map((e) => [e.id, curto(e.nome)])), nomeEdificio = new Map((edificios.data ?? []).map((e) => [e.id, e.nome]));
   const botaoNovo = aoCriar ? <BotaoPrincipal onClick={aoCriar}><Plus className="h-5 w-5" aria-hidden="true" />Novo cliente</BotaoPrincipal> : undefined, n = clientes.data?.length ?? 0;
@@ -58,7 +66,7 @@ export function ListaClientes({ aoCriar }: { /** Só quem pode criar clientes o 
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-3">
-            <div className="w-full max-w-md"><Procurar valor={pesquisa} aoMudar={(v) => mudar("q", v, "")} /></div>
+            <div className="w-full max-w-md"><Procurar valor={escrito} aoMudar={setEscrito} /></div>
             {comEmpresas ? <Escolha rotulo="Clientes de que empresa" valor={empresa} opcoes={[{ id: "todas", nome: "Todas as empresas" }, ...[...nomeEmpresa].map(([id, nome]) => ({ id, nome }))]} aoMudar={(v) => mudar("empresa", v, "todas")} /> : null}
             {resumos ? <Escolha rotulo="Ordenar" valor={porOrdem} opcoes={ORDENS_LISTA} aoMudar={(v) => mudar("ordem", v, "urgentes")} /> : null}
           </div>
@@ -107,10 +115,10 @@ function PastilhaFiltro({ id, nome, n, ativo, aoTocar }: { id: FiltroLista; nome
   );
 }
 
-const OUTRO = { por_comecar: "Contrato por começar", suspenso: "Contrato suspenso", terminado: "Contrato terminado" } as const;
+const OUTRO = { suspenso: "Contrato suspenso", terminado: "Contrato terminado" } as const;
 
 function Linha({ c, seus, semEdificio, humor, r, lido, hoje, aberto, aoAbrir, empresas, nomeEdificio }: { c: Cliente; seus: readonly Edificio[]; /** Já se leram os edifícios e não tem nenhum. */ semEdificio: boolean; humor: (id: string) => Humor; r: ResumoCliente | undefined; lido: boolean; hoje: string; aberto: boolean; aoAbrir: () => void; empresas: readonly string[]; nomeEdificio: (id: string) => string }) {
-  const id = useId(), emServico = !!r?.contratos.length, temMais = !!r && !!(r.rotinas.length || r.seguintes.length || r.agora.length || r.pedidos.length || r.contratos.length);
+  const id = useId(), emServico = !!r?.contratos.length, temMais = !!r && !!(r.rotinas.length || r.seguintes.length || r.agora.length || r.pedidos.length || r.contratos.length || r.futuros.length);
   return (
     <article aria-label={c.nome} className={cn(CARTAO, "relative")}>
       <div className="grid items-center gap-x-6 gap-y-4 p-4 sm:grid-cols-3 sm:items-start lg:items-center sm:p-5 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1.1fr)_minmax(0,.85fr)_minmax(0,1fr)_2.75rem]">
@@ -132,6 +140,7 @@ function Linha({ c, seus, semEdificio, humor, r, lido, hoje, aberto, aoAbrir, em
             </Parte>
             <Parte Icone={FileText} rotulo="Contrato">
               {emServico ? <><b className="block tabular-nums">{r!.porMes ? `${dinheiro(r!.porMes)} por mês` : "Em vigor"}</b><span className="block text-sm text-muted-foreground">{r!.acaba ? `Até ${curta(r!.acaba)}` : "Sem data de fim"}</span></>
+                : r?.comeca ? <><b className="block tabular-nums">{r.porMesFuturo ? `${dinheiro(r.porMesFuturo)} por mês` : "Fechado"}</b><span className="block text-sm font-semibold text-primary">Começa a {curta(r.comeca)}</span></>
                 : <><span className="block text-muted-foreground">{r?.outro ? OUTRO[r.outro] : "Sem contrato"}</span>{r?.venda ? <span className="block text-sm font-semibold text-primary">Em venda: {NOME_FASE[r.venda].toLowerCase()}</span> : null}</>}
             </Parte>
             <Parte Icone={Repeat} rotulo="Rotinas">
@@ -176,9 +185,9 @@ function Detalhe({ id, c, r, hoje, nomeEdificio }: { id: string; c: Cliente; r: 
         <Bloco titulo="Próximos serviços" vazio="Nada marcado nas próximas 3 semanas." sobra={servicos.length - TODAS}>
           {servicos.slice(0, TODAS).map((x) => { const { Icone } = ASPETO_SERVICO[x.servico], la = r.agora.includes(x); return <Item key={x.id} Icone={Icone} vivo={la} titulo={x.titulo} texto={`${onde(x.edificio_id)}${la ? "A decorrer" : quando(x.inicio_previsto, hoje)}, ${x.tecnico_nome ?? "sem técnico"}`} />; })}
         </Bloco>
-        <Bloco titulo={r.pedidos.length ? "Pedidos em aberto" : "Contrato"} vazio="Sem contrato em vigor." sobra={r.pedidos.length - TODAS}>
+        <Bloco titulo={r.pedidos.length ? "Pedidos em aberto" : "Contrato"} vazio="Sem contrato." sobra={r.pedidos.length - TODAS}>
           {r.pedidos.length ? r.pedidos.slice(0, TODAS).map((p) => <Item key={p.id} titulo={p.titulo} texto={ESTADOS_PEDIDO.find((e) => e.id === p.estado)?.nome ?? ""} />)
-            : r.contratos.map((k) => <Item key={k.id} titulo={k.titulo} texto={`Desde ${dataPorExtenso(k.data_inicio)}${k.data_fim ? `, até ${dataPorExtenso(k.data_fim)}` : ""}`} />)}
+            : [...r.contratos, ...r.futuros].map((k) => <Item key={k.id} titulo={k.titulo} texto={`${k.data_inicio > hoje ? "Começa a" : "Desde"} ${dataPorExtenso(k.data_inicio)}${k.data_fim ? `, até ${dataPorExtenso(k.data_fim)}` : ""}`} />)}
         </Bloco>
       </div>
       <Link to={`/bmg/clientes/${c.id}`} className="bms-mola inline-flex min-h-11 items-center gap-2 rounded-full bg-card px-5 text-[15px] font-bold text-primary shadow-cartao">Abrir a ficha<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>

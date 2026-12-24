@@ -11,6 +11,7 @@ import { Predio } from "../Predio";
 import { hoje } from "../contratos/regrasContratos";
 import { Festa, useFesta } from "../jogo/Festa";
 import { BotaoPrincipal, BotaoSecundario, CARTAO, Cabecalho, Carregando, ErroLeitura, Pastilhas, TOM, Vazio, ordem, type Tom } from "../pecas";
+import { avencaPorMes } from "../gestao/contasGestao";
 import { InstrucoesPagamento } from "../percurso/JanelasVenda";
 import { cadaQuanto, dinheiro, type Periodicidade } from "../percurso/regrasPercurso";
 import { JanelaCobranca, JanelaLigarCobranca, JanelaNovaCobranca } from "./JanelasCobranca";
@@ -18,18 +19,18 @@ import { LinhaCobranca } from "./LinhaCobranca";
 import { gruposPorTratar, mesesDaPeriodicidade, numerosDasCobrancas, porLigar, procurar, textoDaFalha, type ContratoCobrado } from "./regrasCobrancas";
 
 type Vista = "tratar" | "recebidas" | "anuladas";
-const LIMITE = 60;
+const LIMITE = 60, LIGAR = 3;
 
 export function PaginaCobrancas() {
   const { ehMae, pronto } = useEscopoBms(), navigate = useNavigate(), dia = hoje();
   const q = useCobrancas(), clientes = useClientes();
   const [params, setParams] = useSearchParams(), so = params.get("cliente");
-  const [vista, setVista] = useState<Vista>("tratar"), [texto, setTexto] = useState(""), [aberta, setAberta] = useState<string | null>(null), [nova, setNova] = useState(false), [ligar, setLigar] = useState<ContratoCobrado | null>(null), [todas, setTodas] = useState(false);
+  const [vista, setVista] = useState<Vista>("tratar"), [texto, setTexto] = useState(""), [aberta, setAberta] = useState<string | null>(null), [nova, setNova] = useState(false), [ligar, setLigar] = useState<ContratoCobrado | null>(null), [todas, setTodas] = useState(false), [todasPorLigar, setTodasPorLigar] = useState(false);
   const { quando, festejar } = useFesta();
   const nome = useMemo(() => new Map((clientes.data ?? []).map((c) => [c.id, c.nome])), [clientes.data]);
   const tudo = useMemo(() => (q.data?.cobrancas ?? []).filter((c) => !so || c.cliente_id === so), [q.data, so]), contratos = useMemo(() => (q.data?.contratos ?? []).filter((c) => !so || c.cliente_id === so), [q.data, so]);
   const achadas = procurar(tudo, texto, (id) => nome.get(id));
-  const n = numerosDasCobrancas(tudo, contratos, dia), grupos = gruposPorTratar(achadas, dia), semCobrar = contratos.filter((c) => porLigar(c, dia));
+  const n = numerosDasCobrancas(tudo, contratos, dia), grupos = gruposPorTratar(achadas, dia), semCobrar = contratos.filter((c) => porLigar(c, dia)).sort((a, b) => Number(b.valor_avenca) - Number(a.valor_avenca)), porCobrar = semCobrar.reduce((s, c) => s + (avencaPorMes(c) ?? 0), 0), mostraLigar = todasPorLigar || semCobrar.length <= LIGAR + 1 ? semCobrar : semCobrar.slice(0, LIGAR);
   const pagas = achadas.filter((c) => c.estado === "paga").sort((a, b) => (b.paga_em ?? "").localeCompare(a.paga_em ?? "")), anuladas = achadas.filter((c) => c.estado === "anulada").sort((a, b) => (b.anulada_em ?? "").localeCompare(a.anulada_em ?? ""));
   const viva = aberta ? (q.data?.cobrancas ?? []).find((c) => c.id === aberta) : undefined, primeiro = !!viva?.contrato_id && (q.data?.contratos ?? []).some((k) => k.id === viva.contrato_id && k.estado === "assinado");
   if (!pronto) return <Carregando />;
@@ -76,15 +77,16 @@ export function PaginaCobrancas() {
 
           {semCobrar.length ? (
             <section aria-label="Avenças que ninguém está a cobrar" className={cn("bms-entra space-y-3 rounded-[1.75rem] p-4 sm:p-5", TOM.aviso)}>
-              <div><h2 className="text-lg font-bold">{semCobrar.length === 1 ? "Há uma avença que ninguém está a cobrar" : `Há ${semCobrar.length} avenças que ninguém está a cobrar`}</h2><p className="text-sm">São contratos em papel. Liga cada um e o pagamento passa a aparecer sozinho.</p></div>
+              <div><h2 className="text-lg font-bold">{semCobrar.length === 1 ? "Há uma avença que ninguém está a cobrar" : `Há ${semCobrar.length} avenças que ninguém está a cobrar`}</h2><p className="text-sm">São contratos em papel. Liga cada um e o pagamento passa a aparecer sozinho.{porCobrar ? ` Juntas são ${dinheiro(porCobrar)} por mês.` : ""}</p></div>
               <ul className="space-y-2">
-                {semCobrar.map((k) => { const m = mesesDaPeriodicidade(k.periodicidade_pagamento); return (
+                {mostraLigar.map((k) => { const m = mesesDaPeriodicidade(k.periodicidade_pagamento); return (
                   <li key={k.id} className="flex flex-wrap items-center gap-3 rounded-3xl bg-card p-3 pl-4 text-foreground">
                     <span className="min-w-0 flex-1 basis-44"><span className="block break-words font-bold">{nome.get(k.cliente_id) ?? "Cliente"}</span><span className="block break-words text-sm text-muted-foreground">{k.titulo} · {dinheiro(Number(k.valor_avenca))} {m ? cadaQuanto(k.periodicidade_pagamento!.trim().replace(/^./, (x) => x.toUpperCase()) as Periodicidade) : k.periodicidade_pagamento ?? ""}</span></span>
                     <BotaoSecundario type="button" onClick={() => setLigar(k)} aria-label={`Cobrar: ${k.titulo}`} className="max-sm:w-full">Cobrar</BotaoSecundario>
                   </li>
                 ); })}
               </ul>
+              {mostraLigar.length < semCobrar.length ? <BotaoSecundario type="button" onClick={() => setTodasPorLigar(true)} className="max-sm:w-full">Ver mais {semCobrar.length - mostraLigar.length}</BotaoSecundario> : null}
             </section>
           ) : null}
 

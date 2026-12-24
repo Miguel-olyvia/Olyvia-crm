@@ -174,7 +174,9 @@ function useDeslizante(valor: string, alvo: string) {
       setP(a ? { x: a.offsetLeft, w: a.offsetWidth } : null);
     };
     medir();
-    c.querySelector<HTMLElement>(alvo)?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    // só dentro da caixa: com scrollIntoView, uma caixa a meio da página fazia a página abrir já lá em baixo
+    const a = c.querySelector<HTMLElement>(alvo);
+    if (a) { if (a.offsetLeft < c.scrollLeft) c.scrollLeft = a.offsetLeft; else if (a.offsetLeft + a.offsetWidth > c.scrollLeft + c.clientWidth) c.scrollLeft = a.offsetLeft + a.offsetWidth - c.clientWidth; }
     if (typeof ResizeObserver === "undefined") return;
     const o = new ResizeObserver(medir);
     o.observe(c);

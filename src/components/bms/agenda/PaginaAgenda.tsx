@@ -1,10 +1,10 @@
 // BMLar Beta (18/12/2026): a Agenda por técnico e por dia (especificação, secções 11.1, 4.2 e 4.3).
 // Na BMG Services: os técnicos das três subempresas (filtro por empresa) e uma linha «Por atribuir» no topo; tocar numa tarefa abre o
 // detalhe com a ligação para atribuir ou mudar o técnico. Numa subempresa: só os seus técnicos, só para ver (sem atribuir).
-// Vista semana (linhas = técnicos, colunas = 7 dias) e vista dia (linha do tempo das 07:00 às 21:00). No telemóvel: lista do dia
+// Vista semana (linhas = técnicos, colunas = 7 dias) e vista dia (linha do tempo das 06:00 às 22:00). No telemóvel: lista do dia
 // com seletor do dia, sem scroll horizontal da página.
 // Endereço: ?vista=semana|dia&dia=YYYY-MM-DD&empresa=<id>&tarefa=<id>.
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ArrowRight, ChevronLeft, ChevronRight, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -12,7 +12,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useEscopoBms, useSubempresas } from "@/hooks/bms/useBms";
 import { useTarefas, useTecnicosBeta } from "@/hooks/bms/useOperacao";
-import { LIMITE_TAREFAS, useHojeLisboa, useNomesTarefas, useTarefa, type NomesTarefas } from "@/hooks/bms/useTarefasBms";
+import { useHojeLisboa, useNomesTarefas, useTarefa, type NomesTarefas } from "@/hooks/bms/useTarefasBms";
 import { NOME_ESTADO_TAREFA, type EstadoTarefa, type Tarefa } from "@/lib/bms/tiposOperacao";
 import { cn } from "@/lib/utils";
 import { BotaoSecundario, Cabecalho, Campo, Carregando, ErroLeitura, Etiqueta, PAINEL, Pastilhas, Vazio } from "../pecas";
@@ -144,24 +144,19 @@ function Agenda() {
         <Vazio titulo="Ainda não há técnicos." texto="Os técnicos são as pessoas ativas com a função de técnico, no RH de cada empresa." />
       ) : (
         <>
-          {(tarefas ?? []).length >= LIMITE_TAREFAS ? (
-            <p role="alert" className="rounded-2xl bg-[hsl(var(--bms-sol))] text-[hsl(var(--bms-sol-t))] p-3 text-sm">
-              A mostrar as primeiras {LIMITE_TAREFAS} tarefas. Aperta o período ou os filtros.
-            </p>
-          ) : null}
           <AvisoLeitura erro={nomes.erro} texto="Não foi possível ler todos os nomes: algumas tarefas aparecem sem cliente, edifício ou ativo." />
           <Legenda />
           {/* Telemóvel e ecrãs estreitos: um dia de cada vez */}
           <div className="lg:hidden">
-            <ListaDoDia dias={dias} dia={dia} hoje={hoje} linhas={linhas} grelha={grelha} nomes={nomes}
+            <ListaDoDia key={dia} dias={dias} dia={dia} hoje={hoje} linhas={linhas} grelha={grelha} nomes={nomes}
               escolherDia={(d) => mudar({ dia: d })} abrir={(id) => mudar({ tarefa: id })} />
           </div>
           <div className="hidden lg:block">
             {vista === "semana" ? (
-              <GrelhaSemana dias={dias} hoje={hoje} linhas={linhas} grelha={grelha} abrir={(id) => mudar({ tarefa: id })}
+              <GrelhaSemana dias={dias} hoje={hoje} linhas={linhas} grelha={grelha} nomes={nomes} abrir={(id) => mudar({ tarefa: id })}
                 verDia={(d) => mudar({ dia: d, vista: "dia" })} />
             ) : (
-              <LinhaDoTempo dia={dia} linhas={linhas} grelha={grelha} nomes={nomes} abrir={(id) => mudar({ tarefa: id })} />
+              <LinhaDoTempo key={dia} dia={dia} linhas={linhas} grelha={grelha} nomes={nomes} abrir={(id) => mudar({ tarefa: id })} />
             )}
           </div>
         </>
@@ -188,8 +183,12 @@ function Legenda() {
 /** O texto acessível de um bloco: hora, título, estado. */
 const rotuloBloco = (t: Tarefa) => `${horaLisboa(t.inicio_previsto)}, ${t.titulo}, ${NOME_ESTADO_TAREFA[t.estado]}. Abrir o detalhe.`;
 
-function GrelhaSemana({ dias, hoje, linhas, grelha, abrir, verDia }: {
-  dias: string[]; hoje: string; linhas: Linha[]; grelha: Map<string, Tarefa[]>; abrir: (id: string) => void; verDia: (d: string) => void;
+/** Quantas se veem antes de pedir o resto: numa célula da semana, nas faixas do dia e na lista do telemóvel. */
+const CABEM = { semana: 4, dia: 6, lista: 8 };
+const MAIS = "bms-mola min-h-11 rounded-2xl bg-card px-3 text-left text-[13px] font-bold text-primary shadow-sm";
+
+function GrelhaSemana({ dias, hoje, linhas, grelha, nomes, abrir, verDia }: {
+  dias: string[]; hoje: string; linhas: Linha[]; grelha: Map<string, Tarefa[]>; nomes: NomesTarefas; abrir: (id: string) => void; verDia: (d: string) => void;
 }) {
   return (
     <div className="overflow-x-auto rounded-[1.75rem] bg-card shadow-cartao">
@@ -220,21 +219,22 @@ function GrelhaSemana({ dias, hoje, linhas, grelha, abrir, verDia }: {
                 <span className="block text-xs text-muted-foreground">{l.detalhe}</span>
               </th>
               {dias.map((d) => {
-                const lista = grelha.get(`${l.id}|${d}`) ?? [];
+                const lista = grelha.get(`${l.id}|${d}`) ?? [], vistas = lista.length > CABEM.semana + 1 ? lista.slice(0, CABEM.semana) : lista;
                 return (
                   <td key={d} className={cn("border-t border-border/60 p-1.5 align-top", d === hoje && "bg-primary/5")}>
                     {lista.length === 0 ? <span className="sr-only">Sem tarefas</span> : (
                       <ul className="space-y-1">
-                        {lista.map((t) => (
+                        {vistas.map((t) => (
                           <li key={t.id}>
                             <button type="button" onClick={() => abrir(t.id)} aria-label={rotuloBloco(t)}
                               className={cn("block min-h-11 w-full rounded-2xl px-3 py-1.5 text-left text-xs bms-mola", CLASSES_ESTADO[t.estado])}>
                               <span className="block font-semibold">{horaLisboa(t.inicio_previsto)}</span>
                               <span className="block truncate">{t.titulo}</span>
-                              {t.estado !== "atribuida" ? <span className="block truncate text-xs opacity-80">{NOME_ESTADO_TAREFA[t.estado]}</span> : null}
+                              <span className="block truncate text-xs opacity-80">{nomes.edificio.get(t.edificio_id)?.nome ?? NOME_ESTADO_TAREFA[t.estado]}</span>
                             </button>
                           </li>
                         ))}
+                        {vistas.length < lista.length ? <li><button type="button" onClick={() => verDia(d)} aria-label={`Ver mais ${lista.length - vistas.length} de ${tituloDia(d, hoje)}, ${l.nome}`} className={cn(MAIS, "w-full")}>Mais {lista.length - vistas.length}</button></li> : null}
                       </ul>
                     )}
                   </td>
@@ -254,7 +254,7 @@ function LinhaDoTempo({ dia, linhas, grelha, nomes, abrir }: {
   dia: string; linhas: Linha[]; grelha: Map<string, Tarefa[]>; nomes: NomesTarefas; abrir: (id: string) => void;
 }) {
   const horas = horasDaRegua(1);
-  const total = HORA_FIM - HORA_INICIO;
+  const total = HORA_FIM - HORA_INICIO, [abertas, setAbertas] = useState<ReadonlySet<string>>(new Set());
   return (
     <div className="overflow-x-auto rounded-[1.75rem] bg-card shadow-cartao">
       <div className="min-w-[960px]">
@@ -271,14 +271,16 @@ function LinhaDoTempo({ dia, linhas, grelha, nomes, abrir }: {
         </div>
         {linhas.map((l) => {
           const lista = grelha.get(`${l.id}|${dia}`) ?? [];
-          const { faixa, total: nFaixas } = faixas(lista);
+          const { faixa, total: todasFaixas } = faixas(lista), aberta = abertas.has(l.id) || todasFaixas <= CABEM.dia + 1, nFaixas = aberta ? todasFaixas : CABEM.dia;
+          const escondidas = aberta ? 0 : lista.filter((t) => (faixa.get(t.id) ?? 0) >= nFaixas).length;
           const fora = lista.filter((t) => !colocarBloco(t, dia));
           return (
             <div key={l.id} className={cn("grid grid-cols-[13rem_minmax(0,1fr)] border-t border-border/60", l.id === LINHA_POR_ATRIBUIR && "bg-warning/5")}>
               <div className="p-3">
                 <p className={cn("break-words font-semibold", l.id === LINHA_POR_ATRIBUIR && "text-warning-text")}>{l.nome}</p>
                 <p className="text-xs text-muted-foreground">{l.detalhe}</p>
-                {fora.length > 0 ? <p className="mt-1 text-xs text-muted-foreground">{fora.length === 1 ? "1 tarefa" : `${fora.length} tarefas`} fora das 07:00 às 21:00</p> : null}
+                {fora.length > 0 ? <p className="mt-1 text-xs text-muted-foreground">{fora.length === 1 ? "1 tarefa" : `${fora.length} tarefas`} fora das {String(HORA_INICIO).padStart(2, "0")}:00 às {HORA_FIM}:00</p> : null}
+                {escondidas ? <button type="button" onClick={() => setAbertas((a) => new Set([...a, l.id]))} aria-label={`Ver mais ${escondidas}, ${l.nome}`} className={cn(MAIS, "mt-2")}>Mais {escondidas}</button> : null}
               </div>
               <div className="relative" style={{ height: `${nFaixas * ALTURA_FAIXA + 8}px` }}>
                 {horas.map((h) => (
@@ -287,7 +289,7 @@ function LinhaDoTempo({ dia, linhas, grelha, nomes, abrir }: {
                 {lista.length === 0 ? <span className="sr-only">Sem tarefas neste dia</span> : null}
                 {lista.map((t) => {
                   const c = colocarBloco(t, dia);
-                  if (!c) return null;
+                  if (!c || (faixa.get(t.id) ?? 0) >= nFaixas) return null;
                   return (
                     <button key={t.id} type="button" onClick={() => abrir(t.id)}
                       aria-label={`${textoIntervalo(t)}, ${t.titulo}, ${ondeTexto(t, nomes)}, ${NOME_ESTADO_TAREFA[t.estado]}. Abrir o detalhe.`}
@@ -295,7 +297,7 @@ function LinhaDoTempo({ dia, linhas, grelha, nomes, abrir }: {
                         CLASSES_ESTADO[t.estado], c.cortadaAntes && "rounded-l-none", c.cortadaDepois && "rounded-r-none")}
                       style={{ left: `${c.esquerda}%`, width: `${c.largura}%`, top: `${4 + (faixa.get(t.id) ?? 0) * ALTURA_FAIXA}px` }}>
                       <span className="block truncate font-semibold">{horaLisboa(t.inicio_previsto)} · {t.titulo}</span>
-                      <span className="block truncate opacity-80">{NOME_ESTADO_TAREFA[t.estado]} · {duracaoTexto(t.duracao_min)}</span>
+                      <span className="block truncate opacity-80">{nomes.edificio.get(t.edificio_id)?.nome ?? NOME_ESTADO_TAREFA[t.estado]} · {duracaoTexto(t.duracao_min)}</span>
                     </button>
                   );
                 })}
@@ -312,6 +314,8 @@ function ListaDoDia({ dias, dia, hoje, linhas, grelha, nomes, escolherDia, abrir
   dias: string[]; dia: string; hoje: string; linhas: Linha[]; grelha: Map<string, Tarefa[]>; nomes: NomesTarefas;
   escolherDia: (d: string) => void; abrir: (id: string) => void;
 }) {
+  const [abertas, setAbertas] = useState<ReadonlySet<string>>(new Set());
+  const cortar = (id: string, l: Tarefa[]) => (abertas.has(id) || l.length <= CABEM.lista + 1 ? l : l.slice(0, CABEM.lista));
   const comTarefas = linhas.filter((l) => (grelha.get(`${l.id}|${dia}`) ?? []).length > 0);
   const semTarefas = linhas.filter((l) => l.id !== LINHA_POR_ATRIBUIR && (grelha.get(`${l.id}|${dia}`) ?? []).length === 0);
   return (
@@ -347,10 +351,11 @@ function ListaDoDia({ dias, dia, hoje, linhas, grelha, nomes, escolherDia, abrir
               <Etiqueta>{l.detalhe}</Etiqueta>
             </div>
             <ul className="space-y-2">
-              {(grelha.get(`${l.id}|${dia}`) ?? []).map((t) => (
+              {cortar(l.id, grelha.get(`${l.id}|${dia}`) ?? []).map((t) => (
                 <li key={t.id}><CartaoTarefa tarefa={t} nomes={nomes} abrir={() => abrir(t.id)} /></li>
               ))}
             </ul>
+            {(() => { const l2 = grelha.get(`${l.id}|${dia}`) ?? [], n = l2.length - cortar(l.id, l2).length; return n ? <button type="button" onClick={() => setAbertas((a) => new Set([...a, l.id]))} className={cn(MAIS, "w-full text-center text-[15px]")}>Mais {n}</button> : null; })()}
           </section>
         ))
       )}

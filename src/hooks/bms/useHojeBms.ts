@@ -6,18 +6,9 @@ import { hoje } from "@/components/bms/contratos/regrasContratos";
 import { mediaPorTecnico, type AvaliacaoLida, type ContratoCurto, type PedidoDeEquipamento } from "@/components/bms/hoje/regrasHoje";
 import { faltaSqlDoPercurso } from "@/components/bms/percurso/regrasPercurso";
 import { useEscopoBms } from "@/hooks/bms/useBms";
-import { CHAVE_BMS, dbBms, lerBms } from "@/hooks/bms/useOperacao";
+import { CHAVE_BMS, dbBms, lerBms, paginas } from "@/hooks/bms/useOperacao";
 
-const PAGINA = 1000;
-/** Lê tudo, às mil linhas. */
-export async function paginas<T>(pagina: (de: number, ate: number) => PromiseLike<{ data: T[] | null; error: unknown }>): Promise<T[]> {
-  const tudo: T[] = [];
-  for (let i = 0; ; i += PAGINA) {
-    const p = await lerBms<T[]>(pagina(i, i + PAGINA - 1));
-    tudo.push(...p);
-    if (p.length < PAGINA) return tudo;
-  }
-}
+export { paginas };
 
 /** As mudanças de equipamento que os clientes pediram e ninguém decidiu. */
 export function useEquipamentosPorDecidir() {

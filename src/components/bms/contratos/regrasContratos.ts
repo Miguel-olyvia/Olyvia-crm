@@ -75,8 +75,10 @@ export function especialidadeUtil(especialidade: string | null | undefined, nome
 export function descreverFrequencia(r: Pick<Rotina, "frequencia" | "dias_semana" | "hora_inicio" | "duracao_min">): string {
   const nome = FREQUENCIAS.find((f) => f.id === r.frequencia)?.nome ?? r.frequencia;
   const partes = [nome];
-  const dias = r.dias_semana ?? [];
-  if (usaDiasDaSemana(r.frequencia) && dias.length > 0 && !(r.frequencia === "diaria" && ehDiasUteis(dias))) partes.push(descreverDias(dias));
+  const dias = r.dias_semana ?? [], todos = new Set(dias).size === 7;
+  // «Todas as semanas, seg, ter, qua, qui e sex» é o mesmo que «Todos os dias úteis», e lê-se pior
+  if (r.frequencia !== "quinzenal" && usaDiasDaSemana(r.frequencia) && (todos || ehDiasUteis(dias))) partes[0] = todos ? "Todos os dias" : FREQUENCIAS.find((f) => f.id === "diaria")!.nome;
+  else if (usaDiasDaSemana(r.frequencia) && dias.length > 0) partes.push(descreverDias(dias));
   const hora = horaCurta(r.hora_inicio);
   if (hora) partes.push(`às ${hora}`);
   if (r.duracao_min > 0) partes.push(descreverDuracao(r.duracao_min));

@@ -3,9 +3,9 @@
 import type { EstadoTarefa, Tarefa } from "@/lib/bms/tiposOperacao";
 import { diaLisboa, diaPorExtenso, intervaloTarefa, minutosLisboa, nomeDiaSemana, segundaDaSemana, somarDias } from "../tarefas/regrasTarefas";
 
-/** A linha do tempo da vista dia: das 07:00 às 21:00. */
-export const HORA_INICIO = 7;
-export const HORA_FIM = 21;
+/** A linha do tempo da vista dia: das 06:00 às 22:00. As limpezas dos escritórios começam às seis da manhã. */
+export const HORA_INICIO = 6;
+export const HORA_FIM = 22;
 
 /** A chave da linha «Por atribuir». */
 export const LINHA_POR_ATRIBUIR = "__por_atribuir";
@@ -55,7 +55,7 @@ export interface Colocacao {
   /** Em % da largura da linha do tempo. */
   esquerda: number;
   largura: number;
-  /** A tarefa começa antes das 07:00 ou acaba depois das 21:00. */
+  /** A tarefa começa antes de HORA_INICIO ou acaba depois de HORA_FIM. */
   cortadaAntes: boolean;
   cortadaDepois: boolean;
   /** A faixa (0, 1, …) quando há tarefas sobrepostas na mesma linha. */
@@ -63,7 +63,7 @@ export interface Colocacao {
 }
 
 /**
- * Onde fica o bloco na linha do tempo das 07:00 às 21:00 do dia de Lisboa `dia`. Null se fica todo fora.
+ * Onde fica o bloco na linha do tempo (HORA_INICIO a HORA_FIM) do dia de Lisboa `dia`. Null se fica todo fora.
  * Uma tarefa que passa a meia-noite é cortada no fim do dia.
  */
 export function colocarBloco(t: Pick<Tarefa, "inicio_previsto" | "duracao_min">, dia: string): Omit<Colocacao, "faixa"> | null {
@@ -99,7 +99,7 @@ export function faixas(tarefas: readonly Pick<Tarefa, "id" | "inicio_previsto" |
   return { faixa, total: Math.max(1, fins.length) };
 }
 
-/** As horas da régua: 7, 9, 11, … 21. */
+/** As horas da régua: 6, 8, 10, … 22. */
 export const horasDaRegua = (passo = 2): number[] => {
   const out: number[] = [];
   for (let h = HORA_INICIO; h <= HORA_FIM; h += passo) out.push(h);

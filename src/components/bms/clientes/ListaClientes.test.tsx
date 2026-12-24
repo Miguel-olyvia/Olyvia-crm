@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const f = vi.hoisted(() => ({ clientes: [] as unknown[], edificios: undefined as unknown, lista: {} as Record<string, unknown>, empresas: null as unknown }));
@@ -41,10 +41,25 @@ describe("ListaClientes", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Em serviço\s*1$/ }));
     expect(nomes()).toEqual(["Atlas"]); expect(screen.queryByRole("button", { name: /^A decorrer/ })).toBeNull();
   });
-  it("procura pela rotina, pela morada e pelo número na empresa", () => {
+  it("procura pela rotina, pela morada e pelo número na empresa", async () => {
     abrir(); const p = screen.getByLabelText("Pesquisar clientes");
-    for (const v of ["rececao", "rua um", "77"]) { fireEvent.change(p, { target: { value: v } }); expect(nomes()).toEqual(["Atlas"]); }
-    fireEvent.change(p, { target: { value: "nada disto" } }); fireEvent.click(screen.getByRole("button", { name: "Ver todos" })); expect(nomes()).toHaveLength(3);
+    for (const v of ["rececao", "rua um", "77"]) { fireEvent.change(p, { target: { value: v } }); await waitFor(() => expect(nomes()).toEqual(["Atlas"])); fireEvent.change(p, { target: { value: "" } }); await waitFor(() => expect(nomes()).toHaveLength(3)); }
+    fireEvent.change(p, { target: { value: "nada disto" } }); fireEvent.click(await screen.findByRole("button", { name: "Ver todos" })); expect(nomes()).toHaveLength(3); expect(p).toHaveValue("");
+  });
+  it("quem tem o texto no nome vem primeiro", () => { f.clientes = [...f.clientes, { id: "s", nome: "Sede do Norte" }]; abrir("/bmg/clientes?q=sede"); expect(nomes()).toEqual(["Sede do Norte", "Atlas"]); });
+  it("a escrever depressa não se perde nenhuma letra", async () => {
+    vi.useFakeTimers();
+    try {
+      abrir(); const p = screen.getByLabelText<HTMLInputElement>("Pesquisar clientes");
+      for (const l of "atlas") { fireEvent.change(p, { target: { value: p.value + l } }); act(() => { vi.advanceTimersByTime(90); }); }
+      expect(p).toHaveValue("atlas"); act(() => { vi.advanceTimersByTime(300); }); expect(p).toHaveValue("atlas"); expect(nomes()).toEqual(["Atlas"]);
+    } finally { vi.useRealTimers(); }
+  });
+  it("um contrato que começa mais à frente diz quando e quanto, e não conta como sem contrato", () => {
+    f.lista = { data: { ...dados, contratos: [{ ...dados.contratos[0], data_inicio: "2027-01-04", data_fim: null }], tarefas: [] } }; abrir();
+    const a = screen.getByRole("article", { name: "Atlas" }); expect(a).toHaveTextContent(/5400\s?€ por mêsComeça a 4 jan 2027/i); expect(a).not.toHaveTextContent("Sem contrato");
+    fireEvent.click(screen.getByRole("button", { name: "Ver o que decorre em Atlas" })); expect(within(screen.getByRole("region", { name: "Contrato" })).getByText("Começa a 4 de janeiro de 2027")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^A começar\s*1$/ })); expect(nomes()).toEqual(["Atlas"]); fireEvent.click(screen.getByRole("button", { name: /^Sem contrato\s*2$/ })); expect(nomes()).not.toContain("Atlas");
   });
   it("se o que decorre não se conseguir ler, diz o erro e a lista continua", () => { f.lista = { data: undefined, error: new Error("Sem rede") }; abrir(); expect(screen.getByRole("alert")).toHaveTextContent("Sem rede"); expect(nomes()).toHaveLength(3); expect(screen.queryByText("Sem contrato")).toBeNull(); });
   it("enquanto não se leem os edifícios, não diz que faltam", () => { const { unmount } = abrir(); expect(screen.getAllByText(/Falta o edifício/)).toHaveLength(2); unmount(); f.edificios = undefined; abrir(); expect(screen.queryByText(/Falta o edifício/)).toBeNull(); expect(screen.queryByText(/0 edifícios/)).toBeNull(); });

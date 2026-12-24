@@ -35,6 +35,9 @@ describe("frequência", () => {
   });
   it("descreve a rotina", () => {
     expect(descreverFrequencia({ frequencia: "semanal", dias_semana: [1, 4], hora_inicio: "08:00:00", duracao_min: 90 })).toBe("Todas as semanas, seg e qui, às 08:00, 1 h 30 min");
+    expect(descreverFrequencia({ frequencia: "semanal", dias_semana: [1, 2, 3, 4, 5], hora_inicio: "06:00:00", duracao_min: 60 })).toBe("Todos os dias úteis, às 06:00, 1 h");
+    expect(descreverFrequencia({ frequencia: "semanal", dias_semana: [1, 2, 3, 4, 5, 6, 7], hora_inicio: "08:00:00", duracao_min: 720 })).toBe("Todos os dias, às 08:00, 12 h");
+    expect(descreverFrequencia({ frequencia: "quinzenal", dias_semana: [1, 2, 3, 4, 5], hora_inicio: null, duracao_min: 60 })).toBe("De 15 em 15 dias, seg, ter, qua, qui e sex, 1 h");
     expect(descreverFrequencia({ frequencia: "diaria", dias_semana: [1, 2, 3, 4, 5], hora_inicio: "07:30:00", duracao_min: 60 })).toBe("Todos os dias úteis, às 07:30, 1 h");
     expect(descreverFrequencia({ frequencia: "mensal", dias_semana: [], hora_inicio: "09:00:00", duracao_min: 120 })).toBe("Todos os meses, às 09:00, 2 h");
   });

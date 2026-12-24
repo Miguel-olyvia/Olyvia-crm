@@ -12,15 +12,20 @@ describe("contrato", () => {
     const x = resumir({ contratos: [k({ data_fim: "2027-12-01" }), k({ id: "k2", valor_avenca: 50, periodicidade_pagamento: "mensal", data_fim: "2027-06-01" })] }).get("a")!;
     expect(x.porMes).toBe(150); expect(x.acaba).toBe("2027-06-01"); expect(x.contratos).toHaveLength(2);
   });
-  it("por começar, suspenso e terminado não contam como em vigor", () => {
+  it("suspenso e terminado não contam como em vigor", () => {
     const de = (x: Partial<ContratoLista>) => { const c = resumir({ contratos: [k(x)] }).get("a")!; return [c.contratos.length, c.porMes, c.outro]; };
-    expect(de({ data_inicio: "2027-01-01" })).toEqual([0, null, "por_comecar"]);
     expect(de({ estado: "suspenso" })).toEqual([0, null, "suspenso"]);
     expect(de({ estado: "terminado" })).toEqual([0, null, "terminado"]);
     expect(de({ data_fim: "2026-12-23" })).toEqual([0, null, "terminado"]);
     expect(de({ data_fim: HOJE })[0]).toBe(1);
     expect(de({ estado: "rascunho" })).toEqual([0, null, null]);
   });
+  it("o que só começa mais à frente fica à parte, com o valor, o dia e as rotinas", () => {
+    const m = resumir({ contratos: [k({ data_inicio: "2027-01-04", periodicidade_pagamento: "mensal" }), k({ id: "k2", data_inicio: "2027-02-01", valor_avenca: 50, periodicidade_pagamento: "mensal" }), k({ id: "k3", estado: "suspenso" })], rotinas: [r()] }), x = m.get("a")!;
+    expect(x).toMatchObject({ contratos: [], porMes: null, porMesFuturo: 350, comeca: "2027-01-04", servicos: ["limpeza"] }); expect(x.rotinas).toHaveLength(1); expect(x.futuros).toHaveLength(2);
+    expect([passaNoFiltro(x, "comecar"), passaNoFiltro(x, "servico"), passaNoFiltro(x, "semContrato"), passaNoFiltro(x, "semRotinas")]).toEqual([true, false, false, false]);
+  });
+  it("um contrato por começar sem rotinas já avisa", () => expect(avisos({ contratos: [k({ data_inicio: "2027-01-04" })] })).toEqual(["Contrato sem rotinas"]));
   it("um valor que não se sabe por mês fica por dizer", () => expect(resumir({ contratos: [k({ periodicidade_pagamento: "quando calha" })] }).get("a")!.porMes).toBeNull());
 });
 describe("o que decorre", () => {
@@ -49,7 +54,7 @@ describe("avisos", () => {
 describe("textos", () => {
   it("quando se faz", () => {
     expect(quandoSeFaz(r())).toBe("Dias úteis"); expect(quandoSeFaz(r({ dias_semana: [] }))).toBe("Dias úteis"); expect(quandoSeFaz(r({ dias_semana: [1, 2, 3, 4, 5, 6, 7] }))).toBe("Todos os dias"); expect(quandoSeFaz(r({ dias_semana: [4, 1, 3] }))).toBe("Seg, qua e qui");
-    expect(quandoSeFaz(r({ frequencia: "semanal", dias_semana: [2] }))).toBe("Ter"); expect(quandoSeFaz(r({ frequencia: "semanal", dias_semana: null }))).toBe("Todas as semanas"); expect(quandoSeFaz(r({ frequencia: "anual" }))).toBe("Uma vez por ano");
+    expect(quandoSeFaz(r({ frequencia: "semanal", dias_semana: [2] }))).toBe("Ter"); expect(quandoSeFaz(r({ frequencia: "semanal" }))).toBe("Dias úteis"); expect(quandoSeFaz(r({ frequencia: "semanal", dias_semana: [1, 2, 3, 4, 5, 6, 7] }))).toBe("Todos os dias"); expect(quandoSeFaz(r({ frequencia: "semanal", dias_semana: null }))).toBe("Todas as semanas"); expect(quandoSeFaz(r({ frequencia: "anual" }))).toBe("Uma vez por ano");
   });
   it("o ritmo junta as iguais e corta às duas", () => { expect(ritmo([r({ frequencia: "mensal" }), r(), r()])).toBe("Dias úteis e todos os meses"); expect(ritmo([r({ frequencia: "mensal" }), r({ frequencia: "anual" }), r()])).toBe("Dias úteis, todos os meses e mais"); });
   it("a hora é a de Lisboa, e longe diz o dia", () => {

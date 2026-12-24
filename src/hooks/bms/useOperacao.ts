@@ -20,6 +20,17 @@ export async function lerBms<T>(consulta: PromiseLike<{ data: T | null; error: u
   return data as T;
 }
 
+const PAGINA = 1000;
+/** Lê tudo, às mil linhas: a base nunca devolve mais de mil de uma vez, e não avisa que cortou. */
+export async function paginas<T>(pagina: (de: number, ate: number) => PromiseLike<{ data: T[] | null; error: unknown }>): Promise<T[]> {
+  const tudo: T[] = [];
+  for (let i = 0; ; i += PAGINA) {
+    const p = await lerBms<T[]>(pagina(i, i + PAGINA - 1));
+    tudo.push(...p);
+    if (p.length < PAGINA) return tudo;
+  }
+}
+
 export interface FiltroTarefas {
   edificioId?: string;
   clienteId?: string;
@@ -44,15 +55,18 @@ export function useTarefas(filtro: FiltroTarefas = {}, opcoes: { ativo?: boolean
     enabled: pronto && (opcoes.ativo ?? true),
     refetchInterval: opcoes.refazerMs,
     queryFn: async () => {
-      let q = dbBms.from("bmg_beta_tarefas").select("*").is("deleted_at", null).eq(ehMae ? "organization_id" : "empresa_responsavel_id", org);
-      if (edificioId) q = q.eq("edificio_id", edificioId);
-      if (clienteId) q = q.eq("cliente_id", clienteId);
-      if (tecnicoPessoaId) q = q.eq("tecnico_pessoa_id", tecnicoPessoaId);
-      if (estados?.length) q = q.in("estado", estados as string[]);
-      if (de) q = q.gte("inicio_previsto", de);
-      if (ate) q = q.lt("inicio_previsto", ate);
-      if (devolvidas) q = q.not("devolvida_em", "is", null);
-      try { return await lerBms<Tarefa[]>(q.order("inicio_previsto").limit(2000)); } catch (e) { if (devolvidas && faltaSqlDoPercurso(e)) return []; throw e; }
+      const pagina = (a: number, b: number) => {
+        let q = dbBms.from("bmg_beta_tarefas").select("*").is("deleted_at", null).eq(ehMae ? "organization_id" : "empresa_responsavel_id", org);
+        if (edificioId) q = q.eq("edificio_id", edificioId);
+        if (clienteId) q = q.eq("cliente_id", clienteId);
+        if (tecnicoPessoaId) q = q.eq("tecnico_pessoa_id", tecnicoPessoaId);
+        if (estados?.length) q = q.in("estado", estados as string[]);
+        if (de) q = q.gte("inicio_previsto", de);
+        if (ate) q = q.lt("inicio_previsto", ate);
+        if (devolvidas) q = q.not("devolvida_em", "is", null);
+        return q.order("inicio_previsto").order("id").range(a, b);
+      };
+      try { return await paginas<Tarefa>(pagina); } catch (e) { if (devolvidas && faltaSqlDoPercurso(e)) return []; throw e; }
     },
   });
 }

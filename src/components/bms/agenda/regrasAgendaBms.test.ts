@@ -41,33 +41,33 @@ describe("por linha e por dia", () => {
   });
 });
 
-describe("colocar blocos na linha do tempo (07:00 às 21:00)", () => {
+describe("colocar blocos na linha do tempo (06:00 às 22:00)", () => {
   it("uma tarefa das 09:00 às 10:00 (inverno, UTC+0)", () => {
     const c = colocarBloco(t("x", "2026-12-18T09:00:00Z", 60), "2026-12-18")!;
-    expect(c.esquerda).toBeCloseTo((120 / 840) * 100);
-    expect(c.largura).toBeCloseTo((60 / 840) * 100);
+    expect(c.esquerda).toBeCloseTo((180 / 960) * 100);
+    expect(c.largura).toBeCloseTo((60 / 960) * 100);
     expect(c.cortadaAntes).toBe(false);
     expect(c.cortadaDepois).toBe(false);
   });
 
   it("no verão usa a hora de Lisboa", () => {
     const c = colocarBloco(t("x", "2026-07-18T08:00:00Z", 60), "2026-07-18")!; // 09:00 em Lisboa
-    expect(c.esquerda).toBeCloseTo((120 / 840) * 100);
+    expect(c.esquerda).toBeCloseTo((180 / 960) * 100);
   });
 
-  it("corta o que começa antes das 07:00 e o que passa das 21:00", () => {
-    const antes = colocarBloco(t("x", "2026-12-18T06:00:00Z", 120), "2026-12-18")!;
+  it("corta o que começa antes das 06:00 e o que passa das 22:00", () => {
+    const antes = colocarBloco(t("x", "2026-12-18T05:00:00Z", 120), "2026-12-18")!;
     expect(antes.esquerda).toBe(0);
-    expect(antes.largura).toBeCloseTo((60 / 840) * 100);
+    expect(antes.largura).toBeCloseTo((60 / 960) * 100);
     expect(antes.cortadaAntes).toBe(true);
     const depois = colocarBloco(t("y", "2026-12-18T20:00:00Z", 180), "2026-12-18")!;
     expect(depois.esquerda + depois.largura).toBeCloseTo(100);
     expect(depois.cortadaDepois).toBe(true);
   });
 
-  it("fica de fora o que é todo antes das 07:00, depois das 21:00 ou de outro dia", () => {
-    expect(colocarBloco(t("x", "2026-12-18T05:00:00Z", 60), "2026-12-18")).toBeNull();
-    expect(colocarBloco(t("x", "2026-12-18T21:00:00Z", 60), "2026-12-18")).toBeNull();
+  it("fica de fora o que é todo antes das 06:00, depois das 22:00 ou de outro dia", () => {
+    expect(colocarBloco(t("x", "2026-12-18T04:00:00Z", 60), "2026-12-18")).toBeNull();
+    expect(colocarBloco(t("x", "2026-12-18T22:00:00Z", 60), "2026-12-18")).toBeNull();
     expect(colocarBloco(t("x", "2026-12-19T09:00:00Z", 60), "2026-12-18")).toBeNull();
   });
 
@@ -96,7 +96,7 @@ describe("faixas", () => {
     expect(faixas([]).total).toBe(1);
   });
 
-  it("a régua vai das 07 às 21", () => {
-    expect(horasDaRegua(2)).toEqual([7, 9, 11, 13, 15, 17, 19, 21]);
+  it("a régua vai das 06 às 22", () => {
+    expect(horasDaRegua(2)).toEqual([6, 8, 10, 12, 14, 16, 18, 20, 22]);
   });
 });
