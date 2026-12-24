@@ -7,8 +7,10 @@ import { ChevronRight, Mail, Phone, Star } from "lucide-react";
 import { useCompany } from "@/contexts/CompanyContext";
 import { useOrgContexto } from "@/hooks/useOrgContexto";
 import { useAvaliacoesRecentes } from "@/hooks/bms/useHojeBms";
+import { usePessoal } from "@/hooks/bms/usePessoalBms";
 import { useEdificios, useOrgAtivaBms, usePessoasDe, useSubempresas } from "@/hooks/bms/useBms";
 import { Cabecalho, Carregando, Chip, ErroLeitura, Etiqueta, Vazio } from "./pecas";
+import { PessoasProntas } from "./pessoal/PessoasProntas";
 import { Predio } from "./Predio";
 
 const SERVICO_DO_TIPO: Record<string, string> = { limpeza: "Limpeza", manutencao: "Manutenção de equipamentos", concierge: "Front desk" };
@@ -21,19 +23,24 @@ export function Tecnicos() {
   const { data: pessoas, isLoading, error } = usePessoasDe(ids);
   // as estrelas dos clientes só as vê a BMG Services: a base não as mostra às subempresas
   const estrelas = useAvaliacoesRecentes();
+  // com a migração 20270171000000, cada pessoa diz o que lhe falta para trabalhar; sem ela, fica a lista de sempre
+  const pessoal = usePessoal();
+  // as fichas são do RH: quem não as vê em alguma destas empresas fica também com a lista de sempre
+  const fichas = pessoal.data && (empresas ?? []).every((e) => pessoal.data!.empresas.includes(e.id)) ? pessoal.data.pessoas : null;
 
   return (
     <div className="space-y-8">
       <Cabecalho
         titulo="Técnicos"
         descricao={
-          ehMae
+          fichas ? `Quem faz os serviços, e o que falta a cada um para estar pronto.${ehMae && estrelas.porTecnico.size ? " As estrelas são a média dos clientes nos últimos 90 dias." : ""}` : ehMae
             ? `Quem faz os serviços. Cada empresa edita as suas pessoas no RH.${estrelas.porTecnico.size ? " As estrelas são a média dos clientes nos últimos 90 dias, a partir de 3 avaliações." : ""}`
             : "Os colaboradores desta empresa. Editam-se em Recursos humanos › Pessoas."
         }
       />
       {estrelas.error ? <ErroLeitura erro={estrelas.error} /> : null}
-      {aCarregarEmpresas || isLoading ? <Carregando /> : error ? <ErroLeitura erro={error} /> : (
+      {pessoal.error ? <ErroLeitura erro={pessoal.error} /> : null}
+      {aCarregarEmpresas || isLoading || pessoal.isLoading ? <Carregando /> : fichas ? <PessoasProntas pessoas={fichas} empresas={empresas ?? []} estrelas={estrelas.porTecnico} /> : error ? <ErroLeitura erro={error} /> : (
         <div className="space-y-10">
           {(empresas ?? []).map((e) => {
             const lista = (pessoas ?? []).filter((p) => p.organization_id === e.id);

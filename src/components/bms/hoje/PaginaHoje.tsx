@@ -2,13 +2,14 @@
 // e em cada linha um botão que trata do assunto aqui mesmo, sem andar de ecrã em ecrã. Ao lado, o Pipeline e o terreno em números.
 import { useMemo, useState } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowRight, BellRing, Boxes, CalendarOff, CalendarPlus, CalendarX2, Clock, HandCoins, Handshake, Inbox, MessageSquareText, Plus, TriangleAlert, UserPlus, type LucideIcon } from "lucide-react";
+import { ArrowRight, BellRing, Boxes, CalendarOff, CalendarPlus, CalendarX2, Clock, HandCoins, Handshake, Inbox, MessageSquareText, Plus, TriangleAlert, UserPlus, UserX, type LucideIcon } from "lucide-react";
 import { useClientes, useEdificios, useEscopoBms } from "@/hooks/bms/useBms";
 import { useCobrancas, useTemCobrancas } from "@/hooks/bms/useCobrancasBms";
 import { useRenovarContrato } from "@/hooks/bms/useHistoricoBms";
 import { useEntradasPorJuntar } from "@/hooks/bms/useEntradasBms";
 import { useFornecedores } from "@/hooks/bms/useFornecedoresBms";
 import { useAvaliacoesRecentes, useAvencasAtivas, useEquipamentosPorDecidir } from "@/hooks/bms/useHojeBms";
+import { useSemQuemVa } from "@/hooks/bms/usePessoalBms";
 import { useTarefas } from "@/hooks/bms/useOperacao";
 import { usePedidos } from "@/hooks/bms/usePedidosBms";
 import { useAgora } from "@/hooks/bms/usePulseBms";
@@ -30,7 +31,7 @@ import { PainelTarefa } from "../tarefas/PainelTarefa";
 import { diaLisboa, instantesDosDias, somarDias, tituloDia } from "../tarefas/regrasTarefas";
 import { GRUPOS_HOJE, encurtar, filaDeHoje, media, numerosDoDia, saudacao, textoMais, type GrupoHoje, type ItemHoje, type TipoHoje } from "./regrasHoje";
 
-const ICONE: Record<TipoHoje, LucideIcon> = { venda: ArrowRight, entradas: Inbox, avaria: TriangleAlert, pedido: MessageSquareText, equipamento: Boxes, atraso: Clock, sem_tecnico: UserPlus, sem_tecnico_depois: UserPlus, fornecedores: Handshake, sem_plano: CalendarPlus, acaba: CalendarX2, pagou: HandCoins, por_pagar: BellRing, cobranca_falhou: TriangleAlert };
+const ICONE: Record<TipoHoje, LucideIcon> = { venda: ArrowRight, entradas: Inbox, avaria: TriangleAlert, pedido: MessageSquareText, equipamento: Boxes, atraso: Clock, sem_quem_va: UserX, sem_tecnico: UserPlus, sem_tecnico_depois: UserPlus, fornecedores: Handshake, sem_plano: CalendarPlus, acaba: CalendarX2, pagou: HandCoins, por_pagar: BellRing, cobranca_falhou: TriangleAlert };
 const EM_CURSO: readonly EstadoTarefa[] = ["em_curso"], ATRIBUIDAS: readonly EstadoTarefa[] = ["atribuida"], POR_ATRIBUIR: readonly EstadoTarefa[] = ["por_atribuir"];
 const REFAZER_MS = 60_000;
 
@@ -54,6 +55,8 @@ function Hoje() {
   const antigas = useTarefas({ ate: janela.de, estados: ATRIBUIDAS }, { refazerMs: REFAZER_MS }), aDecorrer = useTarefas({ ate: janela.de, estados: EM_CURSO }, { refazerMs: REFAZER_MS });
   // o que um fornecedor devolveu vê-se sempre, seja para que dia for: ele já não vai, e ninguém mais o sabe
   const devolvidas = useTarefas({ estados: POR_ATRIBUIR, devolvidas: true }, { refazerMs: REFAZER_MS });
+  // quem entrou de férias ou saiu depois de receber o serviço: ninguém mais o avisa
+  const semQuemVa = useSemQuemVa(5 * REFAZER_MS);
   const [aberto, setAberto] = useState<Aberto | null>(null), [tarefa, setTarefa] = useState<string | null>(null);
   const [grupo, setGrupo] = useState<GrupoHoje | "tudo">("tudo"), [inteiros, setInteiros] = useState<ReadonlySet<string>>(new Set());
   const { quando, festejar } = useFesta();
@@ -66,10 +69,10 @@ function Hoje() {
   const fila = filaDeHoje({
     cobrancas: (cobrancas.data?.cobrancas ?? []).filter((c) => !c.contrato_id || !porComecar.has(c.contrato_id)), dinheiro, cobrancasFalhadas: cobrancas.data?.falhas.length,
     emRenovacao: temRenovar ? new Set((v.negocios ?? []).flatMap((n) => (n.renova_contrato_id && n.fase !== "perdido" ? [n.renova_contrato_id] : []))) : null,
-    fornecedoresPorDecidir: porDecidir, agora, vendas: (v.negocios ?? []).map((n) => ({ negocio: n, aviso: v.aviso(n), seguinte: v.seguinte(n), situacao: v.situacao(n) })), entradas: porJuntar.data ?? [], pedidos: pedidos.data ?? [], equipamentos: equipamentos.data ?? [],
+    fornecedoresPorDecidir: porDecidir, semQuemVa: semQuemVa.data, agora, vendas: (v.negocios ?? []).map((n) => ({ negocio: n, aviso: v.aviso(n), seguinte: v.seguinte(n), situacao: v.situacao(n) })), entradas: porJuntar.data ?? [], pedidos: pedidos.data ?? [], equipamentos: equipamentos.data ?? [],
     tarefas, contratos: avencas.data?.contratos ?? [], comRotinas: avencas.data?.comRotinas ?? null, cliente: (id) => (id ? nomeCliente.get(id) : undefined), edificio: (id) => (id ? nomeEdificio.get(id) : undefined),
   });
-  const leituras = [clientes, edificios, pedidos, equipamentos, avencas, cobrancas, proximas, antigas, aDecorrer, devolvidas, fornecedores];
+  const leituras = [semQuemVa, clientes, edificios, pedidos, equipamentos, avencas, cobrancas, proximas, antigas, aDecorrer, devolvidas, fornecedores];
   const erro = v.error ?? v.erroParcial ?? porJuntar.error ?? leituras.find((q) => q.error)?.error;
   const aLer = v.isLoading || v.entrada.aLer || porJuntar.isLoading || leituras.some((q) => q.isLoading) || (!v.lido && !v.erroParcial);
   // se o grupo escolhido ficou vazio (tratou-se o último), volta-se a ver tudo

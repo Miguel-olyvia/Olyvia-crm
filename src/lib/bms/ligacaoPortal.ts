@@ -190,7 +190,7 @@ export const orgDoPortal = (): string | null => aberto?.org ?? null;
 
 const base = supabase as any;
 /** O que se pode chamar enquanto se vê como outra pessoa: só leituras. Uma função nova que não esteja aqui conta como gravação. */
-export const LEITURAS: ReadonlySet<string> = new Set(["clientes_nomes", "edificio_medidas", "percursos", "ponto_equipa", "ponto_meu", "tecnicos", "ver_como", "ver_como_lista", "parceiro_ver_como"].map((n) => `bmg_beta_${n}`));
+export const LEITURAS: ReadonlySet<string> = new Set(["clientes_nomes", "edificio_medidas", "percursos", "pessoal", "sem_quem_va", "ponto_equipa", "ponto_meu", "tecnicos", "ver_como", "ver_como_lista", "parceiro_ver_como"].map((n) => `bmg_beta_${n}`));
 const ESCRITAS = new Set<PropertyKey>(["insert", "update", "upsert", "delete"]);
 /** A mesma tabela, sem deixar gravar. */
 const soLer = (q: any): any => new Proxy(q, { get: (o, p) => (ESCRITAS.has(p) ? () => exigirQueSejaEu() : typeof o[p] === "function" ? o[p].bind(o) : o[p]) });

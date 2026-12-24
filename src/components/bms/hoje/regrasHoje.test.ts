@@ -34,6 +34,14 @@ describe("o dinheiro e as renovações na fila", () => {
 describe("a fila de hoje", () => {
   it("sem nada, fica vazia", () => expect(fila()).toEqual([]));
 
+  it("quem ia ficou ausente ou saiu: aparece para trocar", () => {
+    const s = { tarefa_id: "t1", titulo: "Limpeza", edificio_id: "e", inicio_previsto: "2026-12-24T09:00:00Z", pessoa_id: "p", tecnico_nome: "Marta", motivo: "ausente" as const };
+    const l = fila({ semQuemVa: [s, { ...s, tarefa_id: "t2", tecnico_nome: null, motivo: "saiu" }] });
+    expect(l).toMatchObject([{ tipo: "sem_quem_va", botao: "Trocar técnico", acao: { que: "tarefa", id: "t1" } }, { acao: { id: "t2" } }]);
+    expect(l[0]!.texto).toContain("Marta está ausente nesse dia");
+    expect(l[1]!.texto).toContain("Quem ia já não está na equipa");
+  });
+
   it("uma venda só entra se for urgente e tiver o que fazer", () => {
     const s = { tipo: "orcamento", rotulo: "Renovar a proposta" } as const;
     expect(fila({ vendas: [{ negocio: n("a"), aviso: urgente, seguinte: s, situacao: undefined }] })).toMatchObject([{ id: "n:a", botao: "Renovar a proposta", passo: "orcamento", acao: { que: "negocio", id: "a" } }]);

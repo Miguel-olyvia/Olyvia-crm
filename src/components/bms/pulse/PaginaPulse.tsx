@@ -2,6 +2,7 @@
 // senão (um gestor sem `tec`) um seletor simples dos técnicos que a empresa ativa vê.
 import { useSearchParams } from "react-router-dom";
 import { ArrowLeft, ChevronRight } from "lucide-react";
+import { usePermissions } from "@/hooks/usePermissions";
 import { useTecnicosBeta } from "@/hooks/bms/useOperacao";
 import { Cabecalho, Carregando, ErroLeitura, Etiqueta, Vazio } from "../pecas";
 import { FaixaPonto } from "../ponto/PontoNoSitio";
@@ -9,7 +10,9 @@ import { Pulse } from "./Pulse";
 
 export function PaginaPulse() {
   const [params, setParams] = useSearchParams();
-  const tec = params.get("tec");
+  // quem só marca o ponto vê o seu dia, e o de mais ninguém
+  const { hasAnyPermission, isSystemAdmin } = usePermissions(), veOutros = isSystemAdmin || hasAnyPermission(["bmg.edificios.ver", "hr.pessoas.view", "pessoas.view"]);
+  const tec = veOutros ? params.get("tec") : null;
   const { data: tecnicos, isLoading, error } = useTecnicosBeta();
   const eu = tecnicos?.find((t) => t.sou_eu) ?? null;
   const pessoaId = tec ?? eu?.pessoa_id ?? null;
@@ -46,6 +49,8 @@ export function PaginaPulse() {
       </div>
     );
   }
+
+  if (!veOutros) return <div className="mx-auto max-w-md px-4 py-4"><Vazio titulo="A tua conta ainda não está ligada a um técnico" texto="Pede a quem trata dos recursos humanos para ligar a tua conta à tua ficha, com uma função de técnico." /></div>;
 
   const grupos = new Map<string, NonNullable<typeof tecnicos>>();
   for (const t of tecnicos ?? []) grupos.set(t.empresa_nome, [...(grupos.get(t.empresa_nome) ?? []), t]);
