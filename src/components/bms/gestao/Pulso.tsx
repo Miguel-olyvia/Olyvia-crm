@@ -5,9 +5,9 @@ import { Link } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { Predio, type Humor } from "../Predio";
 import { BotaoPrincipal, BotaoSecundario, CARTAO, TOM, ordem } from "../pecas";
-import type { Decisao, Mes } from "./contasGestao";
+import { margemPorSaber, type Decisao, type Mes } from "./contasGestao";
 import { COR, ChipEstado, Contar, FUNDO, Faisca, Quadro, escrever, inteiro, pct } from "./pecasGestao";
-import { NOME_ESTADO, estadoGeral, oPior, type Estado, type Numero, type Ponto, type Separador } from "./pulsoGestao";
+import { NOME_ESTADO, estadoGeral, fraseDaCasa, type Estado, type Numero, type Ponto, type Separador } from "./pulsoGestao";
 
 const HUMOR: Record<Estado, Humor> = { ok: "feliz", aviso: "assim", alerta: "triste", neutro: "dorme" };
 /** Quanto pior, mais depressa bate. */
@@ -43,7 +43,7 @@ export function Orbe({ numeros, className }: { numeros: readonly Numero[]; class
 export function Heroi({ numeros, pontos, dia, simulado, ir, apresentar, perguntar, historia }: {
   numeros: readonly Numero[]; pontos: readonly Ponto[]; dia: string; simulado: boolean; ir: (s: Separador) => void; apresentar: () => void; perguntar: () => void; historia: () => void;
 }) {
-  const e = estadoGeral(numeros), pior = oPior(numeros), quantos = (["alerta", "aviso", "ok", "neutro"] as const).map((x) => [x, numeros.filter((n) => n.estado === x).length] as const).filter(([, n]) => n);
+  const e = estadoGeral(numeros), quantos = (["alerta", "aviso", "ok", "neutro"] as const).map((x) => [x, numeros.filter((n) => n.estado === x).length] as const).filter(([, n]) => n);
   return (
     <section aria-labelledby="pulso-titulo" className="bms-entra relative isolate overflow-hidden rounded-[2rem] p-4 shadow-cartao sm:p-7" style={{ backgroundColor: FUNDO[e], "--bate": BATE[e] } as React.CSSProperties}>
       <span aria-hidden="true" className="bms-nuvem pointer-events-none absolute -inset-1/3 -z-10 blur-3xl" style={{ background: `radial-gradient(34% 34% at 24% 34%, hsl(var(--card) / .95), transparent 70%), radial-gradient(28% 30% at 78% 24%, hsl(var(--bms-lilas) / .9), transparent 70%), radial-gradient(38% 38% at 70% 84%, hsl(var(--bms-pessego) / .95), transparent 72%)` }} />
@@ -51,7 +51,7 @@ export function Heroi({ numeros, pontos, dia, simulado, ir, apresentar, pergunta
         <Orbe numeros={numeros} className="max-w-[15rem] sm:max-w-xs" />
         <div className="min-w-0 space-y-4 text-foreground">
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-semibold"><span className="rounded-full bg-card px-3 py-1.5 shadow-cartao"><ChipEstado estado={e} className="text-sm" /></span><span>{quantos.map(([x, n]) => `${n} ${{ alerta: n === 1 ? "crítico" : "críticos", aviso: "em atenção", ok: n === 1 ? "bom" : "bons", neutro: "por saber" }[x]}`).join(" · ")}</span><span className="first-letter:uppercase">{dia}</span>{simulado ? <span className="rounded-full bg-primary px-3 py-1.5 text-primary-foreground">Simulação</span> : null}</p>
-          <h2 id="pulso-titulo" className="text-balance text-3xl font-semibold leading-[1.1] sm:text-4xl xl:text-5xl">{pior ? pior.frase : e === "neutro" ? "Ainda não há contas para mostrar" : "A casa está em ordem"}</h2>
+          <h2 id="pulso-titulo" className="text-balance text-3xl font-semibold leading-[1.1] sm:text-4xl xl:text-5xl">{fraseDaCasa(numeros)}</h2>
           {pontos.length ? (
             <ul className="space-y-1">
               {pontos.slice(0, 4).map((p, i) => <li key={p.id} className="bms-entra" style={ordem(i + 2)}><Link to={p.para} className="bms-mola group -mx-2 flex min-h-11 items-center gap-3 rounded-2xl px-2 py-1 hover:bg-card/60"><span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-full bg-primary" /><span className="min-w-0 text-base"><b className="tabular-nums">{p.destaque}</b> {p.texto}</span><ArrowRight aria-hidden="true" className="ml-auto h-4 w-4 shrink-0 opacity-50 transition-transform group-hover:translate-x-1" /></Link></li>)}
@@ -115,8 +115,8 @@ export function Fecho({ m, alvo }: { m: Mes; alvo: number | null }) {
         </svg>
         <dl className="min-w-0 flex-1 basis-52 space-y-2 text-[15px]">
           {([["Receita", inteiro(t.receita)], ["Trabalho já feito", inteiro(t.custoFeito)], ["Trabalho marcado", inteiro(t.custoPorFazer)]] as const).map(([a, b]) => <div key={a} className="flex justify-between gap-3"><dt className="text-muted-foreground">{a}</dt><dd className="font-bold tabular-nums">{b}</dd></div>)}
-          <div className="flex justify-between gap-3 rounded-2xl bg-[hsl(var(--cartao-dentro))] px-3 py-2 text-lg"><dt className="font-bold">Deve sobrar</dt><dd className="font-bold">{t.semCusto ? "Por saber" : <Contar valor={t.margem} escreve={inteiro} />}</dd></div>
-          <p className="text-sm text-muted-foreground">{t.semCusto ? `Falta o custo de ${t.semCusto === 1 ? "um serviço" : `${t.semCusto} serviços`}.` : t.percentagem === null ? "Sem receita neste mês." : `${pct(t.percentagem)} da receita${alvo === null ? "." : `. O objetivo é ${pct(alvo)}.`}`}</p>
+          <div className="flex justify-between gap-3 rounded-2xl bg-[hsl(var(--cartao-dentro))] px-3 py-2 text-lg"><dt className="font-bold">Deve sobrar</dt><dd className="font-bold">{margemPorSaber(t) ? "Por saber" : <Contar valor={t.margem} escreve={inteiro} />}</dd></div>
+          <p className="text-sm text-muted-foreground">{t.semCusto ? `Falta o custo de ${t.semCusto === 1 ? "um serviço" : `${t.semCusto} serviços`}.` : t.semTrabalho ? "Ainda não há serviços registados neste mês." : t.percentagem === null ? "Sem receita neste mês." : `${pct(t.percentagem)} da receita${alvo === null ? "." : `. O objetivo é ${pct(alvo)}.`}`}</p>
         </dl>
       </div>
     </Quadro>

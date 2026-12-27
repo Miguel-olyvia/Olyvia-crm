@@ -16,12 +16,15 @@ export interface DadosGestao { contratos: readonly ContratoGestao[]; faturas: re
 export interface Conta {
   avencas: number; extras: number; receita: number;
   /** O que já se fez e o que ainda está marcado para este mês. */ custoFeito: number; custoPorFazer: number; custo: number;
-  margem: number; /** Em percentagem da receita; `null` sem receita ou se faltar o custo de algum serviço. */ percentagem: number | null;
+  margem: number; /** Em percentagem da receita; `null` sem receita, sem trabalho registado ou se faltar o custo de algum serviço. */ percentagem: number | null;
   minutosFeitos: number; minutosPorFazer: number; feitas: number; porFazer: number;
   /** Serviços sem custo por hora conhecido: ficam fora do custo. */ semCusto: number;
+  /** Paga avença e não há um único serviço no mês: o custo não é zero, é desconhecido. */ semTrabalho: boolean;
   /** Serviços ainda sem técnico, contados pela média da empresa. */ estimadas: number;
 }
-export const contaVazia = (): Conta => ({ avencas: 0, extras: 0, receita: 0, custoFeito: 0, custoPorFazer: 0, custo: 0, margem: 0, percentagem: null, minutosFeitos: 0, minutosPorFazer: 0, feitas: 0, porFazer: 0, semCusto: 0, estimadas: 0 });
+export const contaVazia = (): Conta => ({ avencas: 0, extras: 0, receita: 0, custoFeito: 0, custoPorFazer: 0, custo: 0, margem: 0, percentagem: null, minutosFeitos: 0, minutosPorFazer: 0, feitas: 0, porFazer: 0, semCusto: 0, semTrabalho: false, estimadas: 0 });
+/** Falta alguma coisa para se saber a margem. */
+export const margemPorSaber = (c: Pick<Conta, "semCusto" | "semTrabalho">): boolean => c.semCusto > 0 || c.semTrabalho;
 
 const euros2 = (n: number): number => Math.round(n * 100) / 100;
 export const mesDe = (dia: string): string => dia.slice(0, 7);
@@ -31,8 +34,8 @@ const NOMES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julh
 export const nomeDoMes = (mes: string): string => NOMES[Number(mes.slice(5)) - 1]!;
 
 /** O custo e a margem por extenso: faltando o custo de algum serviço, o custo é um mínimo e a margem não se sabe. */
-export const custoTexto = (c: Pick<Conta, "custo" | "semCusto">, f: (n: number) => string): string => (!c.semCusto ? f(c.custo) : c.custo > 0 ? `${f(c.custo)} ou mais` : "Por saber");
-export const margemTexto = (c: Pick<Conta, "margem" | "semCusto">, f: (n: number) => string): string => (c.semCusto ? "Por saber" : f(c.margem));
+export const custoTexto = (c: Pick<Conta, "custo" | "semCusto" | "semTrabalho">, f: (n: number) => string): string => (!margemPorSaber(c) ? f(c.custo) : c.custo > 0 ? `${f(c.custo)} ou mais` : "Por saber");
+export const margemTexto = (c: Pick<Conta, "margem" | "semCusto" | "semTrabalho">, f: (n: number) => string): string => (margemPorSaber(c) ? "Por saber" : f(c.margem));
 
 /** A avença de um contrato por mês, sem IVA. O valor do contrato é o de cada pagamento, que pode ser de três em três meses; `null` se não se sabe de quanto em quanto tempo se paga. */
 export function avencaPorMes(c: Pick<ContratoGestao, "tem_avenca" | "valor_avenca" | "periodicidade_pagamento">): number | null {
@@ -128,7 +131,8 @@ export function contasDoMes(d: DadosGestao, mes: string, so?: Servico): Mes {
   for (const c of [r.total, ...r.porServico.values(), ...r.porCliente.values()]) {
     for (const k of ["avencas", "extras", "custoFeito", "custoPorFazer"] as const) c[k] = euros2(c[k]);
     c.receita = euros2(c.avencas + c.extras); c.custo = euros2(c.custoFeito + c.custoPorFazer); c.margem = euros2(c.receita - c.custo);
-    c.percentagem = c.receita > 0 && !c.semCusto ? (c.margem / c.receita) * 100 : null;
+    c.semTrabalho = c.avencas > 0 && !c.feitas && !c.porFazer;
+    c.percentagem = c.receita > 0 && !margemPorSaber(c) ? (c.margem / c.receita) * 100 : null;
   }
   return r;
 }
@@ -154,7 +158,7 @@ export function decisoes({ d, m, alvo, cliente, dinheiro, emRenovacao }: {
 }): Decisao[] {
   const r: { peso: number; x: Decisao }[] = [], atraso = dinheiroDoMes(d.faturas, m.mes, d.hoje);
   for (const [id, c] of m.porCliente) {
-    if (!(c.receita > 0) || c.semCusto) continue;
+    if (!(c.receita > 0) || margemPorSaber(c)) continue;
     if (c.margem < 0) r.push({ peso: 1e6 - c.margem, x: { id: `perde-${id}`, tom: "alerta", titulo: `${cliente(id)} dá prejuízo`, detalhe: `Custa mais ${dinheiro(-c.margem)} do que paga este mês`, para: `/bmg/clientes/${id}?sep=contratos`, valor: -c.margem } });
     else if (alvo !== null && c.percentagem! < alvo / 2) r.push({ peso: (alvo / 100) * c.receita - c.margem, x: { id: `margem-${id}`, tom: "aviso", titulo: `${cliente(id)} fica com ${Math.round(c.percentagem!)} % de margem`, detalhe: `O objetivo é ${Math.round(alvo)} %. Faltam ${dinheiro((alvo / 100) * c.receita - c.margem)} por mês`, para: `/bmg/clientes/${id}?sep=contratos`, valor: (alvo / 100) * c.receita - c.margem } });
   }
@@ -167,6 +171,7 @@ export function decisoes({ d, m, alvo, cliente, dinheiro, emRenovacao }: {
   }
   const semCusto = new Set(d.tarefas.filter((t) => t.tecnico_pessoa_id && t.estado !== "cancelada" && mesDe(diaLisboa(t.inicio_previsto)) === m.mes && !d.custos.get(t.tecnico_pessoa_id)?.hora && !d.custos.get(t.tecnico_pessoa_id)?.visita).map((t) => t.tecnico_pessoa_id));
   if (semCusto.size && d.veCustos !== false) r.push({ peso: 1e4, x: { id: "sem-custo", tom: "aviso", titulo: semCusto.size === 1 ? "Um técnico sem custo por hora" : `${semCusto.size} técnicos sem custo por hora`, detalhe: "Sem isso não se sabe a margem dos clientes onde trabalham", para: "/bmg/tecnicos" } });
+  if (m.total.semTrabalho) r.push({ peso: 1e4, x: { id: "sem-trabalho", tom: "aviso", titulo: "Falta registar o trabalho", detalhe: `Os contratos valem ${dinheiro(m.total.avencas)} neste mês, mas não há um único serviço registado. Sem isso não se sabe a margem`, para: "/bmg/clientes?ver=semRotinas" } });
   return r.sort((a, b) => b.peso - a.peso).map((x) => x.x);
 }
 

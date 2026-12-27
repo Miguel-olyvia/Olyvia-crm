@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { avencaPorMes, contasDoMes, custosDeFora, decisoes, dinheiroDoMes, minutosFeitos, parteDoMes, partesDoContrato, somarAoMes, topo, ultimoDia, type ContratoGestao, type DadosGestao, type FaturaGestao, type TarefaGestao } from "./contasGestao";
+import { margemTexto, custoTexto, avencaPorMes, contasDoMes, custosDeFora, decisoes, dinheiroDoMes, minutosFeitos, parteDoMes, partesDoContrato, somarAoMes, topo, ultimoDia, type ContratoGestao, type DadosGestao, type FaturaGestao, type TarefaGestao } from "./contasGestao";
 
 const k = (x: Partial<ContratoGestao> = {}): ContratoGestao => ({ id: "k", cliente_id: "a", titulo: "Avença", estado: "ativo", data_inicio: "2026-01-01", data_fim: null, tem_avenca: true, valor_avenca: 1000, periodicidade_pagamento: "mensal", linhas: [{ servico: "limpeza", valor: 1000 }], ...x });
 const f = (x: Partial<FaturaGestao> = {}): FaturaGestao => ({ cliente_id: "a", contrato_id: null, pedido_id: null, valor: 100, total: 123, vencimento: "2026-12-10", estado: "preparada", paga_em: null, created_at: "2026-12-05T10:00:00Z", ...x });
@@ -57,6 +57,11 @@ describe("o custo", () => {
   it("sem custo por hora diz que não sabe, em vez de dar 100 % de margem", () => {
     expect(contasDoMes(d({ contratos: [k()], tarefas: [t({ tecnico_pessoa_id: "x" })] }), "2026-12").total).toMatchObject({ semCusto: 1, percentagem: null });
   });
+  it("com avença e sem um único serviço no mês, o custo é desconhecido e não zero", () => {
+    const so = contasDoMes(d({ contratos: [k()] }), "2026-12"), dois = contasDoMes(d({ contratos: [k(), k({ id: "k2", cliente_id: "z" })], tarefas: [t()] }), "2026-12");
+    expect(so.total).toMatchObject({ semTrabalho: true, percentagem: null }); expect([custoTexto(so.total, String), margemTexto(so.total, String)]).toEqual(["Por saber", "Por saber"]);
+    expect(dois.total.semTrabalho).toBe(false); expect(dois.porCliente.get("z")).toMatchObject({ semTrabalho: true, percentagem: null });
+  });
   it("o que ainda não tem técnico conta pela média de quem faz esse serviço", () => {
     expect(contasDoMes(d({ tarefas: [t(), t({ id: "u", estado: "por_atribuir", tecnico_pessoa_id: null, checkin_em: null, checkout_em: null })] }), "2026-12").total).toMatchObject({ custoPorFazer: 20, estimadas: 1, semCusto: 0 });
   });
@@ -81,7 +86,7 @@ describe("o dinheiro e as decisões", () => {
   it("primeiro quem dá prejuízo; a renovação que já começou não aparece", () => {
     const contratos = [k({ valor_avenca: 20, data_fim: "2027-01-03" })];
     expect(ver({ contratos, tarefas: [t()] })).toEqual(["Hotel dá prejuízo", "O contrato de Hotel acaba daqui a 10 dias"]);
-    expect(ver({ contratos }, new Set(["k"]))).toEqual([]);
+    expect(ver({ contratos }, new Set(["k"]))).toEqual(["Falta registar o trabalho"]);
   });
   it("sem permissão para ver custos, não diz que faltam", () => expect(ver({ veCustos: false, tarefas: [t({ tecnico_pessoa_id: "x" })] })).toEqual([]));
   it("avisa de quem não tem custo por hora", () => expect(ver({ tarefas: [t({ tecnico_pessoa_id: "x" })] })).toEqual(["Um técnico sem custo por hora"]));

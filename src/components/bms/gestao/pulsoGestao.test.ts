@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { contasDoMes, type ContratoGestao, type DadosGestao, type FaturaGestao, type TarefaGestao } from "./contasGestao";
-import { SEM_SIMULAR, ateAoBanco, cadaEuro, cincoNumeros, estadoGeral, ligacoes, oPior, oQueAconteceu, perguntas, pontosDoDia, porIdade, semanasDasPessoas, simular } from "./pulsoGestao";
+import { SEM_SIMULAR, ateAoBanco, cadaEuro, cincoNumeros, estadoGeral, fraseDaCasa, ligacoes, oPior, oQueAconteceu, perguntas, pontosDoDia, porIdade, semanasDasPessoas, simular } from "./pulsoGestao";
 
 const k = (x: Partial<ContratoGestao> = {}): ContratoGestao => ({ id: "k", cliente_id: "a", titulo: "Avença", estado: "ativo", data_inicio: "2026-01-01", data_fim: null, tem_avenca: true, valor_avenca: 1000, periodicidade_pagamento: "mensal", linhas: [{ servico: "limpeza", valor: 1 }], ...x });
 const f = (x: Partial<FaturaGestao> = {}): FaturaGestao => ({ cliente_id: "a", contrato_id: "k", pedido_id: null, valor: 1000, total: 1230, vencimento: "2026-12-10", estado: "preparada", paga_em: null, created_at: "2026-12-05T10:00:00Z", periodo_inicio: "2026-12-01", periodo_fim: "2026-12-31", ...x });
@@ -12,10 +12,15 @@ const estados = (l: ReturnType<typeof numeros>) => Object.fromEntries(l.map((n) 
 
 describe("os cinco números", () => {
   it("com tudo bem, tudo é bom e não há pior", () => {
-    const l = numeros(d({ tarefas: [t()] }));
+    const l = numeros(d({ tarefas: [t()], faturas: [f({ estado: "paga" })] }));
     expect(estados(l)).toEqual({ receita: "ok", margem: "ok", receber: "ok", horas: "ok", contratos: "ok" });
-    expect([estadoGeral(l), oPior(l)]).toEqual(["ok", null]);
-    expect(l[1]).toMatchObject({ valor: 90, serie: [100, 90] });
+    expect([estadoGeral(l), oPior(l), fraseDaCasa(l)]).toEqual(["ok", null, "A casa está em ordem"]);
+    expect(l[1]).toMatchObject({ valor: 90, serie: [null, 90] });
+  });
+  it("com contratos mas sem trabalho nem cobranças, diz o que falta saber em vez de dar tudo por bom", () => {
+    const l = numeros(d());
+    expect(estados(l)).toMatchObject({ receita: "ok", margem: "neutro", receber: "neutro", horas: "neutro" });
+    expect([l[1]!.nota, l[2]!.nota, fraseDaCasa(l)]).toEqual(["Ainda sem trabalho registado", "Ainda sem cobranças", "Nada em alerta, mas há 3 números por saber"]);
   });
   it("o título é o do pior", () => {
     const l = numeros(d({ faturas: [f()], contratos: [k({ data_fim: "2027-02-10" })] }));

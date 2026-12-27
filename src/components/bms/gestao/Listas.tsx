@@ -7,7 +7,7 @@ import { SERVICOS, type Servico } from "@/lib/bms/tipos";
 import { cn } from "@/lib/utils";
 import { BotaoSecundario, CARTAO, Chip, TOM, ordem, type Tom } from "../pecas";
 import { casaCom } from "../clientes/regrasClientes";
-import { custoTexto, margemTexto, nomeDoMes, type Conta, type Mes } from "./contasGestao";
+import { custoTexto, margemPorSaber, margemTexto, nomeDoMes, type Conta, type Mes } from "./contasGestao";
 import { Contar, Par, Quadro, horas, inteiro, pct, tomDaMargem } from "./pecasGestao";
 import type { Facto, TipoFacto, semanasDasPessoas } from "./pulsoGestao";
 
@@ -32,7 +32,7 @@ export function Empresas({ m, alvo, abrir }: { m: Mes; alvo: number | null; abri
                 {c ? (
                   <>
                     <Contar valor={c.receita} escreve={inteiro} className="block text-3xl font-bold" />
-                    {c.semCusto ? null : <Barra c={c} i={i} />}
+                    {margemPorSaber(c) ? null : <Barra c={c} i={i} />}
                     <span className="grid grid-cols-2 gap-2 text-sm"><Par n="Custo" v={custoTexto(c, inteiro)} /><Par n="Margem" v={margemTexto(c, inteiro)} /></span>
                     <span className="block text-sm text-muted-foreground">{c.feitas === 1 ? "1 serviço feito" : `${c.feitas} serviços feitos`}{c.porFazer ? `, ${c.porFazer} por fazer` : ""}</span>
                   </>
@@ -60,8 +60,8 @@ export function Clientes({ m, alvo, nome }: { m: Mes; alvo: number | null; nome:
             <Link to={`/bmg/clientes/${id}?sep=contratos`} className="grid min-h-14 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 rounded-2xl p-3 hover:bg-muted/60 md:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))_9rem]">
               <span className="min-w-0 break-words font-bold">{nome(id)}</span>
               <span className="hidden text-sm md:block"><Par n="Receita" v={inteiro(c.receita)} /></span><span className="hidden text-sm md:block"><Par n="Custo" v={custoTexto(c, inteiro)} /></span><span className="hidden text-sm md:block"><Par n="Margem" v={margemTexto(c, inteiro)} /></span>
-              <span className="justify-self-end"><Chip tom={tomDaMargem(c, alvo)}>{c.semCusto ? "Falta o custo" : c.percentagem === null ? "Sem receita" : pct(c.percentagem)}</Chip></span>
-              <span className="col-span-2 text-sm text-muted-foreground md:hidden">{inteiro(c.receita)} de receita, {c.semCusto ? "custo por saber" : `${inteiro(c.custo)} de custo`}</span>
+              <span className="justify-self-end"><Chip tom={tomDaMargem(c, alvo)}>{c.semCusto ? "Falta o custo" : c.semTrabalho ? "Sem serviços" : c.percentagem === null ? "Sem receita" : pct(c.percentagem)}</Chip></span>
+              <span className="col-span-2 text-sm text-muted-foreground md:hidden">{inteiro(c.receita)} de receita, {margemPorSaber(c) ? "custo por saber" : `${inteiro(c.custo)} de custo`}</span>
             </Link>
           </li>
         ))}

@@ -109,8 +109,10 @@ export function quando(iso: string, hoje: string): string {
   return `${DIAS_SEMANA.find((d) => d.id === semana)!.curto} ${Number(dia.slice(8))}${longe ? `/${Number(dia.slice(5, 7))}` : ""} às ${h}`;
 }
 
-export type FiltroLista = "todos" | "agora" | "servico" | "comecar" | "tratar" | "semRotinas" | "venda" | "semContrato" | "antigos" | "propostas" | "semMovimento";
-export const FILTROS_LISTA: readonly { id: FiltroLista; nome: string }[] = [{ id: "todos", nome: "Todos" }, { id: "tratar", nome: "A tratar" }, { id: "agora", nome: "A decorrer" }, { id: "servico", nome: "Em serviço" }, { id: "comecar", nome: "A começar" }, { id: "semRotinas", nome: "Sem rotinas" }, { id: "venda", nome: "Em venda" }, { id: "semContrato", nome: "Sem contrato" }, { id: "antigos", nome: "Já foram clientes" }, { id: "propostas", nome: "Só propostas" }, { id: "semMovimento", nome: "Só a ficha" }];
+export type FiltroLista = "todos" | "agora" | "servico" | "comecar" | "tratar" | "semRotinas" | "venda" | "semContrato" | "antigos" | "propostas" | "semMovimento" | "demo";
+/** Os edifícios só para mostrar o 3D ficam num cliente à parte, que não conta com os verdadeiros. */
+export const ehDemonstracao = (c: { nome: string }): boolean => c.nome.startsWith("DEMONSTRAÇÃO");
+export const FILTROS_LISTA: readonly { id: FiltroLista; nome: string }[] = [{ id: "todos", nome: "Todos" }, { id: "tratar", nome: "A tratar" }, { id: "agora", nome: "A decorrer" }, { id: "servico", nome: "Em serviço" }, { id: "comecar", nome: "A começar" }, { id: "semRotinas", nome: "Sem rotinas" }, { id: "venda", nome: "Em venda" }, { id: "semContrato", nome: "Sem contrato" }, { id: "antigos", nome: "Já foram clientes" }, { id: "propostas", nome: "Só propostas" }, { id: "semMovimento", nome: "Só a ficha" }, { id: "demo", nome: "Demonstração" }];
 /** Em que pé está cada cliente, numa palavra. O que decorre agora manda; sem nada a decorrer, conta o arquivo. */
 export type SituacaoCliente = "servico" | "comecar" | "suspenso" | "venda" | "antigo" | "propostas" | "semMovimento";
 export const NOME_SITUACAO: Record<SituacaoCliente, { nome: string; tom: Tom }> = {
@@ -138,6 +140,7 @@ export function passaNoFiltro(r: ResumoCliente | undefined, f: FiltroLista, a?: 
     case "antigos": return situacaoDoCliente(r, a) === "antigo";
     case "propostas": return situacaoDoCliente(r, a) === "propostas";
     case "semMovimento": return situacaoDoCliente(r, a) === "semMovimento";
+    case "demo": return false;
   }
 }
 export type OrdemLista = "urgentes" | "nome" | "valor" | "proximo" | "arquivo";

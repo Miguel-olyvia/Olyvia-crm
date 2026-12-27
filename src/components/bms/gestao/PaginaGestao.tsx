@@ -18,7 +18,7 @@ import { AteAoBanco, CadaEuro, Idades, LinhaDasLigacoes, MapaClientes } from "./
 import { Decisoes, Fecho, Heroi, Orbe } from "./Pulso";
 import { contasDoMes, decisoes, mesDe, nomeDoMes, somarAoMes, type DadosGestao, type Mes } from "./contasGestao";
 import { ChipEstado, Contar, Faisca, Quadro, escrever, horas, inteiro } from "./pecasGestao";
-import { SEM_SIMULAR, aSimular, ateAoBanco, cadaEuro, cincoNumeros, ligacoes, oPior, oQueAconteceu, perguntas, pontosDoDia, porIdade, semanasDasPessoas, simular, type Separador } from "./pulsoGestao";
+import { SEM_SIMULAR, aSimular, ateAoBanco, cadaEuro, cincoNumeros, fraseDaCasa, ligacoes, oQueAconteceu, perguntas, pontosDoDia, porIdade, semanasDasPessoas, simular, type Separador } from "./pulsoGestao";
 
 type Vista = "todas" | Servico;
 const SEPARADORES: readonly { id: Separador; nome: string }[] = [{ id: "pulso", nome: "Pulso" }, { id: "empresas", nome: "Empresas" }, { id: "clientes", nome: "Clientes" }, { id: "pessoas", nome: "Pessoas" }, { id: "dinheiro", nome: "Dinheiro" }, { id: "ligacoes", nome: "Ligações" }];
@@ -63,12 +63,12 @@ export function PaginaGestao() {
   const emRenovacao = negocios && new Set(negocios.flatMap((n) => (n.renova_contrato_id && n.fase !== "perdido" ? [n.renova_contrato_id] : []))), meus = so ? daEmpresa(dados, m) : dados, abertos: readonly Negocio[] = negocios ?? [];
   const numeros = cincoNumeros({ d: meus, meses, mes, alvo, emRenovacao, semDividas: !!so || semCobrancas, dinheiro: inteiro }), decidir = decisoes({ d: meus, m, alvo, cliente: nome, dinheiro: inteiro, emRenovacao });
   const pontos = pontosDoDia({ d: meus, negocios: abertos, agora, dinheiro: inteiro, so }), fluxo = cadaEuro(m), degraus = ateAoBanco(meus, m), estacoes = ligacoes({ d: meus, m: meses[meses.length - 1]!, negocios, agora, so, semCobrancas });
-  const semFluxo = <p className="text-[15px] text-muted-foreground">{m.total.semCusto ? `Falta o custo de ${m.total.semCusto === 1 ? "um serviço" : `${m.total.semCusto} serviços`}. Sem isso não se sabe para onde vai cada euro.` : "Ainda não entrou nem saiu dinheiro neste mês."}</p>;
+  const semFluxo = <p className="text-[15px] text-muted-foreground">{m.total.semCusto ? `Falta o custo de ${m.total.semCusto === 1 ? "um serviço" : `${m.total.semCusto} serviços`}. Sem isso não se sabe para onde vai cada euro.` : m.total.semTrabalho ? "Ainda não há serviços registados neste mês. Sem isso não se sabe para onde vai cada euro." : "Ainda não entrou nem saiu dinheiro neste mês."}</p>;
   const semDinheiro = <p className="text-[15px] text-muted-foreground">{so ? "As cobranças são do cliente inteiro. Vê-as em «Todas»." : "As cobranças ainda não foram lidas."}</p>, comDinheiro = !so && !semCobrancas;
-  const mapa = <MapaClientes m={m} alvo={alvo} nome={nome} />, pior = oPior(numeros);
+  const mapa = <MapaClientes m={m} alvo={alvo} nome={nome} />;
 
   const folhas = (): Folha[] => [
-    { id: "capa", titulo: `${nomeDoMes(mes)[0]!.toUpperCase()}${nomeDoMes(mes).slice(1)} de ${mes.slice(0, 4)}`, corpo: <div className="grid items-center gap-8 md:grid-cols-2"><Orbe numeros={numeros} className="max-w-[17rem] md:max-w-md" /><p className="text-balance text-center text-4xl font-semibold leading-tight md:text-left md:text-6xl">{pior ? pior.frase : "A casa está em ordem"}</p></div> },
+    { id: "capa", titulo: `${nomeDoMes(mes)[0]!.toUpperCase()}${nomeDoMes(mes).slice(1)} de ${mes.slice(0, 4)}`, corpo: <div className="grid items-center gap-8 md:grid-cols-2"><Orbe numeros={numeros} className="max-w-[17rem] md:max-w-md" /><p className="text-balance text-center text-4xl font-semibold leading-tight md:text-left md:text-6xl">{fraseDaCasa(numeros)}</p></div> },
     ...numeros.map((n): Folha => ({ id: n.id, titulo: n.nome, corpo: <div className="space-y-5 text-center"><p className="text-6xl font-bold leading-none sm:text-8xl">{n.valor === null ? "Por saber" : <Contar valor={n.valor} escreve={(v) => escrever(v, n.formato)} />}</p><p><ChipEstado estado={n.estado} className="text-lg" /></p><p className="text-xl sm:text-2xl">{n.nota}</p>{n.serie ? <Faisca serie={n.serie} className="mx-auto h-24 max-w-sm" /> : null}<p className="mx-auto max-w-lg text-[15px] text-muted-foreground">{n.regra}</p></div> })),
     { id: "decisoes", titulo: "O que é preciso decidir", corpo: <Decisoes l={decidir} grandes /> },
     ...(so ? [] : [{ id: "empresas", titulo: "As três empresas", corpo: <Empresas m={m} alvo={alvo} abrir={(x) => { mudar({ empresa: x }); setJanela(null); }} /> }]),

@@ -11,14 +11,14 @@ import { Button } from "@/components/ui/button";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useEscopoBms, useSubempresas } from "@/hooks/bms/useBms";
-import { useTarefas, useTecnicosBeta } from "@/hooks/bms/useOperacao";
+import { useProximaTarefa, useTarefas, useTecnicosBeta } from "@/hooks/bms/useOperacao";
 import { useHojeLisboa, useNomesTarefas, useTarefa, type NomesTarefas } from "@/hooks/bms/useTarefasBms";
 import { NOME_ESTADO_TAREFA, type EstadoTarefa, type Tarefa } from "@/lib/bms/tiposOperacao";
 import { cn } from "@/lib/utils";
-import { BotaoSecundario, Cabecalho, Campo, Carregando, ErroLeitura, Etiqueta, PAINEL, Pastilhas, Vazio } from "../pecas";
+import { BotaoSecundario, CARTAO, Cabecalho, Campo, Carregando, ErroLeitura, Etiqueta, PAINEL, Pastilhas, Vazio } from "../pecas";
 import { AvisoLeitura, CartaoTarefa, DadosTarefa } from "../tarefas/pecasTarefas";
 import {
-  diaPorExtenso, duracaoTexto, ondeTexto, horaLisboa, instantesDosDias, nomeDiaSemana, podeMudarTecnico, somarDias, textoIntervalo, tituloDia,
+  diaLisboa, diaPorExtenso, duracaoTexto, ondeTexto, horaLisboa, instantesDosDias, nomeDiaSemana, podeMudarTecnico, somarDias, textoIntervalo, tituloDia,
 } from "../tarefas/regrasTarefas";
 import {
   CLASSES_ESTADO, HORA_FIM, HORA_INICIO, LINHA_POR_ATRIBUIR, cabecalhoCurto, colocarBloco, diasDaSemana, faixas, horasDaRegua, porLinhaEDia, tituloSemana,
@@ -97,6 +97,8 @@ function Agenda() {
 
   const grelha = useMemo(() => porLinhaEDia(visiveis, dias), [visiveis, dias]);
   const passo = vista === "dia" ? 1 : 7;
+  const proxima = useProximaTarefa({ de: janela.ate, estados: ehMae ? ESTADOS_MAE : ESTADOS_FILHA, empresa: empresa || undefined, ativo: !!tarefas && !visiveis.length }).data;
+  const diaProximo = !isLoading && !visiveis.length && proxima ? diaLisboa(proxima.inicio_previsto) : null;
 
   return (
     <div className="space-y-6">
@@ -145,6 +147,12 @@ function Agenda() {
       ) : (
         <>
           <AvisoLeitura erro={nomes.erro} texto="Não foi possível ler todos os nomes: algumas tarefas aparecem sem cliente, edifício ou ativo." />
+          {diaProximo ? (
+            <div className={cn(CARTAO, "bms-entra flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between")}>
+              <p className="text-[15px]"><b className="block text-base">Nada marcado nesta semana</b>O trabalho seguinte é {nomeDiaSemana(diaProximo).toLowerCase()}, {diaPorExtenso(diaProximo)}.</p>
+              <BotaoSecundario type="button" className="shrink-0" onClick={() => mudar({ dia: diaProximo })}>Ir para esse dia<ArrowRight className="h-4 w-4" aria-hidden="true" /></BotaoSecundario>
+            </div>
+          ) : null}
           <Legenda />
           {/* Telemóvel e ecrãs estreitos: um dia de cada vez */}
           <div className="lg:hidden">

@@ -2,7 +2,7 @@
 // euro, a história do mês e a simulação. Regras puras, com testes. Tudo sai das contas de contasGestao.ts: aqui não se fazem contas novas à margem.
 import { SERVICOS, type Negocio, type Servico } from "@/lib/bms/tipos";
 import { diaLisboa } from "../tarefas/regrasTarefas";
-import { DIAS_DE_RENOVAR, avencaPorMes, dinheiroDoMes, faturaNoMes, mesDe, minutosFeitos, ultimoDia, type Conta, type CustoPessoa, type DadosGestao, type FaturaGestao, type Lado, type Mes } from "./contasGestao";
+import { DIAS_DE_RENOVAR, avencaPorMes, dinheiroDoMes, faturaNoMes, margemPorSaber, mesDe, minutosFeitos, ultimoDia, type Conta, type CustoPessoa, type DadosGestao, type FaturaGestao, type Lado, type Mes } from "./contasGestao";
 
 export type Estado = "ok" | "aviso" | "alerta" | "neutro";
 export const NOME_ESTADO: Record<Estado, string> = { ok: "Bom", aviso: "Atenção", alerta: "Crítico", neutro: "Por saber" };
@@ -45,7 +45,7 @@ export function cincoNumeros({ d, meses, mes, alvo, emRenovacao, semDividas, din
     id: "margem", nome: atual ? "Margem prevista" : "Margem", valor: p, formato: "pct", ir: "clientes", serie: ate.map((x) => x.total.percentagem), regra: alvo === null ? "Crítica quando o trabalho custa mais do que entra." : `Boa a partir do objetivo (${pct(alvo)}). Crítica abaixo de metade.`,
     estado: p === null ? "neutro" : p < 0 || (alvo !== null && p < alvo / 2) ? "alerta" : alvo !== null && p < alvo ? "aviso" : "ok",
     frase: p === null ? "A margem está por saber" : p < 0 ? `O trabalho custa mais ${dinheiro(-t.margem)} do que entra` : `Ficam ${pct(p)} do que entra`,
-    nota: t.semCusto ? `Falta o custo de ${plural(t.semCusto, "serviço", "serviços")}` : p === null ? "Sem receita neste mês" : `Sobram ${dinheiro(t.margem)}${alvo === null ? "" : `. Objetivo: ${pct(alvo)}`}`,
+    nota: t.semCusto ? `Falta o custo de ${plural(t.semCusto, "serviço", "serviços")}` : t.semTrabalho ? "Ainda sem trabalho registado" : p === null ? "Sem receita neste mês" : `Sobram ${dinheiro(t.margem)}${alvo === null ? "" : `. Objetivo: ${pct(alvo)}`}`,
   };
   const c = dinheiroDoMes(d.faturas, mes, d.hoje), parte = c.porReceber > 0 ? (c.emAtraso / c.porReceber) * 100 : 0;
   const receber: Numero = semDividas ? {
@@ -53,8 +53,8 @@ export function cincoNumeros({ d, meses, mes, alvo, emRenovacao, semDividas, din
     estado: t.feitas || t.porFazer ? "ok" : "neutro", frase: `${plural(t.feitas, "serviço feito", "serviços feitos")}`, nota: t.porFazer ? `${t.porFazer} por fazer este mês` : "Nenhum por fazer",
   } : {
     id: "receber", nome: "Por receber hoje", valor: c.porReceber, formato: "euros", ir: "dinheiro", regra: "Boa sem nada em atraso. Crítica quando mais de um quarto já passou do prazo.",
-    estado: !c.nAtraso ? "ok" : parte > 25 ? "alerta" : "aviso", frase: c.nAtraso ? `${dinheiro(c.emAtraso)} já passaram do prazo` : `Faltam receber ${dinheiro(c.porReceber)}, nada em atraso`,
-    nota: c.nAtraso ? `${dinheiro(c.emAtraso)} em atraso, com IVA` : "Nada em atraso, com IVA",
+    estado: !d.faturas.some((f) => f.estado !== "anulada") ? "neutro" : !c.nAtraso ? "ok" : parte > 25 ? "alerta" : "aviso", frase: c.nAtraso ? `${dinheiro(c.emAtraso)} já passaram do prazo` : `Faltam receber ${dinheiro(c.porReceber)}, nada em atraso`,
+    nota: c.nAtraso ? `${dinheiro(c.emAtraso)} em atraso, com IVA` : d.faturas.some((f) => f.estado !== "anulada") ? "Nada em atraso, com IVA" : "Ainda sem cobranças",
   };
   const h = aHorasDoMes(m), horas: Numero = {
     id: "horas", nome: "Chegadas a horas", valor: h, formato: "pct", ir: "pessoas", serie: ate.map(aHorasDoMes), regra: "Conta até 15 minutos depois da hora. Boa a partir de 90 %, crítica abaixo de 75 %.",
@@ -72,6 +72,12 @@ const PESO: Record<Estado, number> = { alerta: 3, aviso: 2, ok: 1, neutro: 0 };
 export const estadoGeral = (l: readonly Pick<Numero, "estado">[]): Estado => l.reduce<Estado>((pior, n) => (PESO[n.estado] > PESO[pior] ? n.estado : pior), "neutro");
 /** O número que dá o título: o primeiro dos piores, se houver algum que não esteja bem. */
 export const oPior = (l: readonly Numero[]): Numero | null => { const e = estadoGeral(l); return e === "alerta" || e === "aviso" ? l.find((n) => n.estado === e)! : null; };
+
+/** A frase de cima: o pior número; sem nada mal, só se diz que está em ordem quando se sabe quase tudo. */
+export function fraseDaCasa(l: readonly Numero[]): string {
+  const pior = oPior(l), porSaber = l.filter((n) => n.estado === "neutro").length;
+  return pior ? pior.frase : porSaber === l.length ? "Ainda não há contas para mostrar" : porSaber > 1 ? `Nada em alerta, mas há ${porSaber} números por saber` : "A casa está em ordem";
+}
 
 export interface Ponto { id: string; texto: string; destaque: string; para: string }
 /** O que se passa agora: o terreno de hoje, o dinheiro do mês e o que está para entrar. */
@@ -110,7 +116,7 @@ export interface Fluxo { entra: Fatia[]; sai: Fatia[]; /** A soma dos dois lados
 const NOME_LADO: Record<Lado, string> = { ...(Object.fromEntries(SERVICOS.map((s) => [s.id, s.empresa])) as Record<Servico, string>), outro: "Por repartir" };
 /** Para onde vai cada euro: o que cada empresa traz e o que o trabalho dela leva; o resto é margem. `null` sem dinheiro ou se faltar algum custo. */
 export function cadaEuro(m: Mes): Fluxo | null {
-  const t = m.total; if (t.semCusto || !(t.receita > 0 || t.custo > 0)) return null;
+  const t = m.total; if (margemPorSaber(t) || !(t.receita > 0 || t.custo > 0)) return null;
   const lados = ([...SERVICOS.map((s) => s.id), "outro"] as Lado[]).filter((l) => m.porServico.has(l)), perde = Math.max(0, t.custo - t.receita), total = Math.max(t.receita, t.custo);
   const f = (id: string, nome: string, valor: number): Fatia => ({ id, nome, valor, parte: valor / total });
   const entra = lados.map((l) => f(l, NOME_LADO[l], m.porServico.get(l)!.receita)), sai = lados.map((l) => f(`custo-${l}`, `Trabalho ${NOME_LADO[l]}`, m.porServico.get(l)!.custo));

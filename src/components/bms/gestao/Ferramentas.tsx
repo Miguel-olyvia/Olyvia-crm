@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import { JanelaForm } from "../contratos/JanelaForm";
 import { BotaoLigeiro, BotaoPrincipal, BotaoSecundario, CARTAO, TOM, ordem } from "../pecas";
 import { procurar } from "../vercomo/regrasVerComo";
-import { custoTexto, margemTexto, type Conta } from "./contasGestao";
+import { custoTexto, margemPorSaber, margemTexto, type Conta } from "./contasGestao";
 import { Contar, inteiro, pct } from "./pecasGestao";
 import { SEM_SIMULAR, aSimular, type Pergunta, type Separador, type Simulacao } from "./pulsoGestao";
 
@@ -20,7 +20,7 @@ const MANDOS: readonly { id: keyof Simulacao; nome: string; explica: string; de:
 const sinal = (n: number): string => (n > 0 ? `+${n} %` : n < 0 ? `−${-n} %` : "Igual");
 
 export function Simulador({ s, mudar, antes, depois, fechar }: { s: Simulacao; mudar: (s: Simulacao) => void; antes: Conta; depois: Conta; fechar: () => void }) {
-  const sabe = !antes.semCusto && !depois.semCusto, dif = depois.margem - antes.margem;
+  const sabe = !margemPorSaber(antes) && !margemPorSaber(depois), dif = depois.margem - antes.margem;
   return (
     <section aria-label="Simular" className={cn(CARTAO, "bms-entra p-5 sm:p-6")}>
       <div className="flex items-start justify-between gap-3">
@@ -39,7 +39,7 @@ export function Simulador({ s, mudar, antes, depois, fechar }: { s: Simulacao; m
         </div>
         <div className={cn("flex flex-col justify-center gap-3 rounded-3xl p-5", !sabe || !aSimular(s) ? "bg-[hsl(var(--cartao-dentro))]" : dif >= 0 ? TOM.ok : TOM.alerta)}>
           {([["Receita", inteiro(antes.receita), inteiro(depois.receita)], ["Custo", custoTexto(antes, inteiro), custoTexto(depois, inteiro)], ["Margem", margemTexto(antes, inteiro), margemTexto(depois, inteiro)]] as const).map(([n, a, b]) => <p key={n} className="flex flex-wrap items-baseline justify-between gap-x-3"><span className="font-semibold">{n}</span><span className="tabular-nums"><span className="text-sm opacity-80">{a}</span> <ArrowRight className="inline h-3.5 w-3.5" aria-label="passa a" /> <b className="text-lg">{b}</b></span></p>)}
-          <p className="text-lg font-bold" aria-live="polite">{!sabe ? "Falta o custo de algum serviço para se saber a margem." : !aSimular(s) ? "Ainda não mexeste em nada." : <>{dif >= 0 ? "Sobram mais " : "Sobram menos "}<Contar valor={Math.abs(dif)} escreve={inteiro} /> por mês{depois.percentagem === null ? "" : ` (${pct(depois.percentagem)})`}</>}</p>
+          <p className="text-lg font-bold" aria-live="polite">{!sabe ? antes.semTrabalho ? "Ainda não há serviços registados neste mês: a margem está por saber." : "Falta o custo de algum serviço para se saber a margem." : !aSimular(s) ? "Ainda não mexeste em nada." : <>{dif >= 0 ? "Sobram mais " : "Sobram menos "}<Contar valor={Math.abs(dif)} escreve={inteiro} /> por mês{depois.percentagem === null ? "" : ` (${pct(depois.percentagem)})`}</>}</p>
           <BotaoSecundario type="button" disabled={!aSimular(s)} onClick={() => mudar(SEM_SIMULAR)} className="self-start bg-card"><RotateCcw className="h-4 w-4" aria-hidden="true" />Repor</BotaoSecundario>
         </div>
       </div>

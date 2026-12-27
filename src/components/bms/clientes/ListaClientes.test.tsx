@@ -65,6 +65,12 @@ describe("ListaClientes", () => {
   });
   it("se o que decorre não se conseguir ler, diz o erro e a lista continua", () => { f.lista = { data: undefined, error: new Error("Sem rede") }; abrir(); expect(screen.getByRole("alert")).toHaveTextContent("Sem rede"); expect(nomes()).toHaveLength(3); expect(screen.queryByText("Sem contrato")).toBeNull(); });
   it("enquanto não se leem os edifícios, não diz que faltam", () => { const { unmount } = abrir(); expect(screen.getAllByText(/Falta o edifício/)).toHaveLength(2); unmount(); f.edificios = undefined; abrir(); expect(screen.queryByText(/Falta o edifício/)).toBeNull(); expect(screen.queryByText(/0 edifícios/)).toBeNull(); });
+  it("a demonstração fica à parte: não conta, tem o seu filtro e aparece a quem a procura", () => {
+    f.clientes = [...f.clientes, { id: "d", nome: "DEMONSTRAÇÃO (não é um cliente)" }]; f.edificios = [...(f.edificios as unknown[]), { id: "e9", cliente_id: "d", nome: "Demonstração: Torre", morada: null }];
+    const { unmount } = abrir(); expect(nomes()).toHaveLength(3); expect(screen.getByText("3 clientes · 2 edifícios")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^Demonstração\s*1$/ })); expect(nomes()).toEqual(["DEMONSTRAÇÃO (não é um cliente)"]); unmount();
+    abrir("/bmg/clientes?q=torre"); expect(nomes()).toEqual(["DEMONSTRAÇÃO (não é um cliente)"]);
+  });
   it("o endereço guarda o filtro e a ordem", () => { abrir("/bmg/clientes?ver=venda&ordem=nome"); expect(nomes()).toEqual(["Beta Lda"]); expect(screen.getByRole("button", { name: "Ordenar: De A a Z" })).toBeInTheDocument(); });
 });
 

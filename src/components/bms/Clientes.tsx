@@ -23,6 +23,7 @@ import { cn } from "@/lib/utils";
 import { JanelaForm } from "./contratos/JanelaForm";
 import { PagamentosDoCliente } from "./cobrancas/PagamentosDoCliente";
 import { ListaClientes as ListaDeClientes } from "./clientes/ListaClientes";
+import { ehDemonstracao } from "./clientes/regrasLista";
 import { HistoricoDoCliente } from "./clientes/HistoricoDoCliente";
 import { EmpresasDoCliente } from "./clientes/EmpresasDoCliente";
 import { SeparadorContratos } from "./contratos/SeparadorContratos";
@@ -90,7 +91,7 @@ export function FichaCliente() {
   const porArrancar = (negocios ?? []).filter((n) => passoDaFase(n.fase) === "contrato" && !vendas.some((v) => v.negocio_id === n.id));
   const semAtivos = (edificios ?? []).filter((e) => (contagem.data?.get(e.id)?.total ?? 0) === 0);
   // Só se diz o que falta quando está tudo lido: um passo «por fazer» que afinal está feito confundia.
-  const pronto = podeEditar && !percursos.isLoading && !percursos.error && !!edificios && !!negocios && !!contratos.data && (ativosC.length === 0 || rotinas.data !== undefined) && (edificios.length === 0 || !!contagem.data);
+  const pronto = podeEditar && !ehDemonstracao(cliente) && !percursos.isLoading && !percursos.error && !!edificios && !!negocios && !!contratos.data && (ativosC.length === 0 || rotinas.data !== undefined) && (edificios.length === 0 || !!contagem.data);
   const arranque = pronto ? arranqueDoCliente({ edificios: edificios.length, semAtivos: semAtivos.length, contratosAtivos: ativosC.length, semRotinas: rotinas.data === false, porArrancar: porArrancar.length > 0 }) : null;
   async function porEmServico() {
     try {

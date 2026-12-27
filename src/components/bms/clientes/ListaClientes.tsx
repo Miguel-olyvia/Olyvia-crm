@@ -1,6 +1,6 @@
 // A lista de clientes (refeita a 24/12/2026: «não consigo ver nada do que está a decorrer, nem rotinas»). Cada cliente diz quem lá está agora,
 // o próximo serviço, o contrato, as rotinas e o que precisa de alguém. Abre-se ali mesmo para ver tudo, sem sair da lista.
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { AlertTriangle, ArrowRight, CalendarClock, ChevronDown, FileText, LayoutGrid, Plus, Repeat, Rows3 } from "lucide-react";
 import { useResumoArquivo } from "@/hooks/bms/useArquivoBms";
@@ -24,7 +24,7 @@ import { Paginas } from "./Paginas";
 import { TabelaClientes } from "./TabelaClientes";
 import { TabelaEdificios } from "./TabelaEdificios";
 import { casaCom } from "./regrasClientes";
-import { FILTROS_LISTA, ORDENS_LISTA, ordenarClientes, passaNoFiltro, problemasPorCliente, quando, quandoSeFaz, resumirClientes, ritmo, type FiltroLista, type OrdemLista, type ResumoCliente } from "./regrasLista";
+import { FILTROS_LISTA, ORDENS_LISTA, ehDemonstracao, ordenarClientes, passaNoFiltro, problemasPorCliente, quando, quandoSeFaz, resumirClientes, ritmo, type FiltroLista, type OrdemLista, type ResumoCliente } from "./regrasLista";
 
 const contar = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 const curto = (n: string) => n.replace(/\s*Beta$/, "");
@@ -60,14 +60,18 @@ export function ListaClientes({ aoCriar }: { /** Só quem pode criar clientes o 
   }), [clientes.data, pesquisa, porCliente, deQuem.data, empresa, resumos]);
   // com o arquivo lido, «sem contrato» divide-se em três: já foi cliente, só teve propostas, só tem ficha
   const filtros = FILTROS_LISTA.filter((f) => ha(f.id));
-  const quantos = useMemo(() => new Map(FILTROS_LISTA.map((f) => [f.id, resumos ? procurados.filter((c) => passaNoFiltro(resumos.get(c.id), f.id, arquivo.data?.get(c.id))).length : null])), [procurados, resumos, arquivo.data]);
+  // a demonstração vê-se à parte, no filtro dela; a procurar pelo nome também aparece
+  const aProcurar = !!pesquisa.trim();
+  const passa = useCallback((c: Cliente, f: FiltroLista) => (ehDemonstracao(c) ? f === "demo" || (f === "todos" && aProcurar) : passaNoFiltro(resumos?.get(c.id), f, arquivo.data?.get(c.id))), [resumos, arquivo.data, aProcurar]);
+  const quantos = useMemo(() => new Map(FILTROS_LISTA.map((f) => [f.id, resumos ? procurados.filter((c) => passa(c, f.id)).length : null])), [procurados, resumos, passa]);
   const vistos = useMemo(() => {
-    const l = resumos ? ordenarClientes(procurados.filter((c) => passaNoFiltro(resumos.get(c.id), filtro, arquivo.data?.get(c.id))), resumos, porOrdem, arquivo.data) : procurados;
+    const l = resumos ? ordenarClientes(procurados.filter((c) => passa(c, filtro)), resumos, porOrdem, arquivo.data) : procurados.filter((c) => !ehDemonstracao(c) || aProcurar);
     // a procurar, quem tem o texto no nome vem antes de quem só o tem na morada ou numa rotina
     return pesquisa.trim() ? [...l].sort((x, y) => Number(casaCom(pesquisa, [y.nome])) - Number(casaCom(pesquisa, [x.nome]))) : l;
-  }, [procurados, resumos, filtro, porOrdem, pesquisa, arquivo.data]);
+  }, [procurados, resumos, filtro, porOrdem, pesquisa, aProcurar, arquivo.data, passa]);
+  const deDemo = useMemo(() => new Set((clientes.data ?? []).filter(ehDemonstracao).map((c) => c.id)), [clientes.data]);
   const nomeCliente = useMemo(() => new Map((clientes.data ?? []).map((c) => [c.id, c.nome])), [clientes.data]);
-  const casas = useMemo(() => (vista === "edificios" ? (edificios.data ?? []).filter((e) => (empresa === "todas" || !!deQuem.data?.get(e.cliente_id)?.some((x) => x.empresa_id === empresa)) && casaCom(pesquisa, [e.nome, e.sigla, e.morada, nomeCliente.get(e.cliente_id)])).sort((a, b) => a.nome.localeCompare(b.nome, "pt", { numeric: true })) : []), [vista, edificios.data, empresa, deQuem.data, pesquisa, nomeCliente]);
+  const casas = useMemo(() => (vista === "edificios" ? (edificios.data ?? []).filter((e) => (aProcurar || !deDemo.has(e.cliente_id)) && (empresa === "todas" || !!deQuem.data?.get(e.cliente_id)?.some((x) => x.empresa_id === empresa)) && casaCom(pesquisa, [e.nome, e.sigla, e.morada, nomeCliente.get(e.cliente_id)])).sort((a, b) => a.nome.localeCompare(b.nome, "pt", { numeric: true })) : []), [vista, edificios.data, empresa, deQuem.data, pesquisa, aProcurar, deDemo, nomeCliente]);
   const anos = useMemo(() => { let de = Infinity, ate = 0; for (const a of arquivo.data?.values() ?? []) { if (a.de) de = Math.min(de, a.de); if (a.ate) ate = Math.max(ate, a.ate); } return ate ? Array.from({ length: ate - de + 1 }, (_, i) => ate - i) : []; }, [arquivo.data]);
 
   const nomeEmpresa = new Map((empresas.data ?? []).map((e) => [e.id, curto(e.nome)])), nomeEdificio = new Map((edificios.data ?? []).map((e) => [e.id, e.nome]));
@@ -79,7 +83,7 @@ export function ListaClientes({ aoCriar }: { /** Só quem pode criar clientes o 
 
   return (
     <div ref={topo} className="scroll-mt-4 space-y-5">
-      <Cabecalho titulo="Clientes" descricao={n ? [contar(n, "cliente", "clientes"), edificios.data ? contar(edificios.data.length, "edifício", "edifícios") : null].filter(Boolean).join(" · ") : undefined} acoes={botaoNovo} />
+      <Cabecalho titulo="Clientes" descricao={n ? [contar(n - deDemo.size, "cliente", "clientes"), edificios.data ? contar(edificios.data.filter((e) => !deDemo.has(e.cliente_id)).length, "edifício", "edifícios") : null].filter(Boolean).join(" · ") : undefined} acoes={botaoNovo} />
       {clientes.isLoading ? <Carregando /> : clientes.error ? <ErroLeitura erro={clientes.error} /> : !n ? (
         <Vazio titulo="Ainda não há clientes" texto="Quando um negócio do Pipeline é aceite, o cliente aparece aqui sozinho." acao={botaoNovo} />
       ) : (

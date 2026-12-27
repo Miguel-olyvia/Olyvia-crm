@@ -33,7 +33,7 @@ describe("PaginaGestao", () => {
   it("muda de mês pelo gráfico e volta", () => {
     abrir();
     fireEvent.click(screen.getByRole("button", { name: /^novembro: receita/ }));
-    expect(numero("Margem")).toHaveTextContent(/100 %/);
+    expect(numero("Margem")).toHaveTextContent(/Por saber.*Ainda sem trabalho registado/);
     expect(screen.queryByText("Como o mês deve fechar")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Mês seguinte" }));
     expect(screen.getByText("Como o mês deve fechar")).toBeInTheDocument();

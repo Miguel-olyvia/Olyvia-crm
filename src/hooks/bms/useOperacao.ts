@@ -71,6 +71,20 @@ export function useTarefas(filtro: FiltroTarefas = {}, opcoes: { ativo?: boolean
   });
 }
 
+/** A primeira tarefa a partir de um momento: para uma semana vazia dizer quando é que há trabalho. */
+export function useProximaTarefa({ de, estados, empresa, ativo }: { de: string; estados: readonly EstadoTarefa[]; empresa?: string; ativo: boolean }) {
+  const { org, ehMae, pronto } = useEscopoBms();
+  return useQuery({
+    queryKey: [CHAVE_BMS, org, "tarefas", "proxima", ehMae, empresa ?? null, estados.join(","), de],
+    enabled: pronto && ativo,
+    queryFn: async () => {
+      let q = dbBms.from("bmg_beta_tarefas").select("id, inicio_previsto").is("deleted_at", null).eq(ehMae ? "organization_id" : "empresa_responsavel_id", org).in("estado", estados as string[]).gte("inicio_previsto", de);
+      if (empresa) q = q.eq("empresa_responsavel_id", empresa);
+      return (await lerBms<Pick<Tarefa, "id" | "inicio_previsto">[]>(q.order("inicio_previsto").limit(1)))[0] ?? null;
+    },
+  });
+}
+
 /** Os técnicos pela RPC bmg_beta_tecnicos: para a mãe os das três subempresas, para uma subempresa os seus. */
 export function useTecnicosBeta() {
   const { org, pronto } = useEscopoBms();
