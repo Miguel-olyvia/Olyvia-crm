@@ -12,6 +12,7 @@ import { useOrgContexto } from "@/hooks/useOrgContexto";
 import {
   useCliente, useClientes, useContagemAtivos, useEdificios, useGravarCliente, useGravarEdificio, useGravarNegocio, useNegocios, useOrgAtivaBms, useSubempresas,
 } from "@/hooks/bms/useBms";
+import { useDocumentosDoCliente } from "@/hooks/bms/useArquivoBms";
 import { useContratos } from "@/hooks/bms/useContratosBms";
 import { usePercursosCliente } from "@/hooks/bms/usePercursoBms";
 import { useSaudeDosEdificios } from "@/hooks/bms/useSaudeBms";
@@ -22,6 +23,7 @@ import { cn } from "@/lib/utils";
 import { JanelaForm } from "./contratos/JanelaForm";
 import { PagamentosDoCliente } from "./cobrancas/PagamentosDoCliente";
 import { ListaClientes as ListaDeClientes } from "./clientes/ListaClientes";
+import { HistoricoDoCliente } from "./clientes/HistoricoDoCliente";
 import { EmpresasDoCliente } from "./clientes/EmpresasDoCliente";
 import { SeparadorContratos } from "./contratos/SeparadorContratos";
 import { SeparadorPedidos } from "./pedidos";
@@ -41,7 +43,7 @@ export function ListaClientes() {
   return <><ListaDeClientes aoCriar={podeEditar ? () => setNovo(true) : undefined} />{novo ? <DialogoCliente cliente={null} fechar={() => setNovo(false)} /> : null}</>;
 }
 
-const SEPARADORES_CLIENTE = ["edificios", "contratos", "pedidos", "dados"] as const;
+const SEPARADORES_CLIENTE = ["edificios", "contratos", "pedidos", "historico", "dados"] as const;
 type SeparadorCliente = (typeof SEPARADORES_CLIENTE)[number];
 /** «negocios» era um separador à parte: os endereços antigos abrem nos dados. */
 const lerSeparador = (v: string | null): SeparadorCliente => (v === "negocios" ? "dados" : SEPARADORES_CLIENTE.find((x) => x === v) ?? "edificios");
@@ -68,7 +70,10 @@ export function FichaCliente() {
   const [portal, setPortal] = useState(false);
   // O separador aberto vai no endereço (?sep=): a área Pedidos e as ligações de fora abrem logo o separador certo.
   const [parametros, setParametros] = useSearchParams();
-  const separador = lerSeparador(parametros.get("sep"));
+  const historico = useDocumentosDoCliente(podeEditar ? id : undefined), pedido = lerSeparador(parametros.get("sep"));
+  // sem o SQL do arquivo (null) não há separador. Se a leitura falhar, ou ainda estiver a chegar a quem pediu o histórico, ele fica e diz o que se passa
+  const temHistorico = podeEditar && historico.data !== null && (!!historico.data || !!historico.error || pedido === "historico");
+  const separador = pedido === "historico" && !temHistorico ? "edificios" : pedido;
   const mudarSeparador = (v: string) => {
     const novos = new URLSearchParams(parametros);
     if (v === "edificios") novos.delete("sep"); else novos.set("sep", v);
@@ -146,7 +151,7 @@ export function FichaCliente() {
       ) : null}
 
       <Tabs value={separador} onValueChange={mudarSeparador}>
-        <Separadores valor={separador} itens={[{ v: "edificios", t: "Edifícios" }, ...(podeEditar ? [{ v: "contratos", t: "Avença" }, { v: "pedidos", t: "Pedidos" }] : []), { v: "dados", t: "Dados" }]} />
+        <Separadores valor={separador} itens={[{ v: "edificios", t: "Edifícios" }, ...(podeEditar ? [{ v: "contratos", t: "Avença" }, { v: "pedidos", t: "Pedidos" }] : []), ...(temHistorico ? [{ v: "historico", t: "Histórico" }] : []), { v: "dados", t: "Dados" }]} />
 
         <TabsContent value="edificios" className="mt-5">
           {aCarregarEdificios ? <Carregando /> : erroEdificios ? <ErroLeitura erro={erroEdificios} /> : (
@@ -189,6 +194,8 @@ export function FichaCliente() {
             <TabsContent value="pedidos" className="mt-5"><SeparadorPedidos clienteId={cliente.id} /></TabsContent>
           </>
         ) : null}
+
+        {temHistorico ? <TabsContent value="historico" className="mt-5"><HistoricoDoCliente key={cliente.id} clienteId={cliente.id} /></TabsContent> : null}
 
         <TabsContent value="dados" className="mt-5 grid gap-4 lg:grid-cols-2">
           <section aria-label="Dados do cliente" className={cn(CARTAO, "space-y-4 p-5")}>

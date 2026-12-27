@@ -1,6 +1,7 @@
 // O que está a decorrer em cada cliente (24/12/2026): contrato, rotinas, quem lá está agora, o próximo serviço, o que falta pagar e o que
 // precisa de alguém. Regras puras, com testes. O ecrã lê tudo de uma vez e estas contas dividem-no pelos clientes.
 import { DIAS_SEMANA, ESTADOS_PEDIDO, type EstadoPedido, type EstadoTarefa, type Frequencia } from "@/lib/bms/tiposOperacao";
+import type { ResumoArquivo } from "@/lib/bms/arquivo";
 import type { Edificio, FaseNegocio, Servico } from "@/lib/bms/tipos";
 import { avencaPorMes, partesDoContrato } from "../gestao/contasGestao";
 import type { Tom } from "../pecas";
@@ -108,9 +109,23 @@ export function quando(iso: string, hoje: string): string {
   return `${DIAS_SEMANA.find((d) => d.id === semana)!.curto} ${Number(dia.slice(8))}${longe ? `/${Number(dia.slice(5, 7))}` : ""} às ${h}`;
 }
 
-export type FiltroLista = "todos" | "agora" | "servico" | "comecar" | "tratar" | "semRotinas" | "venda" | "semContrato";
-export const FILTROS_LISTA: readonly { id: FiltroLista; nome: string }[] = [{ id: "todos", nome: "Todos" }, { id: "tratar", nome: "A tratar" }, { id: "agora", nome: "A decorrer" }, { id: "servico", nome: "Em serviço" }, { id: "comecar", nome: "A começar" }, { id: "semRotinas", nome: "Sem rotinas" }, { id: "venda", nome: "Em venda" }, { id: "semContrato", nome: "Sem contrato" }];
-export function passaNoFiltro(r: ResumoCliente | undefined, f: FiltroLista): boolean {
+export type FiltroLista = "todos" | "agora" | "servico" | "comecar" | "tratar" | "semRotinas" | "venda" | "semContrato" | "antigos" | "propostas" | "semMovimento";
+export const FILTROS_LISTA: readonly { id: FiltroLista; nome: string }[] = [{ id: "todos", nome: "Todos" }, { id: "tratar", nome: "A tratar" }, { id: "agora", nome: "A decorrer" }, { id: "servico", nome: "Em serviço" }, { id: "comecar", nome: "A começar" }, { id: "semRotinas", nome: "Sem rotinas" }, { id: "venda", nome: "Em venda" }, { id: "semContrato", nome: "Sem contrato" }, { id: "antigos", nome: "Já foram clientes" }, { id: "propostas", nome: "Só propostas" }, { id: "semMovimento", nome: "Só a ficha" }];
+/** Em que pé está cada cliente, numa palavra. O que decorre agora manda; sem nada a decorrer, conta o arquivo. */
+export type SituacaoCliente = "servico" | "comecar" | "suspenso" | "venda" | "antigo" | "propostas" | "semMovimento";
+export const NOME_SITUACAO: Record<SituacaoCliente, { nome: string; tom: Tom }> = {
+  servico: { nome: "Em serviço", tom: "ok" }, comecar: { nome: "A começar", tom: "azul" }, suspenso: { nome: "Suspenso", tom: "aviso" }, venda: { nome: "Em venda", tom: "lilas" },
+  antigo: { nome: "Já foi cliente", tom: "pessego" }, propostas: { nome: "Só propostas", tom: "neutro" }, semMovimento: { nome: "Só a ficha", tom: "neutro" },
+};
+export function situacaoDoCliente(r: ResumoCliente | undefined, a: ResumoArquivo | undefined): SituacaoCliente {
+  if (r?.contratos.length) return "servico";
+  if (r?.futuros.length) return "comecar";
+  if (r?.outro === "suspenso") return "suspenso";
+  if (r?.venda) return "venda";
+  if (r?.outro === "terminado" || a?.contratos) return "antigo";
+  return a?.propostas ? "propostas" : "semMovimento";
+}
+export function passaNoFiltro(r: ResumoCliente | undefined, f: FiltroLista, a?: ResumoArquivo): boolean {
   switch (f) {
     case "todos": return true;
     case "agora": return !!r?.agora.length;
@@ -120,15 +135,18 @@ export function passaNoFiltro(r: ResumoCliente | undefined, f: FiltroLista): boo
     case "semRotinas": return temContrato(r) && !r!.rotinas.length;
     case "venda": return !!r?.venda;
     case "semContrato": return !temContrato(r);
+    case "antigos": return situacaoDoCliente(r, a) === "antigo";
+    case "propostas": return situacaoDoCliente(r, a) === "propostas";
+    case "semMovimento": return situacaoDoCliente(r, a) === "semMovimento";
   }
 }
-export type OrdemLista = "urgentes" | "nome" | "valor" | "proximo";
-export const ORDENS_LISTA: readonly { id: OrdemLista; nome: string }[] = [{ id: "urgentes", nome: "Urgentes primeiro" }, { id: "proximo", nome: "Próximo serviço" }, { id: "valor", nome: "Os que pagam mais" }, { id: "nome", nome: "De A a Z" }];
+export type OrdemLista = "urgentes" | "nome" | "valor" | "proximo" | "arquivo";
+export const ORDENS_LISTA: readonly { id: OrdemLista; nome: string }[] = [{ id: "urgentes", nome: "Urgentes primeiro" }, { id: "proximo", nome: "Próximo serviço" }, { id: "valor", nome: "Os que pagam mais" }, { id: "nome", nome: "De A a Z" }, { id: "arquivo", nome: "Com mais arquivo" }];
 /** Quem está em serviço vem sempre antes de quem ainda não tem nada: com centenas de clientes, o que decorre não se pode perder no fim. */
-export function ordenarClientes<T extends { id: string; nome: string }>(l: readonly T[], m: ReadonlyMap<string, ResumoCliente>, ordem: OrdemLista): T[] {
+export function ordenarClientes<T extends { id: string; nome: string }>(l: readonly T[], m: ReadonlyMap<string, ResumoCliente>, ordem: OrdemLista, arquivo?: ReadonlyMap<string, ResumoArquivo> | null): T[] {
   const nivel = (r?: ResumoCliente) => (!r ? 0 : r.agora.length ? 3 : r.contratos.length ? 2 : r.futuros.length || r.venda ? 1 : 0), valor = (r?: ResumoCliente) => (r?.porMes ?? 0) + (r?.porMesFuturo ?? 0), seguinte = (r?: ResumoCliente) => (r?.agora.length ? "0" : r?.seguintes[0]?.inicio_previsto ?? "9");
   return [...l].sort((a, b) => {
-    const x = m.get(a.id), y = m.get(b.id), d = ordem === "urgentes" ? (y?.peso ?? 0) - (x?.peso ?? 0) || nivel(y) - nivel(x) : ordem === "valor" ? valor(y) - valor(x) : ordem === "proximo" ? seguinte(x).localeCompare(seguinte(y)) : 0;
+    const x = m.get(a.id), y = m.get(b.id), d = ordem === "urgentes" ? (y?.peso ?? 0) - (x?.peso ?? 0) || nivel(y) - nivel(x) : ordem === "valor" ? valor(y) - valor(x) : ordem === "proximo" ? seguinte(x).localeCompare(seguinte(y)) : ordem === "arquivo" ? (arquivo?.get(b.id)?.n ?? 0) - (arquivo?.get(a.id)?.n ?? 0) : 0;
     return d || a.nome.localeCompare(b.nome, "pt", { numeric: true });
   });
 }

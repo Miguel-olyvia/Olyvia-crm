@@ -2,22 +2,28 @@
 // o próximo serviço, o contrato, as rotinas e o que precisa de alguém. Abre-se ali mesmo para ver tudo, sem sair da lista.
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { AlertTriangle, ArrowRight, CalendarClock, ChevronDown, FileText, Plus, Repeat } from "lucide-react";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { AlertTriangle, ArrowRight, CalendarClock, ChevronDown, FileText, LayoutGrid, Plus, Repeat, Rows3 } from "lucide-react";
+import { useResumoArquivo } from "@/hooks/bms/useArquivoBms";
 import { useClientes, useContagemAtivos, useEdificios, useNegocios, useSubempresas } from "@/hooks/bms/useBms";
 import { useEmpresasDosClientes } from "@/hooks/bms/useClientesEmpresasBms";
 import { useListaClientes } from "@/hooks/bms/useListaClientesBms";
 import { useAgora } from "@/hooks/bms/usePulseBms";
+import { GRUPOS_DOCUMENTO } from "@/lib/bms/arquivo";
 import { NOME_FASE, type Cliente, type Edificio } from "@/lib/bms/tipos";
 import { ESTADOS_PEDIDO } from "@/lib/bms/tiposOperacao";
 import { cn } from "@/lib/utils";
 import { diaMes } from "../cobrancas/regrasCobrancas";
 import { dataPorExtenso } from "../contratos/regrasContratos";
 import { Predio, humorDoEdificio, type Humor } from "../Predio";
-import { ASPETO_SERVICO, BotaoPrincipal, BotaoSecundario, CARTAO, Cabecalho, Carregando, Chip, ChipServico, ErroLeitura, Vazio, ordem } from "../pecas";
+import { ASPETO_SERVICO, BotaoPrincipal, BotaoSecundario, CARTAO, Cabecalho, Carregando, Chip, ChipServico, ErroLeitura, Pastilhas, Vazio, ordem } from "../pecas";
 import { diaLisboa, diaPorExtenso, horaLisboa } from "../tarefas/regrasTarefas";
-import { MostrarMais, Procurar } from "./ClientesDaEmpresa";
-import { MOSTRA, casaCom } from "./regrasClientes";
+import { ArquivoGeral } from "./ArquivoGeral";
+import { Procurar } from "./ClientesDaEmpresa";
+import { Escolha } from "./Escolha";
+import { Paginas } from "./Paginas";
+import { TabelaClientes } from "./TabelaClientes";
+import { TabelaEdificios } from "./TabelaEdificios";
+import { casaCom } from "./regrasClientes";
 import { FILTROS_LISTA, ORDENS_LISTA, ordenarClientes, passaNoFiltro, problemasPorCliente, quando, quandoSeFaz, resumirClientes, ritmo, type FiltroLista, type OrdemLista, type ResumoCliente } from "./regrasLista";
 
 const contar = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
@@ -27,88 +33,112 @@ const dinheiro = (n: number) => inteiros.format(n);
 /** «21 ago 2027»: nas colunas, a data por extenso parte em duas linhas. */
 const curta = (d: string) => `${diaMes(d)} ${d.slice(0, 4)}`;
 
+type Vista = "clientes" | "edificios" | "arquivo";
+const POR_PAGINA = { tabela: 50, cartoes: 24 } as const;
+
 export function ListaClientes({ aoCriar }: { /** Só quem pode criar clientes o recebe. */ aoCriar?: () => void }) {
-  const clientes = useClientes(), edificios = useEdificios(), negocios = useNegocios(), lista = useListaClientes(), deQuem = useEmpresasDosClientes(), empresas = useSubempresas(), agora = useAgora(60_000);
+  const clientes = useClientes(), edificios = useEdificios(), negocios = useNegocios(), lista = useListaClientes(), deQuem = useEmpresasDosClientes(), empresas = useSubempresas(), arquivo = useResumoArquivo(), agora = useAgora(60_000);
   const contagem = useContagemAtivos((edificios.data ?? []).map((e) => e.id));
-  const [sp, setSp] = useSearchParams(), [ate, setAte] = useState(MOSTRA), [aberto, setAberto] = useState<string | null>(null);
-  const pesquisa = sp.get("q") ?? "", empresa = sp.get("empresa") ?? "todas", filtro = FILTROS_LISTA.find((f) => f.id === sp.get("ver"))?.id ?? "todos", porOrdem = ORDENS_LISTA.find((o) => o.id === sp.get("ordem"))?.id ?? "urgentes";
-  // no endereço: voltar da ficha do cliente devolve a lista como estava
-  const mudar = (k: string, v: string, omissao: string) => { setAte(MOSTRA); setSp((a) => { const n = new URLSearchParams(a); if (v === omissao) n.delete(k); else n.set(k, v); return n; }, { replace: true }); };
+  const [sp, setSp] = useSearchParams(), [aberto, setAberto] = useState<string | null>(null), topo = useRef<HTMLDivElement>(null);
+  const pesquisa = sp.get("q") ?? "", empresa = sp.get("empresa") ?? "todas", pedido = FILTROS_LISTA.find((f) => f.id === sp.get("ver"))?.id ?? "todos", porOrdem = ORDENS_LISTA.find((o) => o.id === sp.get("ordem"))?.id ?? "urgentes";
+  const modo = sp.get("modo") === "cartoes" ? "cartoes" : "tabela", comArquivo = !!arquivo.data, ha = (id: FiltroLista) => (comArquivo ? id !== "semContrato" : !["antigos", "propostas", "semMovimento"].includes(id)), filtro = arquivo.data === undefined || ha(pedido) ? pedido : "todos", vista: Vista = sp.get("vista") === "edificios" ? "edificios" : sp.get("vista") === "arquivo" && comArquivo ? "arquivo" : "clientes";
+  const pedida = Math.max(0, (Number(sp.get("pag")) || 1) - 1);
+  // no endereço: voltar da ficha do cliente devolve a lista como estava. Mudar o que se vê volta à primeira página
+  const mudar = (k: string, v: string, omissao: string) => setSp((a) => { const n = new URLSearchParams(a); if (k !== "pag") n.delete("pag"); if (v === omissao) n.delete(k); else n.set(k, v); return n; }, { replace: true });
+  const virar = (p: number) => { mudar("pag", String(p + 1), "1"); topo.current?.scrollIntoView?.({ block: "start", behavior: "smooth" }); };
   // o que se escreve fica aqui e só depois passa ao endereço: a escrever depressa, o endereço chega atrasado e comia letras
   const [escrito, setEscrito] = useState(pesquisa), enviados = useRef([pesquisa]);
   useEffect(() => { const i = enviados.current.lastIndexOf(pesquisa); if (i >= 0) enviados.current.splice(0, i); else { enviados.current = [pesquisa]; setEscrito(pesquisa); } }, [pesquisa]);
-  useEffect(() => { if (escrito === enviados.current[enviados.current.length - 1]) return; const t = setTimeout(() => { enviados.current.push(escrito); mudar("q", escrito, ""); }, 200); return () => clearTimeout(t); });
+  useEffect(() => { if (escrito === enviados.current[enviados.current.length - 1]) return; const t = setTimeout(() => { enviados.current.push(escrito); mudar("q", escrito, ""); }, vista === "arquivo" ? 400 : 200); return () => clearTimeout(t); });
   const hoje = diaLisboa(agora);
 
   const porCliente = useMemo(() => { const m = new Map<string, Edificio[]>(); for (const e of edificios.data ?? []) m.set(e.cliente_id, [...(m.get(e.cliente_id) ?? []), e]); return m; }, [edificios.data]);
   const resumos = useMemo(() => (lista.data ? resumirClientes({ d: lista.data, negocios: negocios.data ?? [], problemas: problemasPorCliente(edificios.data ?? [], contagem.data), agora, hoje, dinheiro }) : null), [lista.data, negocios.data, edificios.data, contagem.data, agora, hoje]);
   const procurados = useMemo(() => (clientes.data ?? []).filter((c) => {
     const suas = deQuem.data?.get(c.id) ?? [], r = resumos?.get(c.id);
-    return (empresa === "todas" || suas.some((x) => x.empresa_id === empresa)) && casaCom(pesquisa, [c.nome, c.nif, c.codigo, c.contacto_nome, ...suas.map((x) => x.codigo), ...(porCliente.get(c.id) ?? []).flatMap((e) => [e.nome, e.morada]), ...(r?.rotinas.map((x) => x.nome) ?? [])]);
+    return (empresa === "todas" || suas.some((x) => x.empresa_id === empresa)) && casaCom(pesquisa, [c.nome, c.nif, c.codigo, c.contacto_nome, c.morada_faturacao, ...suas.map((x) => x.codigo), ...(porCliente.get(c.id) ?? []).flatMap((e) => [e.nome, e.morada]), ...(r?.rotinas.map((x) => x.nome) ?? [])]);
   }), [clientes.data, pesquisa, porCliente, deQuem.data, empresa, resumos]);
-  const quantos = useMemo(() => new Map(FILTROS_LISTA.map((f) => [f.id, resumos ? procurados.filter((c) => passaNoFiltro(resumos.get(c.id), f.id)).length : null])), [procurados, resumos]);
+  // com o arquivo lido, «sem contrato» divide-se em três: já foi cliente, só teve propostas, só tem ficha
+  const filtros = FILTROS_LISTA.filter((f) => ha(f.id));
+  const quantos = useMemo(() => new Map(FILTROS_LISTA.map((f) => [f.id, resumos ? procurados.filter((c) => passaNoFiltro(resumos.get(c.id), f.id, arquivo.data?.get(c.id))).length : null])), [procurados, resumos, arquivo.data]);
   const vistos = useMemo(() => {
-    const l = resumos ? ordenarClientes(procurados.filter((c) => passaNoFiltro(resumos.get(c.id), filtro)), resumos, porOrdem) : procurados;
+    const l = resumos ? ordenarClientes(procurados.filter((c) => passaNoFiltro(resumos.get(c.id), filtro, arquivo.data?.get(c.id))), resumos, porOrdem, arquivo.data) : procurados;
     // a procurar, quem tem o texto no nome vem antes de quem só o tem na morada ou numa rotina
     return pesquisa.trim() ? [...l].sort((x, y) => Number(casaCom(pesquisa, [y.nome])) - Number(casaCom(pesquisa, [x.nome]))) : l;
-  }, [procurados, resumos, filtro, porOrdem, pesquisa]);
+  }, [procurados, resumos, filtro, porOrdem, pesquisa, arquivo.data]);
+  const nomeCliente = useMemo(() => new Map((clientes.data ?? []).map((c) => [c.id, c.nome])), [clientes.data]);
+  const casas = useMemo(() => (vista === "edificios" ? (edificios.data ?? []).filter((e) => (empresa === "todas" || !!deQuem.data?.get(e.cliente_id)?.some((x) => x.empresa_id === empresa)) && casaCom(pesquisa, [e.nome, e.sigla, e.morada, nomeCliente.get(e.cliente_id)])).sort((a, b) => a.nome.localeCompare(b.nome, "pt", { numeric: true })) : []), [vista, edificios.data, empresa, deQuem.data, pesquisa, nomeCliente]);
+  const anos = useMemo(() => { let de = Infinity, ate = 0; for (const a of arquivo.data?.values() ?? []) { if (a.de) de = Math.min(de, a.de); if (a.ate) ate = Math.max(ate, a.ate); } return ate ? Array.from({ length: ate - de + 1 }, (_, i) => ate - i) : []; }, [arquivo.data]);
 
   const nomeEmpresa = new Map((empresas.data ?? []).map((e) => [e.id, curto(e.nome)])), nomeEdificio = new Map((edificios.data ?? []).map((e) => [e.id, e.nome]));
   const botaoNovo = aoCriar ? <BotaoPrincipal onClick={aoCriar}><Plus className="h-5 w-5" aria-hidden="true" />Novo cliente</BotaoPrincipal> : undefined, n = clientes.data?.length ?? 0;
   // só se escolhe a empresa quando já há clientes ligados a alguma
-  const comEmpresas = !!deQuem.data?.size;
+  const comEmpresas = !!deQuem.data?.size || empresa !== "todas", empresaPorLer = empresa !== "todas" && deQuem.data === undefined, arquivoPorLer = arquivo.data === undefined && !ha(pedido), porPagina = vista === "edificios" ? POR_PAGINA.tabela : POR_PAGINA[modo], total = vista === "edificios" ? casas.length : vistos.length, pagina = Math.min(pedida, Math.max(0, Math.ceil(total / porPagina) - 1)), de = pagina * porPagina;
+  const verTodos = <BotaoSecundario type="button" onClick={() => setSp((a) => { const x = new URLSearchParams(); for (const k of ["vista", "modo"]) { const v = a.get(k); if (v) x.set(k, v); } return x; }, { replace: true })}>Ver todos</BotaoSecundario>;
+  const erros = [lista.error, deQuem.error, edificios.error, negocios.error, contagem.error, arquivo.error].filter(Boolean).slice(0, 1).map((e, i) => <ErroLeitura key={i} erro={e} />);
 
   return (
-    <div className="space-y-5">
+    <div ref={topo} className="scroll-mt-4 space-y-5">
       <Cabecalho titulo="Clientes" descricao={n ? [contar(n, "cliente", "clientes"), edificios.data ? contar(edificios.data.length, "edifício", "edifícios") : null].filter(Boolean).join(" · ") : undefined} acoes={botaoNovo} />
       {clientes.isLoading ? <Carregando /> : clientes.error ? <ErroLeitura erro={clientes.error} /> : !n ? (
         <Vazio titulo="Ainda não há clientes" texto="Quando um negócio do Pipeline é aceite, o cliente aparece aqui sozinho." acao={botaoNovo} />
       ) : (
         <>
+          <Pastilhas rotulo="O que ver" valor={vista} opcoes={[{ id: "clientes", nome: "Clientes" }, { id: "edificios", nome: "Edifícios" }, ...(comArquivo ? [{ id: "arquivo" as const, nome: "Arquivo" }] : [])]} aoMudar={(v) => mudar("vista", v, "clientes")} />
           <div className="flex flex-wrap items-center gap-3">
             <div className="w-full max-w-md"><Procurar valor={escrito} aoMudar={setEscrito} /></div>
-            {comEmpresas ? <Escolha rotulo="Clientes de que empresa" valor={empresa} opcoes={[{ id: "todas", nome: "Todas as empresas" }, ...[...nomeEmpresa].map(([id, nome]) => ({ id, nome }))]} aoMudar={(v) => mudar("empresa", v, "todas")} /> : null}
-            {resumos ? <Escolha rotulo="Ordenar" valor={porOrdem} opcoes={ORDENS_LISTA} aoMudar={(v) => mudar("ordem", v, "urgentes")} /> : null}
+            {comEmpresas ? <Escolha rotulo="Clientes de que empresa" valor={empresa} opcoes={[{ id: "todas", nome: "Todas as empresas" }, ...[...nomeEmpresa].map(([id, nome]) => ({ id, nome })), ...(empresa !== "todas" && !nomeEmpresa.has(empresa) ? [{ id: empresa, nome: "Outra empresa" }] : [])]} aoMudar={(v) => mudar("empresa", v, "todas")} /> : null}
+            {vista === "clientes" && resumos ? <Escolha rotulo="Ordenar" valor={porOrdem} opcoes={ORDENS_LISTA.filter((o) => comArquivo || o.id !== "arquivo")} aoMudar={(v) => mudar("ordem", v, "urgentes")} /> : null}
+            {vista === "clientes" ? (
+              <button type="button" aria-label={modo === "tabela" ? "Ver em cartões" : "Ver em tabela"} title={modo === "tabela" ? "Ver em cartões" : "Ver em tabela"} onClick={() => mudar("modo", modo === "tabela" ? "cartoes" : "tabela", "tabela")} className="bms-mola grid h-12 w-12 place-items-center rounded-full bg-card shadow-cartao">{modo === "tabela" ? <LayoutGrid className="h-5 w-5" aria-hidden="true" /> : <Rows3 className="h-5 w-5" aria-hidden="true" />}</button>
+            ) : null}
           </div>
-          {resumos ? (
-            <div role="group" aria-label="Que clientes ver" className="flex flex-wrap gap-2">
-              {FILTROS_LISTA.map((f) => <PastilhaFiltro key={f.id} id={f.id} nome={f.nome} n={quantos.get(f.id) ?? 0} ativo={filtro === f.id} aoTocar={() => mudar("ver", f.id, "todos")} />)}
-            </div>
-          ) : null}
-          {[lista.error, deQuem.error, edificios.error, negocios.error, contagem.error].filter(Boolean).slice(0, 1).map((e, i) => <ErroLeitura key={i} erro={e} />)}
-          {lista.isLoading ? <Carregando texto="A ver o que está a decorrer…" /> : null}
-          {vistos.length === 0 ? <Vazio titulo="Nenhum cliente assim" texto="Procura por outro nome, ou vê todos." acao={<BotaoSecundario type="button" onClick={() => { setAte(MOSTRA); setSp({}, { replace: true }); }}>Ver todos</BotaoSecundario>} /> : null}
-          <ul className="space-y-3">
-            {vistos.slice(0, ate).map((c, i) => {
-              const seus = porCliente.get(c.id) ?? [];
-              return (
-                <li key={c.id} className="bms-entra" style={ordem(Math.min(i % MOSTRA, 12))}>
-                  <Linha c={c} seus={seus} semEdificio={!!edificios.data && !seus.length} humor={(id) => (contagem.data ? humorDoEdificio(contagem.data.get(id)) : "feliz")} r={resumos?.get(c.id)} lido={!!resumos} hoje={hoje} aberto={aberto === c.id} aoAbrir={() => setAberto((a) => (a === c.id ? null : c.id))}
-                    empresas={(deQuem.data?.get(c.id) ?? []).map((x) => nomeEmpresa.get(x.empresa_id) ?? "Outra empresa")} nomeEdificio={(id) => nomeEdificio.get(id) ?? ""} />
-                </li>
-              );
-            })}
-          </ul>
-          <MostrarMais total={vistos.length} ate={ate} aoMostrar={() => setAte((x) => x + MOSTRA)} />
+          {vista === "arquivo" ? (
+            <>{erros}<ArquivoGeral texto={pesquisa} grupo={GRUPOS_DOCUMENTO.find((g) => g.id === sp.get("tipo"))?.id ?? "tudo"} ano={Number(sp.get("ano")) || null} empresa={empresa === "todas" ? null : empresa} pagina={pedida} anos={anos} aoMudar={(k, v, omissao) => (k === "pag" ? virar(Number(v) - 1) : mudar(k, v, omissao))} /></>
+          ) : vista === "edificios" ? (
+            <>
+              {erros}
+              {edificios.error || (empresaPorLer && deQuem.error) ? null : !edificios.data || empresaPorLer ? <Carregando /> : !casas.length ? <Vazio titulo="Nenhum edifício assim" texto="Procura pela morada ou pelo cliente, ou vê todos." acao={verTodos} /> : <TabelaEdificios linhas={casas.slice(de, de + porPagina)} nomeCliente={(id) => nomeCliente.get(id) ?? ""} contagem={contagem.data} />}
+              <Paginas total={casas.length} pagina={pagina} porPagina={porPagina} aoMudar={virar} />
+            </>
+          ) : (
+            <>
+              {resumos ? (
+                <div role="group" aria-label="Que clientes ver" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-2 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
+                  {filtros.map((f) => <PastilhaFiltro key={f.id} id={f.id} nome={f.nome} n={quantos.get(f.id) ?? 0} ativo={filtro === f.id} aoTocar={() => mudar("ver", f.id, "todos")} />)}
+                </div>
+              ) : null}
+              {erros}
+              {lista.isLoading ? <Carregando texto="A ver o que está a decorrer…" /> : null}
+              {empresaPorLer || arquivoPorLer ? ((empresaPorLer && deQuem.error) || (arquivoPorLer && arquivo.error) ? null : <Carregando />) : vistos.length === 0 ? <Vazio titulo="Nenhum cliente assim" texto="Procura por outro nome, ou vê todos." acao={verTodos} /> : modo === "tabela" ? (
+                <TabelaClientes linhas={vistos.slice(de, de + porPagina).map((c) => ({ c, edificios: porCliente.get(c.id) ?? [], r: resumos?.get(c.id), arquivo: arquivo.data?.get(c.id), empresas: (deQuem.data?.get(c.id) ?? []).map((x) => [nomeEmpresa.get(x.empresa_id) ?? "Outra empresa", x.codigo].filter(Boolean).join(" ")) }))}
+                  lido={!!resumos && arquivo.data !== undefined} comArquivo={comArquivo} hoje={hoje} ordem={porOrdem} aoOrdenar={(o) => mudar("ordem", o, "urgentes")} dinheiro={dinheiro} curta={curta} />
+              ) : (
+                <ul className="space-y-3">
+                  {vistos.slice(de, de + porPagina).map((c, i) => {
+                    const seus = porCliente.get(c.id) ?? [];
+                    return (
+                      <li key={c.id} className="bms-entra" style={ordem(Math.min(i, 12))}>
+                        <Linha c={c} seus={seus} semEdificio={!!edificios.data && !seus.length} humor={(id) => (contagem.data ? humorDoEdificio(contagem.data.get(id)) : "feliz")} r={resumos?.get(c.id)} lido={!!resumos} hoje={hoje} aberto={aberto === c.id} aoAbrir={() => setAberto((a) => (a === c.id ? null : c.id))}
+                          empresas={(deQuem.data?.get(c.id) ?? []).map((x) => nomeEmpresa.get(x.empresa_id) ?? "Outra empresa")} nomeEdificio={(id) => nomeEdificio.get(id) ?? ""} />
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+              <Paginas total={vistos.length} pagina={pagina} porPagina={porPagina} aoMudar={virar} />
+            </>
+          )}
         </>
       )}
     </div>
   );
 }
 
-function Escolha<T extends string>({ rotulo, valor, opcoes, aoMudar }: { rotulo: string; valor: T; opcoes: readonly { id: T; nome: string }[]; aoMudar: (v: T) => void }) {
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild><button type="button" aria-label={`${rotulo}: ${opcoes.find((o) => o.id === valor)?.nome ?? ""}`} className="bms-mola inline-flex min-h-12 items-center gap-2 rounded-full bg-card px-5 text-[15px] font-bold shadow-cartao">{opcoes.find((o) => o.id === valor)?.nome ?? opcoes[0]?.nome}<ChevronDown className="h-4 w-4 text-muted-foreground" aria-hidden="true" /></button></DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="rounded-3xl border-0 p-2 shadow-cartao"><DropdownMenuRadioGroup value={valor} onValueChange={(v) => aoMudar(v as T)}>{opcoes.map((o) => <DropdownMenuRadioItem key={o.id} value={o.id} className="min-h-11 rounded-2xl pr-4 text-[15px]">{o.nome}</DropdownMenuRadioItem>)}</DropdownMenuRadioGroup></DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
-
 function PastilhaFiltro({ id, nome, n, ativo, aoTocar }: { id: FiltroLista; nome: string; n: number; ativo: boolean; aoTocar: () => void }) {
   if (!n && !ativo && id !== "todos") return null;
   return (
-    <button type="button" aria-pressed={ativo} onClick={aoTocar} className={cn("bms-mola inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-[15px] font-bold", ativo ? "bg-primary text-primary-foreground" : "bg-card shadow-cartao")}>
+    <button type="button" aria-pressed={ativo} onClick={aoTocar} className={cn("bms-mola inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-4 text-[15px] font-bold", ativo ? "bg-primary text-primary-foreground" : "bg-card shadow-cartao")}>
       {id === "agora" ? <span className={cn("h-2.5 w-2.5 rounded-full bms-bate", ativo ? "bg-primary-foreground" : "bg-emerald-600")} aria-hidden="true" /> : null}
       {nome}<span className={cn("tabular-nums", ativo ? "opacity-80" : "text-muted-foreground")}>{n}</span>
     </button>
