@@ -109,7 +109,7 @@ export function fazerMapa(d: DadosMapa, so?: Servico): Mapa {
           if (p.custo > 0) { linhas.push({ chave: `p-${s}`, tipo: "pessoas", nome: `${nPessoas(p.pessoas)}${varios}`, valor: c2(p.custo), origem: "pessoas", servico: s, nota: p.repartido ? "Quem trabalha em vários edifícios conta só pela parte deste" : null, custo: null }); incerto ||= p.repartido; }
         } else if (feitoFora(s)) { /* a conta do fornecedor já lá está */ } else if (h > 0) {
           linhas.push({ chave: `h-${s}`, tipo: "pessoas", nome: `${horasTexto(h)} por mês${varios}`, valor: c2(h * taxa), origem: "horas", servico: s, nota: `A ${taxa.toLocaleString("pt-PT", { minimumFractionDigits: 2 })} € cada hora`, custo: null }); incerto = true;
-        } else if ((m.avencas.get(s) ?? 0) > 0) falta.push(`quem faz a ${NOMES[s]}`);
+        } else if ((m.avencas.get(s) ?? 0) > 0) falta.push(s === "concierge" ? "quem está na portaria" : `quem faz a ${NOMES[s]}`);
       }
       const gente = soma(linhas.filter((l) => l.tipo === "pessoas" && (l.servico === "limpeza" || (!l.servico && servicos.length === 1))).map((l) => l.valor));
       if (s === "limpeza" && gente > 0 && !tem("consumiveis", s)) { linhas.push({ chave: "c-limpeza", tipo: "consumiveis", nome: "Produtos de limpeza", valor: c2((gente * CONSUMIVEIS_PCT) / 100), origem: "casa", servico: s, nota: `${CONSUMIVEIS_PCT} % da mão de obra`, custo: null }); incerto = true; }

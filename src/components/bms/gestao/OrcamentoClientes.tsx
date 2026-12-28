@@ -91,7 +91,7 @@ function Mosaico({ m, alvo, nome, euros, cada, abrir }: { m: Mapa; alvo: number 
             return (
               <button key={a.id} type="button" tabIndex={-1} onClick={() => abrir(a.id)} onPointerEnter={() => setSobre(a.id)} className="absolute p-px" style={{ left: `${a.x}%`, top: `${a.y}%`, width: `${a.w}%`, height: `${a.h}%` }}>
                 <span style={{ ...ordem(Math.min(i, 24)), background: FUNDO[cor], boxShadow: sobre === a.id ? `inset 0 0 0 3px ${COR[cor]}` : undefined }} className={cn("bms-salta flex h-full w-full flex-col justify-between overflow-hidden text-left text-foreground transition-shadow", medio ? "rounded-2xl" : "rounded-lg", grande ? "p-3" : "p-1.5")}>
-                  {comNome ? <span className={cn("font-bold leading-tight", !grande ? "truncate text-[11px]" : h > 100 ? "line-clamp-3 break-words text-sm" : "truncate text-sm")}>{nomeCurto(nome(a.id))}</span> : null}
+                  {comNome ? <span className={cn("font-bold leading-tight", !grande ? "truncate text-[11px]" : h > 124 ? "line-clamp-3 break-words text-sm" : h > 100 ? "line-clamp-2 break-words text-sm" : "truncate text-sm")}>{nomeCurto(nome(a.id))}</span> : null}
                   {medio ? <span className={cn("mt-auto whitespace-nowrap font-bold tabular-nums", grande ? "text-lg" : "text-xs")}>{c.pct === null ? "?" : pct(c.pct)}</span> : null}
                 </span>
               </button>
