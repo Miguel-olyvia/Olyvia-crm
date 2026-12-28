@@ -193,7 +193,7 @@ export function AoVivo({ aoVerLista }: { aoVerLista: () => void }) {
 
   const vista = (
     <section ref={topo} aria-label="Ao vivo" className={cn(apresenta ? "bms-pagina h-full overflow-y-auto bg-background lg:overflow-hidden" : "relative scroll-mt-4")}>
-      <div className={cn("relative isolate overflow-hidden", apresenta ? "h-[68dvh] lg:h-dvh" : "h-[68dvh] min-h-[26rem] rounded-[2rem] shadow-cartao lg:h-[calc(100dvh-13.5rem)] lg:min-h-[38rem]")} style={{ backgroundColor: coresDaHora(m).terra }}>
+      <div className={cn("relative isolate overflow-hidden", apresenta ? "h-[68dvh] lg:h-dvh" : "h-[68dvh] min-h-[26rem] rounded-[2rem] shadow-cartao lg:h-[calc(100dvh-16.5rem)] lg:min-h-[36rem]")} style={{ backgroundColor: coresDaHora(m).terra }}>
         {falha === "mapa" ? <div className="grid h-full place-items-center p-8"><p role="status" className={cn("max-w-xs rounded-[1.75rem] p-5 text-center text-[15px] font-semibold", VIDRO)}>O mapa não abriu neste aparelho. O que se passa vê-se na lista.</p></div> : (
           <SeFalhar aoFalhar={() => setFalha("mapa")}><Suspense fallback={<div className="grid h-full place-items-center"><p role="status" className={cn("rounded-full px-5 py-3 text-[15px] font-semibold", VIDRO)}>A abrir o mapa…</p></div>}>
             <MapaVivo ref={mapa} discreto={apresenta && esconde && !deQuem} pontos={pontos} aspetos={aspetos} minutos={m} rodar={apresenta && !escolhido} doisDedos={!largo && !apresenta} etiquetas={etiquetas} aoTocar={escolher} aoPassar={setSobre} aoFalhar={setFalha} aoAbrir={() => setAberto(true)}
