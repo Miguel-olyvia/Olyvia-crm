@@ -3,10 +3,10 @@
 import { SERVICOS, euros, type Servico } from "@/lib/bms/tipos";
 import type { EstadoTarefa } from "@/lib/bms/tiposOperacao";
 import type { Tom } from "../pecas";
+import type { ProdutoFornecedor } from "../produtos/regrasProdutos";
 import { diaLisboa } from "../tarefas/regrasTarefas";
 
 export type TipoFornecedor = "fornecedor" | "subcontratado";
-export const TIPOS_FORNECEDOR: readonly { id: TipoFornecedor; nome: string }[] = [{ id: "subcontratado", nome: "Faz serviços" }, { id: "fornecedor", nome: "Vende material" }];
 export type Unidade = "hora" | "m2" | "visita" | "mes";
 export const UNIDADES: readonly { id: Unidade; nome: string; por: string }[] = [
   { id: "hora", nome: "Por hora", por: "por hora" }, { id: "m2", nome: "Por m²", por: "por m²" }, { id: "visita", nome: "Por visita", por: "por visita" }, { id: "mes", nome: "Por mês", por: "por mês" },
@@ -20,6 +20,7 @@ export interface Fornecedor {
   /** O que faz, numa frase. Daqui para baixo só a BMG Services lê (migração 20270171500000). */
   descricao: string | null; areas: string[]; /** As áreas em que é o primeiro a chamar. */ primeira_escolha: string[]; /** As empresas do grupo que o usam. */ empresas: string[];
   ultimo_movimento_em: string | null; /** Documentos por ano, sem valores. */ movimentos: Record<string, number>;
+  /** O que fornece (migração 20270176000000). Pode ser as duas coisas; `tipo` segue o faz_servicos. */ vende_produtos: boolean; faz_servicos: boolean;
 }
 export interface ServicoFornecedor { id: string; fornecedor_id?: string; servico: Servico; nome: string; preco: number | null; unidade: Unidade; estado: EstadoServico; motivo: string | null; /** Só para a equipa: decide-se a versão que se viu. */ updated_at?: string }
 export interface TecnicoFornecedor {
@@ -34,9 +35,15 @@ export interface TarefaParceiro {
   checkin_em: string | null; checkout_em: string | null; notas_fecho: string | null; edificio: string; morada: string | null;
 }
 export interface VistaFornecedor {
-  quem: "fornecedor"; org: string; ate: string; fornecedor: Pick<Fornecedor, "id" | "nome" | "tipo" | "contacto_nome" | "email" | "telefone" | "zona">;
-  servicos: ServicoFornecedor[]; tecnicos: TecnicoFornecedor[]; tarefas: TarefaParceiro[];
+  quem: "fornecedor"; org: string; ate: string; fornecedor: Pick<Fornecedor, "id" | "nome" | "tipo" | "contacto_nome" | "email" | "telefone" | "zona"> & Partial<Pick<Fornecedor, "vende_produtos" | "faz_servicos">>;
+  servicos: ServicoFornecedor[]; tecnicos: TecnicoFornecedor[]; tarefas: TarefaParceiro[]; /** Falta enquanto a base não tiver o «BMG 42». */ produtos?: ProdutoFornecedor[];
 }
+
+/** O que cada um fornece. Sem o «BMG 42» só há o tipo antigo. O que já lá está mostra-se sempre, mesmo que se tenha desligado. */
+export function oQueFornece(f: Pick<Fornecedor, "tipo"> & Partial<Pick<Fornecedor, "vende_produtos" | "faz_servicos">>, tem: { produtos?: number; servicos?: number; tecnicos?: number } = {}): { produtos: boolean; servicos: boolean } {
+  return { produtos: (f.vende_produtos ?? f.tipo === "fornecedor") || !!tem.produtos, servicos: (f.faz_servicos ?? f.tipo === "subcontratado") || !!tem.servicos || !!tem.tecnicos };
+}
+export const nomeDoQueFornece = (x: { produtos: boolean; servicos: boolean }): string => (x.produtos && x.servicos ? "Produtos e serviços" : x.produtos ? "Vende produtos" : "Faz serviços");
 
 export const nomeDoServico = (s: Servico): string => SERVICOS.find((x) => x.id === s)?.nome ?? s;
 export const precoTexto = (s: Pick<ServicoFornecedor, "preco" | "unidade">): string => (s.preco === null ? "Preço a combinar" : `${euros(Number(s.preco))} ${UNIDADES.find((u) => u.id === s.unidade)?.por ?? ""}`.trim());
@@ -88,8 +95,8 @@ export function lerOficios(v: string): string[] {
 // ---------------------------------------------------------------------------------------------------------------- a ligação e a agenda
 export const ligacaoDoParceiro = (origem: string, codigo: string): string => `${origem}/bmg/parceiro#${codigo}`;
 const primeiro = (n: string | null) => { const x = (n ?? "").trim().split(/\s+/)[0]; return x ? ` ${x}` : ""; };
-export const textoParaFornecedor = (contacto: string | null, url: string): string =>
-  `Olá${primeiro(contacto)}, este é o vosso portal da BMG Services. Podem indicar os serviços que fazem, juntar os vossos técnicos e ver os serviços marcados: ${url}`;
+export const textoParaFornecedor = (contacto: string | null, url: string, x: { produtos: boolean; servicos: boolean } = { produtos: false, servicos: true }): string =>
+  `Olá${primeiro(contacto)}, este é o vosso portal da BMG Services. ${x.produtos && x.servicos ? "Podem pôr os produtos que vendem e os serviços que fazem, juntar a vossa equipa e ver os serviços marcados" : x.produtos ? "Podem pôr os produtos que vendem e manter os preços em dia" : "Podem indicar os serviços que fazem, juntar a vossa equipa e ver os serviços marcados"}: ${url}`;
 export const textoParaTecnico = (nome: string, url: string): string =>
   `Olá${primeiro(nome)}, esta é a sua agenda da BMG Services. Tem os serviços marcados, a morada e o botão para começar quando chegar: ${url}`;
 

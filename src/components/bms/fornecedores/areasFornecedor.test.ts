@@ -3,7 +3,7 @@ import { AREAS, IDS_AREAS, alternativas, anosDeMovimento, areasDaProcura, mesEAn
 import type { Fornecedor } from "./regrasFornecedores";
 
 const HOJE = new Date("2026-12-28T12:00:00Z");
-const f = (id: string, x: Partial<Fornecedor> = {}): Fornecedor => ({ id, organization_id: "o", nome: id, tipo: "subcontratado", nif: null, contacto_nome: null, email: null, telefone: "910000000", zona: null, notas: null, created_at: "", descricao: null, areas: [], primeira_escolha: [], empresas: [], ultimo_movimento_em: null, movimentos: {}, ...x });
+const f = (id: string, x: Partial<Fornecedor> = {}): Fornecedor => ({ id, organization_id: "o", nome: id, tipo: "subcontratado", nif: null, contacto_nome: null, email: null, telefone: "910000000", zona: null, notas: null, created_at: "", descricao: null, areas: [], primeira_escolha: [], empresas: [], ultimo_movimento_em: null, movimentos: {}, vende_produtos: false, faz_servicos: true, ...x });
 const L = [f("Moreme", { areas: ["bombas"], primeira_escolha: ["bombas"], zona: "Sintra" }), f("Hidráulica", { areas: ["bombas", "canalizacao"] }), f("Lisbombas", { tipo: "fornecedor", areas: ["bombas"], ultimo_movimento_em: "2026-03-27" }), f("Génios", { areas: ["portas"] }), f("Vigias do Porto", { areas: ["vigilancia"], zona: "Porto" })];
 const nomes = (l: Fornecedor[]) => l.map((x) => x.nome);
 

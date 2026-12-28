@@ -44,7 +44,7 @@ export function PaginaHoje() {
 function Hoje() {
   const navigate = useNavigate(), agora = useAgora(REFAZER_MS), dia = diaLisboa(agora);
   const [, setParams] = useSearchParams();
-  const fornecedores = useFornecedores({ refazerMs: 5 * REFAZER_MS }), porDecidir = (fornecedores.data?.tecnicos.filter((t) => t.estado === "por_aprovar").length ?? 0) + (fornecedores.data?.servicos.filter((s) => s.estado === "proposto").length ?? 0);
+  const fornecedores = useFornecedores({ refazerMs: 5 * REFAZER_MS }), porDecidir = (fornecedores.data?.tecnicos.filter((t) => t.estado === "por_aprovar").length ?? 0) + (fornecedores.data?.servicos.filter((s) => s.estado === "proposto").length ?? 0) + new Set(fornecedores.data?.produtos.filter((p) => p.estado === "proposto").map((p) => p.fornecedor_id)).size;
   const v = useVendasBms({ refazerMs: REFAZER_MS }), porJuntar = useEntradasPorJuntar(v.entrada.tem);
   const clientes = useClientes(), edificios = useEdificios(), pedidos = usePedidos({ abertos: true, refazerMs: REFAZER_MS });
   const equipamentos = useEquipamentosPorDecidir(), avencas = useAvencasAtivas(), cobrancas = useCobrancas({ soAbertas: true }), renovar = useRenovarContrato();

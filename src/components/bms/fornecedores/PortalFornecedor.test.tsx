@@ -19,7 +19,7 @@ beforeEach(() => { agir = vi.fn().mockResolvedValue({}); });
 describe("o portal do fornecedor", () => {
   it("a primeira vez diz por onde começar", () => {
     abrir(vista());
-    fireEvent.click(screen.getByRole("button", { name: /Juntar os técnicos/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Juntar a equipa/ }));
     expect(screen.getByText("Quem trabalha convosco?")).toBeInTheDocument();
   });
   it("muda quem vai, só para quem faz o mesmo serviço", async () => {
@@ -51,10 +51,26 @@ describe("o portal do fornecedor", () => {
   it("a agenda de um técnico só se envia depois de aceite, e a ligação aparece para copiar", async () => {
     agir.mockResolvedValue({ codigo: "ab".repeat(32) });
     abrir(vista({ tecnicos: [tec("A"), tec("D", { estado: "por_aprovar" })] }));
-    fireEvent.click(screen.getByRole("button", { name: /^Técnicos/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Equipa/ }));
     expect(screen.queryByRole("button", { name: "Enviar a agenda a Técnico D" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Enviar a agenda a Técnico A" }));
     fireEvent.click(screen.getByRole("button", { name: "Criar a ligação" }));
     expect(((await screen.findByLabelText("Ligação do portal")) as HTMLInputElement).value).toMatch(/\/bmg\/parceiro#(ab){32}$/);
+  });
+
+  const forn = (x: object) => ({ ...vista().fornecedor, vende_produtos: true, faz_servicos: false, ...x });
+  const separadores = () => screen.getAllByRole("button").map((b) => b.textContent ?? "").filter((n) => /^(Agenda|Equipa|Serviços|Produtos|Dados)\d*$/.test(n)).map((n) => n.replace(/\d+$/, ""));
+  it("cada um vê o que lhe diz respeito: quem vende, quem faz serviços e quem faz as duas coisas", () => {
+    const { unmount } = abrir(vista({ fornecedor: forn({}), produtos: [] })); expect(separadores()).toEqual(["Produtos", "Dados"]); unmount();
+    const b = abrir(vista({ fornecedor: forn({ vende_produtos: false, faz_servicos: true }), produtos: [] })); expect(separadores()).toEqual(["Agenda", "Equipa", "Serviços", "Dados"]); b.unmount();
+    abrir(vista({ fornecedor: forn({ faz_servicos: true }), produtos: [] })); expect(separadores()).toEqual(["Agenda", "Equipa", "Serviços", "Produtos", "Dados"]);
+  });
+  it("cola a lista de preços e só segue o que se percebeu", async () => {
+    agir.mockResolvedValue({ novos: 2, mudados: 0, iguais: 0 });
+    abrir(vista({ fornecedor: forn({}), produtos: [] }));
+    fireEvent.click(screen.getByRole("button", { name: "Colar lista" }));
+    fireEvent.change(within(screen.getByRole("dialog")).getByRole("textbox"), { target: { value: "Ref\tNome\tPreço\nP1\tPapel jumbo\t8,87\nL1\tLuva M\t2,48" } });
+    fireEvent.click(screen.getByRole("button", { name: "Gravar 2 produtos" }));
+    await waitFor(() => expect(agir).toHaveBeenCalledWith("produtos", { lista: [{ nome: "Papel jumbo", referencia: "P1", preco: 8.87, sugestao: "higiene" }, { nome: "Luva M", referencia: "L1", preco: 2.48, sugestao: "protecao" }] }));
   });
 });

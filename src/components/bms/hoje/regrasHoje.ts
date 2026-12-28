@@ -112,7 +112,7 @@ export function filaDeHoje(d: {
     const quem = s.tecnico_nome ?? "Quem ia";
     out.push({ id: `q:${s.tarefa_id}`, grupo: "operacao", tipo: "sem_quem_va", peso: 2, tom: "aviso", titulo: s.titulo, texto: juntar(`${tituloDia(diaLisboa(s.inicio_previsto), hoje)} às ${horaLisboa(s.inicio_previsto)}`, s.motivo === "saiu" ? `${quem} já não está na equipa` : `${quem} está ausente nesse dia`, d.edificio(s.edificio_id)), botao: "Trocar técnico", acao: { que: "tarefa", id: s.tarefa_id } });
   }
-  if (d.fornecedoresPorDecidir) out.push({ id: "fornecedores", grupo: "operacao", tipo: "fornecedores", peso: 5, tom: "lilas", titulo: plural(d.fornecedoresPorDecidir, "proposta de um fornecedor", "propostas de fornecedores"), texto: "Técnicos e serviços à espera de um sim", botao: "Decidir", acao: { que: "ir", para: "/bmg/fornecedores" } });
+  if (d.fornecedoresPorDecidir) out.push({ id: "fornecedores", grupo: "operacao", tipo: "fornecedores", peso: 5, tom: "lilas", titulo: plural(d.fornecedoresPorDecidir, "proposta de um fornecedor", "propostas de fornecedores"), texto: "Técnicos, serviços ou produtos à espera de um sim", botao: "Decidir", acao: { que: "ir", para: "/bmg/fornecedores" } });
 
   return out.map((x, i) => ({ x, i })).sort((a, b) => a.x.peso - b.x.peso || a.i - b.i).map((y) => y.x);
 }

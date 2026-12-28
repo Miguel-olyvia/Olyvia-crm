@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { Atividade, CartaoFornecedor, ChamaPrimeiro, Contactar } from "./cartoesFornecedor";
 import type { Fornecedor } from "./regrasFornecedores";
 
-const F: Fornecedor = { id: "a", organization_id: "o", nome: "Bombas Exemplo", tipo: "subcontratado", nif: null, contacto_nome: "Rui", email: "geral@exemplo.pt", telefone: "910000000", zona: "Lisboa", notas: null, created_at: "", descricao: "Bombas.", areas: ["bombas"], primeira_escolha: ["bombas"], empresas: ["BM24"], ultimo_movimento_em: "2026-12-02", movimentos: { "2025": 11, "2026": 1 } };
+const F: Fornecedor = { id: "a", organization_id: "o", nome: "Bombas Exemplo", tipo: "subcontratado", nif: null, contacto_nome: "Rui", email: "geral@exemplo.pt", telefone: "910000000", zona: "Lisboa", notas: null, created_at: "", descricao: "Bombas.", areas: ["bombas"], primeira_escolha: ["bombas"], empresas: ["BM24"], ultimo_movimento_em: "2026-12-02", movimentos: { "2025": 11, "2026": 1 }, vende_produtos: false, faz_servicos: true };
 const href = (n: RegExp) => screen.getByRole("link", { name: n }).getAttribute("href");
 
 describe("cartões dos fornecedores", () => {

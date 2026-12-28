@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { BotaoSecundario, CARTAO, Chip, Etiqueta, TOM, ordem, type Tom } from "../pecas";
 import { telefoneLimpo } from "../percurso/regrasPercurso";
 import { AREAS, anosDeMovimento, ePrimeiro, mesEAno, nomeDaArea, trabalhaConnosco } from "./areasFornecedor";
-import { TIPOS_FORNECEDOR, type Fornecedor } from "./regrasFornecedores";
+import { nomeDoQueFornece, oQueFornece, type Fornecedor } from "./regrasFornecedores";
 
 const ASPETO: Record<string, { Icone: LucideIcon; tom: Tom }> = {
   avac: { Icone: Snowflake, tom: "azul" }, eletricidade: { Icone: Zap, tom: "aviso" }, canalizacao: { Icone: Droplets, tom: "azul" }, bombas: { Icone: Gauge, tom: "lilas" }, incendio: { Icone: FireExtinguisher, tom: "alerta" },
@@ -45,7 +45,7 @@ export function Contactar({ f, grande }: { f: Pick<Fornecedor, "nome" | "telefon
 }
 
 const PrimeiraEscolha = () => <Chip tom="aviso"><Star className="h-3 w-3 fill-current" aria-hidden="true" />1.ª escolha</Chip>;
-const linhaDebaixo = (f: Fornecedor) => [TIPOS_FORNECEDOR.find((t) => t.id === f.tipo)?.nome, f.zona].filter(Boolean).join(" · ");
+const linhaDebaixo = (f: Fornecedor) => [nomeDoQueFornece(oQueFornece(f)), f.zona].filter(Boolean).join(" · ");
 
 export function CartaoFornecedor({ f, i, areas, nota, abrir }: { f: Fornecedor; i: number; /** As áreas que se procuram: diz se é a 1.ª escolha delas. */ areas: readonly string[]; nota: string | null; abrir: () => void }) {
   const primeiro = areas.length ? ePrimeiro(f, areas) : f.primeira_escolha.length > 0;

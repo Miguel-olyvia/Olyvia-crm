@@ -1,6 +1,6 @@
 // As janelas e as linhas que a equipa e o fornecedor partilham: juntar um serviço, juntar um técnico, dizer porquê.
 import { useState, type ReactNode } from "react";
-import { Mail, Phone } from "lucide-react";
+import { Mail, Package, Phone, Wrench } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { mensagemErro } from "@/hooks/bms/useBms";
@@ -60,6 +60,24 @@ export function JanelaTecnico({ tecnico: t, nota, gravar: aoGravar, fechar, acao
       )}
       <Campo id="ft-zona" rotulo="Zona onde trabalha (opcional)"><Input id="ft-zona" value={f.zona} maxLength={200} onChange={(e) => muda({ zona: e.target.value })} placeholder="Lisboa" className="h-11" /></Campo>
     </JanelaForm>
+  );
+}
+
+const FORNECE = [{ id: "produtos", nome: "Produtos", texto: "Material com preço", tom: "pessego", Icone: Package }, { id: "servicos", nome: "Serviços", texto: "Trabalho feito por uma equipa", tom: "menta", Icone: Wrench }] as const;
+/** Produtos, serviços ou os dois. É isto que decide o que aparece no portal. */
+export function OQueFornece({ rotulo, valor, aoMudar }: { rotulo: string; valor: { produtos: boolean; servicos: boolean }; aoMudar: (v: { produtos: boolean; servicos: boolean }) => void }) {
+  return (
+    <div className="space-y-1.5">
+      <p className="pl-1 text-sm font-semibold">{rotulo}</p>
+      <div role="group" aria-label={rotulo} className="grid grid-cols-2 gap-2">
+        {FORNECE.map(({ id, nome, texto, tom, Icone }) => (
+          <button key={id} type="button" aria-pressed={valor[id]} onClick={() => aoMudar({ ...valor, [id]: !valor[id] })} className={cn("bms-mola flex min-h-[5.5rem] min-w-0 flex-col items-start justify-center gap-2 rounded-3xl p-4 text-left", valor[id] ? cn(TOM[tom], "ring-[3px] ring-primary") : "bg-[hsl(var(--cartao-dentro))] text-muted-foreground hover:text-foreground")}>
+            <span aria-hidden="true" className={cn("grid h-9 w-9 place-items-center rounded-full", TOM[tom])}><Icone className="h-[18px] w-[18px]" /></span>
+            <span className="min-w-0"><span className="block font-bold">{nome}</span><span className="block text-sm">{texto}</span></span>
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
 

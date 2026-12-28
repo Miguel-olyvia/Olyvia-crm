@@ -521,6 +521,10 @@ const App = () => (
                         <Route path="/bmg/pedidos" element={<ProtectedRoute permissions={["bmg.comercial.ver", "bmg.edificios.ver", "pessoas.view"]}><Bms key="pedidos" ecra="pedidos" /></ProtectedRoute>} />
                         <Route path="/bmg/tarefas" element={<ProtectedRoute permissions={["bmg.comercial.ver", "bmg.edificios.ver", "pessoas.view"]}><Bms key="tarefas" ecra="tarefas" /></ProtectedRoute>} />
                       </Route>
+                      <Route element={<GuardaModuloBmg modulo="bmg_catalogo"><Outlet /></GuardaModuloBmg>}>
+                        {/* 28/12: o nosso inventário de produtos, no menu Catálogo e custos. Só a BMG Services o lê (RLS). */}
+                        <Route path="/bmg/produtos" element={<ProtectedRoute permission="services.view"><Bms key="produtos" ecra="produtos" /></ProtectedRoute>} />
+                      </Route>
                       <Route path="/bmg/edificios/:id" element={<GuardaModuloBmgAlgum modulos={["bmg_crm", "bmg_edificios_trabalho"]}><ProtectedRoute permissions={["bmg.edificios.ver", "hr.pessoas.view", "pessoas.view"]}><Bms key="edificio" ecra="edificio" /></ProtectedRoute></GuardaModuloBmgAlgum>} />
                       <Route element={<GuardaModuloBmg modulo="bmg_edificios_trabalho"><Outlet /></GuardaModuloBmg>}>
                         <Route path="/bmg/edificios" element={<ProtectedRoute permissions={["bmg.edificios.ver", "hr.pessoas.view", "pessoas.view"]}><Bms key="edificios" ecra="edificios" /></ProtectedRoute>} />
