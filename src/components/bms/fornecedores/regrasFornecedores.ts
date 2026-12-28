@@ -6,7 +6,7 @@ import type { Tom } from "../pecas";
 import { diaLisboa } from "../tarefas/regrasTarefas";
 
 export type TipoFornecedor = "fornecedor" | "subcontratado";
-export const TIPOS_FORNECEDOR: readonly { id: TipoFornecedor; nome: string }[] = [{ id: "fornecedor", nome: "Fornecedor" }, { id: "subcontratado", nome: "Subcontratado" }];
+export const TIPOS_FORNECEDOR: readonly { id: TipoFornecedor; nome: string }[] = [{ id: "subcontratado", nome: "Faz serviços" }, { id: "fornecedor", nome: "Vende material" }];
 export type Unidade = "hora" | "m2" | "visita" | "mes";
 export const UNIDADES: readonly { id: Unidade; nome: string; por: string }[] = [
   { id: "hora", nome: "Por hora", por: "por hora" }, { id: "m2", nome: "Por m²", por: "por m²" }, { id: "visita", nome: "Por visita", por: "por visita" }, { id: "mes", nome: "Por mês", por: "por mês" },
@@ -17,6 +17,9 @@ export type EstadoTecnico = "por_aprovar" | "aprovado" | "recusado" | "fora";
 export interface Fornecedor {
   id: string; organization_id: string; nome: string; tipo: TipoFornecedor; nif: string | null; contacto_nome: string | null; email: string | null; telefone: string | null;
   zona: string | null; /** Só a BMG Services as lê. */ notas: string | null; created_at: string;
+  /** O que faz, numa frase. Daqui para baixo só a BMG Services lê (migração 20270171500000). */
+  descricao: string | null; areas: string[]; /** As áreas em que é o primeiro a chamar. */ primeira_escolha: string[]; /** As empresas do grupo que o usam. */ empresas: string[];
+  ultimo_movimento_em: string | null; /** Documentos por ano, sem valores. */ movimentos: Record<string, number>;
 }
 export interface ServicoFornecedor { id: string; fornecedor_id?: string; servico: Servico; nome: string; preco: number | null; unidade: Unidade; estado: EstadoServico; motivo: string | null; /** Só para a equipa: decide-se a versão que se viu. */ updated_at?: string }
 export interface TecnicoFornecedor {

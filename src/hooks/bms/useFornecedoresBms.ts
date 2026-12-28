@@ -1,12 +1,15 @@
 // Os fornecedores e subcontratados, do lado da BMG Services (23/12/2026, migração 20270170800000). Sem o SQL, `semSql` vem a verdadeiro.
 import { useQuery } from "@tanstack/react-query";
+import { mudarPrimeiro } from "@/components/bms/fornecedores/areasFornecedor";
 import { lerOficios, lerPreco, type Fornecedor, type FormServico, type FormTecnico, type LigacaoFornecedor, type ServicoFornecedor, type TecnicoFornecedor } from "@/components/bms/fornecedores/regrasFornecedores";
 import { faltaSqlDoPercurso } from "@/components/bms/percurso/regrasPercurso";
 import { useEscopoBms } from "@/hooks/bms/useBms";
 import { CHAVE_BMS, dbBms, lerBms, useEscreverBms } from "@/hooks/bms/useOperacao";
 
-export interface Fornecedores { semSql: boolean; fornecedores: Fornecedor[]; servicos: ServicoFornecedor[]; tecnicos: TecnicoFornecedor[]; ligacoes: LigacaoFornecedor[] }
-const VAZIO: Omit<Fornecedores, "semSql"> = { fornecedores: [], servicos: [], tecnicos: [], ligacoes: [] };
+export interface Fornecedores { semSql: boolean; /** Falta o «BMG 27»: ainda não há especialidades. */ semAreas: boolean; fornecedores: Fornecedor[]; servicos: ServicoFornecedor[]; tecnicos: TecnicoFornecedor[]; ligacoes: LigacaoFornecedor[] }
+const COLUNAS = "id, organization_id, nome, tipo, nif, contacto_nome, email, telefone, zona, notas, created_at", COLUNAS_AREAS = `${COLUNAS}, descricao, areas, primeira_escolha, empresas, ultimo_movimento_em, movimentos`;
+const SEM_AREAS = { descricao: null, areas: [], primeira_escolha: [], empresas: [], ultimo_movimento_em: null, movimentos: {} };
+const VAZIO: Omit<Fornecedores, "semSql"> = { semAreas: false, fornecedores: [], servicos: [], tecnicos: [], ligacoes: [] };
 
 export function useFornecedores(opcoes: { ativo?: boolean; refazerMs?: number } = {}) {
   const { org, ehMae, pronto } = useEscopoBms();
@@ -17,15 +20,18 @@ export function useFornecedores(opcoes: { ativo?: boolean; refazerMs?: number } 
     queryFn: async (): Promise<Fornecedores> => {
       const de = (t: string, c: string) => dbBms.from(`bmg_beta_fornecedor${t}`).select(c).eq("organization_id", org);
       try {
+        const ler = (c: string) => lerBms<Fornecedor[]>(de("es", c).is("deleted_at", null).order("nome").limit(1000));
+        let semAreas = false;
         const [fornecedores, servicos, tecnicos, ligacoes] = await Promise.all([
-          lerBms<Fornecedor[]>(de("es", "id, organization_id, nome, tipo, nif, contacto_nome, email, telefone, zona, notas, created_at").is("deleted_at", null).order("nome").limit(1000)),
+          // sem as colunas novas, a lista continua a abrir com o que havia
+          ler(COLUNAS_AREAS).catch(async (e) => { if ((e as { code?: string } | null)?.code !== "42703") throw e; semAreas = true; return (await ler(COLUNAS)).map((f) => ({ ...f, ...SEM_AREAS })); }),
           lerBms<ServicoFornecedor[]>(de("_servicos", "id, fornecedor_id, servico, nome, preco, unidade, estado, motivo, updated_at").is("deleted_at", null).order("created_at").limit(5000)),
           lerBms<TecnicoFornecedor[]>(de("_tecnicos", "id, fornecedor_id, pessoa_id, nome, telefone, email, servico, oficios, zona, estado, motivo").order("nome").limit(5000)),
           lerBms<LigacaoFornecedor[]>(de("_ligacoes", "id, fornecedor_id, tecnico_id, ate, ultima_visita_em, created_at").is("revogada_em", null).gt("ate", new Date().toISOString()).limit(5000)),
         ]);
         const vivos = new Set(fornecedores.map((f) => f.id)), so = <T extends { fornecedor_id?: string }>(l: T[]) => l.filter((x) => vivos.has(x.fornecedor_id!));
         const porTecnico = new Map(ligacoes.filter((l) => l.tecnico_id).map((l) => [l.tecnico_id!, l]));
-        return { semSql: false, fornecedores, servicos: so(servicos), ligacoes: so(ligacoes), tecnicos: so(tecnicos).map((t) => ({ ...t, ligacao: porTecnico.get(t.id) ?? null })) };
+        return { semSql: false, semAreas, fornecedores, servicos: so(servicos), ligacoes: so(ligacoes), tecnicos: so(tecnicos).map((t) => ({ ...t, ligacao: porTecnico.get(t.id) ?? null })) };
       } catch (e) {
         if (faltaSqlDoPercurso(e)) return { semSql: true, ...VAZIO };
         throw e;
@@ -34,11 +40,16 @@ export function useFornecedores(opcoes: { ativo?: boolean; refazerMs?: number } 
   });
 }
 
-export type DadosFornecedor = Pick<Fornecedor, "nome" | "tipo" | "nif" | "contacto_nome" | "email" | "telefone" | "zona" | "notas">;
+export type DadosFornecedor = Pick<Fornecedor, "nome" | "tipo" | "nif" | "contacto_nome" | "email" | "telefone" | "zona" | "notas"> & Partial<Pick<Fornecedor, "descricao" | "areas" | "primeira_escolha" | "empresas">>;
 export const useGravarFornecedor = () => useEscreverBms<{ id: string | null; dados: DadosFornecedor }, string>(async ({ id, dados }, org) => {
   const q = id ? dbBms.from("bmg_beta_fornecedores").update(dados).eq("id", id) : dbBms.from("bmg_beta_fornecedores").insert({ ...dados, organization_id: org });
   return (await lerBms<{ id: string }>(q.select("id").single())).id;
 }, "Fornecedor gravado");
+/** Quem se chama primeiro numa área. Só há um: o que lá estava deixa de o ser. */
+export const usePrimeiraEscolha = () => useEscreverBms<{ id: string; nome: string; area: string; nomeArea: string; sim: boolean }, unknown>(async ({ id, area, sim }, org) => {
+  const l = await lerBms<Pick<Fornecedor, "id" | "primeira_escolha">[]>(dbBms.from("bmg_beta_fornecedores").select("id, primeira_escolha").eq("organization_id", org).is("deleted_at", null).limit(1000));
+  for (const m of mudarPrimeiro(l, id, area, sim)) await lerBms(dbBms.from("bmg_beta_fornecedores").update({ primeira_escolha: m.primeira_escolha }).eq("id", m.id).select("id").single());
+}, (_r, v) => (v.sim ? `${v.nome} é quem se chama primeiro em ${v.nomeArea}` : `${v.nomeArea} ficou sem 1.ª escolha`));
 export const useApagarFornecedor = () => useEscreverBms<string, unknown>((id) => lerBms(dbBms.from("bmg_beta_fornecedores").update({ deleted_at: new Date().toISOString() }).eq("id", id).select("id").single()), "Fornecedor apagado");
 
 /** O que a equipa escreve já fica aceite. */

@@ -1,21 +1,24 @@
 // Fornecedores e subcontratados (23/12/2026): as empresas de fora que trabalham para a BMG Services, o que fazem e as pessoas que
 // mandam. Cada uma tem um portal próprio; aqui dá-se a ligação e aceita-se o que propõem. Um técnico aceite atribui-se como os da casa.
-import { useMemo, useState } from "react";
+// 28/12/2026: escreve-se o problema e aparece quem se chama, com o telefone à mão; especialidades, 1.ª escolha, atividade e alternativas.
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Check, ChevronRight, Eye, Handshake, Link2, Pencil, Plus, Search, X } from "lucide-react";
+import { ArrowLeft, Check, Eye, Link2, Pencil, Plus, Search, Star, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
-  useApagarFornecedor, useCriarLigacaoParceiro, useDecidirServico, useDecidirTecnico, useDesligarParceiro, useFornecedores, useGravarFornecedor, useGravarServico, useJuntarTecnico, useRetirarTecnico,
+  useApagarFornecedor, useCriarLigacaoParceiro, useDecidirServico, useDecidirTecnico, useDesligarParceiro, useFornecedores, useGravarFornecedor, useGravarServico, useJuntarTecnico, usePrimeiraEscolha, useRetirarTecnico,
   useTirarServico, type DadosFornecedor, type Fornecedores,
 } from "@/hooks/bms/useFornecedoresBms";
 import { mensagemErro, useEscopoBms } from "@/hooks/bms/useBms";
 import { cn } from "@/lib/utils";
 import { JanelaForm } from "../contratos/JanelaForm";
 import { dataPorExtenso } from "../contratos/regrasContratos";
-import { BotaoLigeiro, BotaoPrincipal, BotaoSecundario, CARTAO, Cabecalho, Campo, Carregando, Chip, ChipServico, ErroLeitura, Etiqueta, Pastilhas, TOM, Vazio, ordem } from "../pecas";
+import { BotaoLigeiro, BotaoPrincipal, BotaoSecundario, CARTAO, Cabecalho, Campo, Carregando, ErroLeitura, MaisDetalhes, Pastilhas, TOM, Vazio } from "../pecas";
 import { PartilharLigacao } from "../portal/LigacaoDoPortal";
 import { diaLisboa, normalizar } from "../tarefas/regrasTarefas";
+import { AREAS, EMPRESAS_GRUPO, IDS_AREAS, alternativas, areasDaProcura, ePrimeiro, mesEAno, nomeDaArea, ordenarParaChamar, porOrdem, procurarFornecedores, trabalhaConnosco } from "./areasFornecedor";
+import { Atividade, CartaoFornecedor, ChamaPrimeiro, Contactar, Especialidades, FiguraArea, VariasPastilhas } from "./cartoesFornecedor";
 import { JanelaMotivo, JanelaServico, JanelaTecnico, LinhaServico, LinhaTecnico, useGravarJanela } from "./pecasFornecedor";
 import { PortalVistoPelaEquipa } from "./PortalVistoPelaEquipa";
 import { TIPOS_FORNECEDOR, ligacaoDoParceiro, ordenarTecnicos, textoParaFornecedor, textoParaTecnico, type Fornecedor, type LigacaoFornecedor, type ServicoFornecedor, type TecnicoFornecedor } from "./regrasFornecedores";
@@ -27,16 +30,20 @@ type Janela =
   | { que: "nao"; t?: TecnicoFornecedor; s?: ServicoFornecedor } | { que: "retirar"; t: TecnicoFornecedor };
 
 export function PaginaFornecedores() {
-  const navegar = useNavigate(), { ehMae, pronto } = useEscopoBms(), q = useFornecedores({ refazerMs: 60_000 }), [params, setParams] = useSearchParams(), [janela, setJanela] = useState<Janela | null>(null);
+  const navegar = useNavigate(), { ehMae, pronto } = useEscopoBms(), q = useFornecedores({ refazerMs: 60_000 }), [params, setParams] = useSearchParams(), [janela, setJanela] = useState<Janela | null>(null), [todos, setTodos] = useState(false);
   const aberto = q.data?.fornecedores.find((f) => f.id === params.get("f")) ?? null;
-  const abrir = (id: string | null) => { const p = new URLSearchParams(params); if (id) p.set("f", id); else p.delete("f"); setParams(p); };
+  // a ficha abre no topo; ao voltar, a lista está onde se tinha deixado
+  const onde = useRef(0), aVer = aberto?.id ?? null, antes = useRef(aVer);
+  useLayoutEffect(() => { if (antes.current === aVer) return; antes.current = aVer; window.scrollTo({ top: aVer ? 0 : onde.current }); }, [aVer]);
+  const abrir = (id: string | null) => { if (id && !aberto) onde.current = window.scrollY; const p = new URLSearchParams(params); if (id) p.set("f", id); else p.delete("f"); setParams(p); };
   if (!pronto) return <Carregando />;
   if (aberto && params.get("ver") === "portal") return <PortalVistoPelaEquipa key={aberto.id} f={aberto} doOverview={params.get("de") === "overview"} voltar={() => { if (params.get("de") === "overview") return navegar("/bmg/overview?v=fornecedores"); const p = new URLSearchParams(params); p.delete("ver"); setParams(p); }} />;
   if (!ehMae) return <Vazio titulo="Os fornecedores estão na BMG Services" texto="Muda para a BMG Services para os ver." />;
   return (
     <div className="space-y-6">
       {q.isLoading ? <Carregando /> : q.error || !q.data ? <ErroLeitura erro={q.error} /> : q.data.semSql ? <Vazio titulo="Falta ligar os fornecedores" texto="Esta base ainda não os tem. Falta correr o «BMG 14»." />
-        : aberto ? <Ficha f={aberto} d={q.data} voltar={() => abrir(null)} abrir={setJanela} verPortal={() => { const p = new URLSearchParams(params); p.set("ver", "portal"); setParams(p); }} /> : <Lista d={q.data} escolher={abrir} abrir={setJanela} perdido={!!params.get("f")} />}
+        : aberto ? <Ficha f={aberto} d={q.data} voltar={() => abrir(null)} abrir={setJanela} ir={abrir} verPortal={() => { const p = new URLSearchParams(params); p.set("ver", "portal"); setParams(p); }} /> : <Lista d={q.data} escolher={abrir} abrir={setJanela} perdido={!!params.get("f")} params={params} todos={todos} verTodos={() => setTodos(true)}
+          mudar={(k, v) => { const p = new URLSearchParams(params); if (k && v) p.set(k, v); else (k ? [k] : ["q", "area", "tipo", "empresa", "f"]).forEach((x) => p.delete(x)); setParams(p, { replace: true }); }} />}
       {janela ? <Janelas j={janela} d={q.data} fechar={() => setJanela(null)} criado={abrir} /> : null}
     </div>
   );
@@ -62,64 +69,106 @@ function PorDecidir({ servicos, tecnicos, nomeDe, abrir }: { servicos: ServicoFo
   );
 }
 
-function Lista({ d, escolher, abrir, perdido }: { d: Fornecedores; escolher: (id: string) => void; abrir: (j: Janela) => void; perdido: boolean }) {
-  const [procura, setProcura] = useState(""), termo = normalizar(procura.trim()), nome = useMemo(() => new Map(d.fornecedores.map((f) => [f.id, f.nome])), [d.fornecedores]);
-  const doF = (id: string) => ({ servicos: d.servicos.filter((s) => s.fornecedor_id === id), tecnicos: d.tecnicos.filter((t) => t.fornecedor_id === id) });
-  const visiveis = d.fornecedores.filter((f) => !termo || normalizar([f.nome, f.zona, ...doF(f.id).servicos.map((s) => s.nome), ...doF(f.id).tecnicos.map((t) => t.nome)].filter(Boolean).join(" ")).includes(termo));
+type Tipo = "todos" | Fornecedor["tipo"];
+/** A nota de baixo de cada cartão: quem tem técnicos nossos, ou quando foi o último trabalho. */
+const notaDe = (f: Fornecedor, d: Fornecedores): string | null => {
+  const ativos = d.tecnicos.filter((t) => t.fornecedor_id === f.id && t.estado === "aprovado").length;
+  return ativos ? plural(ativos, "técnico ativo", "técnicos ativos") : f.ultimo_movimento_em ? `Último trabalho em ${mesEAno(f.ultimo_movimento_em)}` : null;
+};
+
+function Lista({ d, escolher, abrir, perdido, params, mudar, todos, verTodos }: { d: Fornecedores; escolher: (id: string) => void; abrir: (j: Janela) => void; perdido: boolean; params: URLSearchParams; mudar: (k: string | null, v: string | null) => void; todos: boolean; verTodos: () => void }) {
+  const area = AREAS.some((a) => a.id === params.get("area")) ? params.get("area") : null, tipo = (params.get("tipo") ?? "todos") as Tipo, empresa = params.get("empresa") ?? "todas";
+  const [procura, setProcura] = useState(params.get("q") ?? ""), nome = useMemo(() => new Map(d.fornecedores.map((f) => [f.id, f.nome])), [d.fornecedores]);
+  const extra = useMemo(() => {
+    const m = new Map<string, string>(), junta = (id: string | undefined, x: string) => id && m.set(id, `${m.get(id) ?? ""} ${x}`);
+    d.servicos.forEach((s) => junta(s.fornecedor_id, s.nome)); d.tecnicos.forEach((t) => junta(t.fornecedor_id, `${t.nome} ${t.oficios.join(" ")}`));
+    return m;
+  }, [d.servicos, d.tecnicos]);
+  const contagem = useMemo(() => { const m = new Map<string, number>(); d.fornecedores.forEach((f) => f.areas.forEach((a) => m.set(a, (m.get(a) ?? 0) + 1))); return m; }, [d.fornecedores]);
+  // as áreas de que se está a falar: a que se tocou, ou as que se percebem do que se escreveu
+  const areas = area ? [area] : areasDaProcura(procura), aProcurar = !!area || !!procura.trim();
+  const achados = procurarFornecedores(d.fornecedores, procura, (f) => extra.get(f.id) ?? "").filter((f) => !area || f.areas.includes(area)), daEmpresa = achados.filter((f) => empresa === "todas" || f.empresas.includes(empresa));
+  const visiveis = daEmpresa.filter((f) => tipo === "todos" || f.tipo === tipo), ordenados = aProcurar ? ordenarParaChamar(visiveis, areas) : visiveis;
+  const primeiro = aProcurar && areas.length ? ordenados.find((f) => ePrimeiro(f, areas)) ?? null : null, outros = ordenados.filter((f) => f !== primeiro);
+  const comNos = (f: Fornecedor) => trabalhaConnosco(f) || d.tecnicos.some((t) => t.fornecedor_id === f.id && t.estado === "aprovado");
   const novo = <BotaoPrincipal onClick={() => abrir({ que: "fornecedor", f: null })}><Plus className="h-5 w-5" aria-hidden="true" />Novo fornecedor</BotaoPrincipal>;
+  const grupo = (titulo: string | null, l: Fornecedor[], texto?: string, corta?: boolean) => (l.length ? (
+    <section aria-label={titulo ?? "Fornecedores"} className="space-y-3">
+      {titulo ? <div className="px-1"><h2 className="text-lg font-semibold">{titulo} <span className="font-bold tabular-nums text-muted-foreground">{l.length}</span></h2>{texto ? <p className="text-sm text-muted-foreground">{texto}</p> : null}</div> : null}
+      <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">{(corta && l.length > 15 ? l.slice(0, 12) : l).map((f, i) => <CartaoFornecedor key={f.id} f={f} i={i} areas={areas} nota={notaDe(f, d)} abrir={() => escolher(f.id)} />)}</ul>
+      {corta && l.length > 15 ? <div className="flex justify-center pt-1"><BotaoSecundario onClick={verTodos}>Ver os outros {l.length - 12}</BotaoSecundario></div> : null}
+    </section>
+  ) : null);
+  const limpar = () => { setProcura(""); mudar(null, null); };
   return (
     <>
-      <Cabecalho titulo="Fornecedores" descricao="As empresas de fora que trabalham connosco. Cada uma gere os seus serviços e técnicos no próprio portal." acoes={d.fornecedores.length ? novo : undefined} />
+      <Cabecalho titulo="Fornecedores" descricao="Escreve o que se passa e vê logo quem chamar." acoes={d.fornecedores.length ? novo : undefined} />
       {perdido ? <p role="status" className="text-sm text-muted-foreground">Esse fornecedor já não existe.</p> : null}
       <PorDecidir servicos={d.servicos.filter((s) => s.estado === "proposto")} tecnicos={d.tecnicos.filter((t) => t.estado === "por_aprovar")} nomeDe={(id) => nome.get(id) ?? ""} abrir={abrir} />
-      {d.fornecedores.length > 6 ? (
-        <div className="relative sm:max-w-sm">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-          <Input value={procura} onChange={(e) => setProcura(e.target.value)} aria-label="Procurar" placeholder="Nome, serviço ou zona" className="h-11 rounded-full border-0 bg-card pl-10 shadow-cartao" />
-        </div>
-      ) : null}
-      {d.fornecedores.length === 0 ? <Vazio titulo="Ainda não há fornecedores" texto="Junta o primeiro e envia-lhe o portal: é lá que indica os serviços e os técnicos." acao={novo} />
-        : visiveis.length === 0 ? <Vazio titulo="Nenhum fornecedor com essas palavras" /> : (
-          <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {visiveis.map((f, i) => {
-              const x = doF(f.id), areas = [...new Set([...x.servicos.filter((s) => s.estado === "aceite").map((s) => s.servico), ...x.tecnicos.filter((t) => t.estado === "aprovado").map((t) => t.servico)])], ativos = x.tecnicos.filter((t) => t.estado === "aprovado").length;
-              return (
-                <li key={f.id} style={ordem(i)} className="bms-entra min-w-0">
-                  <button type="button" onClick={() => escolher(f.id)} className={cn(CARTAO, "bms-mola bms-levanta flex h-full w-full flex-col gap-3 p-5 text-left")}>
-                    <span className="flex w-full items-start gap-3">
-                      <span aria-hidden="true" className={cn("grid h-12 w-12 shrink-0 place-items-center rounded-full", TOM.azul)}><Handshake className="h-5 w-5" /></span>
-                      <span className="min-w-0 flex-1"><span className="block break-words text-lg font-bold leading-snug">{f.nome}</span><span className="block text-sm text-muted-foreground">{[TIPOS_FORNECEDOR.find((t) => t.id === f.tipo)?.nome, f.zona].filter(Boolean).join(" · ")}</span></span>
-                      <ChevronRight className="mt-1 h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
-                    </span>
-                    {areas.length ? <span className="flex flex-wrap gap-1.5">{areas.map((a) => <ChipServico key={a} servico={a} />)}</span> : null}
-                    <span className="mt-auto text-sm text-muted-foreground">{[ativos ? plural(ativos, "técnico ativo", "técnicos ativos") : "Sem técnicos ativos", d.ligacoes.some((l) => l.fornecedor_id === f.id && !l.tecnico_id) ? null : "Sem portal"].filter(Boolean).join(" · ")}</span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        )}
+      {d.fornecedores.length === 0 ? <Vazio titulo="Ainda não há fornecedores" texto="Junta o primeiro e envia-lhe o portal: é lá que indica os serviços e os técnicos." acao={novo} /> : (
+        <>
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-5 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+            <Input type="search" value={procura} onChange={(e) => { setProcura(e.target.value); mudar("q", e.target.value.trim() || null); }} aria-label="Quem chamo para" placeholder="Bomba, portão, ratos…" className="h-14 rounded-full border-0 bg-card pl-14 pr-14 text-base shadow-cartao [&::-webkit-search-cancel-button]:hidden" />
+            {procura ? <button type="button" aria-label="Limpar a procura" onClick={() => { setProcura(""); mudar("q", null); }} className="absolute right-1.5 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full text-muted-foreground"><X className="h-5 w-5" aria-hidden="true" /></button> : null}
+          </div>
+          {d.semAreas ? <p role="status" className="px-1 text-sm text-muted-foreground">As especialidades e a 1.ª escolha aparecem depois de correr o «BMG 27».</p> : area ? (
+            <button type="button" onClick={() => mudar("area", null)} aria-label={`Tirar ${nomeDaArea(area)} e ver todas as especialidades`} className="group bms-entra bms-mola flex min-h-14 items-center gap-3 rounded-full bg-primary py-1 pl-1.5 pr-5 font-bold text-primary-foreground shadow-cartao"><FiguraArea area={area} />{nomeDaArea(area)}<X className="h-5 w-5" aria-hidden="true" /></button>
+          ) : contagem.size && !procura.trim() ? <Especialidades contagem={contagem} escolher={(a) => mudar("area", a)} /> : null}
+          {d.fornecedores.length > 6 ? (
+            <div className="flex flex-col gap-2 lg:flex-row lg:flex-wrap">
+              <Pastilhas rotulo="O que fazem" valor={tipo} opcoes={[{ id: "todos", nome: "Todos", n: daEmpresa.length }, ...TIPOS_FORNECEDOR.map((t) => ({ ...t, n: daEmpresa.filter((f) => f.tipo === t.id).length }))]} aoMudar={(v) => mudar("tipo", v === "todos" ? null : v)} />
+              {d.semAreas ? null : <Pastilhas rotulo="Empresa que os usa" valor={empresa} opcoes={[{ id: "todas", nome: "Todas" }, ...EMPRESAS_GRUPO.filter((e) => e === empresa || d.fornecedores.some((f) => f.empresas.includes(e))).map((e) => ({ id: e as string, nome: e as string }))]} aoMudar={(v) => mudar("empresa", v === "todas" ? null : v)} />}
+            </div>
+          ) : null}
+          <p role="status" className="sr-only">{plural(ordenados.length, "fornecedor", "fornecedores")}</p>
+          {ordenados.length === 0 ? <Vazio titulo="Ninguém para isso" texto="Experimenta outra palavra ou tira os filtros." acao={<BotaoSecundario onClick={limpar}>Ver todos</BotaoSecundario>} />
+            : aProcurar ? <>{primeiro ? <ChamaPrimeiro key={primeiro.id} f={primeiro} areas={areas} abrir={() => escolher(primeiro.id)} /> : null}{grupo(primeiro ? "Também podes chamar" : area ? nomeDaArea(area) : null, outros)}</>
+              : d.semAreas ? grupo(null, ordenados)
+                : <>{grupo("Trabalham connosco", ordenados.filter(comNos), undefined, !todos)}{grupo("Na lista, para quando for preciso", ordenados.filter((f) => !comNos(f)), "Sem trabalho no último ano. Confirma o contacto antes de contar com eles.", !todos)}</>}
+        </>
+      )}
     </>
   );
 }
 
-function Ficha({ f, d, voltar, abrir, verPortal }: { f: Fornecedor; d: Fornecedores; voltar: () => void; abrir: (j: Janela) => void; verPortal: () => void }) {
+/** As especialidades dele. A estrela diz quem se chama primeiro em cada uma. */
+function SuasAreas({ f, abrir }: { f: Fornecedor; abrir: (j: Janela) => void }) {
+  const primeira = usePrimeiraEscolha();
+  return (
+    <section aria-label="Especialidades" className={cn(CARTAO, "bms-entra space-y-3 p-5")}>
+      <h2 className="text-lg font-semibold">Especialidades</h2>
+      {f.areas.length ? (
+        <ul className="space-y-1">
+          {f.areas.map((a) => {
+            const sim = f.primeira_escolha.includes(a);
+            return (
+              <li key={a} className="group flex min-w-0 items-center gap-3 py-1.5">
+                <FiguraArea area={a} /><span className="min-w-0 flex-1 break-words font-bold leading-tight">{nomeDaArea(a)}</span>
+                <button type="button" aria-pressed={sim} disabled={primeira.isPending} aria-label={`Chamar ${f.nome} primeiro em ${nomeDaArea(a)}`} onClick={() => primeira.mutate({ id: f.id, nome: f.nome, area: a, nomeArea: nomeDaArea(a), sim: !sim })}
+                  className={cn("bms-mola flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-bold disabled:opacity-60", sim ? TOM.aviso : "bg-[hsl(var(--cartao-dentro))] text-muted-foreground")}><Star className={cn("h-4 w-4", sim && "fill-current")} aria-hidden="true" />{sim ? "1.ª escolha" : "Chamar primeiro"}</button>
+              </li>
+            );
+          })}
+        </ul>
+      ) : <div className="space-y-3"><p className="text-[15px] text-muted-foreground">Diz o que faz para aparecer quando alguém precisar.</p><BotaoSecundario onClick={() => abrir({ que: "fornecedor", f })}><Plus className="h-4 w-4" aria-hidden="true" />Escolher</BotaoSecundario></div>}
+    </section>
+  );
+}
+
+function Ficha({ f, d, voltar, abrir, verPortal, ir }: { f: Fornecedor; d: Fornecedores; voltar: () => void; abrir: (j: Janela) => void; verPortal: () => void; ir: (id: string) => void }) {
   const servicos = d.servicos.filter((s) => s.fornecedor_id === f.id), tecnicos = ordenarTecnicos(d.tecnicos.filter((t) => t.fornecedor_id === f.id)), portal = d.ligacoes.find((l) => l.fornecedor_id === f.id && !l.tecnico_id) ?? null;
   const certos = servicos.filter((s) => s.estado !== "proposto"), decididos = tecnicos.filter((t) => t.estado !== "por_aprovar");
-  const contactos = [f.contacto_nome, f.telefone, f.email, f.nif ? `NIF ${f.nif}` : null].filter(Boolean);
-  return (
+  const outros = alternativas(f, d.fornecedores), usado = !!portal || servicos.length > 0 || tecnicos.length > 0, [verPortalDele, setVerPortalDele] = useState(false);
+  // quem só vende material não tem técnicos nem portal: isso fica fechado, para quem o quiser
+  const trabalho = (
     <>
-      <button type="button" onClick={voltar} className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary"><ArrowLeft className="h-4 w-4" aria-hidden="true" />Todos os fornecedores</button>
-      <Cabecalho etiqueta={[TIPOS_FORNECEDOR.find((t) => t.id === f.tipo)?.nome, f.zona].filter(Boolean).join(" · ")} titulo={f.nome} descricao={contactos.length ? contactos.join(" · ") : "Ainda sem contactos."}
-        acoes={<BotaoSecundario onClick={() => abrir({ que: "fornecedor", f })}><Pencil className="h-4 w-4" aria-hidden="true" />Editar</BotaoSecundario>} />
-      {f.notas ? <p className="max-w-2xl whitespace-pre-wrap break-words text-[15px]">{f.notas}</p> : null}
       <section aria-label="Portal do fornecedor" className={cn(CARTAO, "bms-entra flex flex-col gap-4 p-5 sm:flex-row sm:items-center")}>
         <span aria-hidden="true" className={cn("grid h-12 w-12 shrink-0 place-items-center rounded-full", TOM[portal ? "ok" : "aviso"])}><Link2 className="h-5 w-5" /></span>
         <div className="min-w-0 flex-1"><h2 className="font-bold">Portal do fornecedor</h2><p className="text-sm text-muted-foreground">{frasePortal(portal)}</p></div>
         <BotaoLigeiro type="button" onClick={verPortal}><Eye className="h-4 w-4" aria-hidden="true" />Ver como ele vê</BotaoLigeiro>
         {portal ? <BotaoSecundario onClick={() => abrir({ que: "ligacao", f, t: null })}>Ligação</BotaoSecundario> : <BotaoPrincipal onClick={() => abrir({ que: "ligacao", f, t: null })}>Dar o portal</BotaoPrincipal>}
       </section>
-      <PorDecidir servicos={servicos.filter((s) => s.estado === "proposto")} tecnicos={tecnicos.filter((t) => t.estado === "por_aprovar")} abrir={abrir} />
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-2">
         <Bloco titulo="Técnicos" botao="Juntar técnico" aoJuntar={() => abrir({ que: "tecnico", f, t: null })} vazio={decididos.length ? null : "Ainda não há técnicos aceites."}>
           {decididos.map((t) => (
@@ -134,6 +183,34 @@ function Ficha({ f, d, voltar, abrir, verPortal }: { f: Fornecedor; d: Fornecedo
           {certos.map((s) => <LinhaServico key={s.id} servico={s}><BotaoLigeiro type="button" aria-label={`Editar ${s.nome}`} onClick={() => abrir({ que: "servico", f, s })}>Editar</BotaoLigeiro></LinhaServico>)}
         </Bloco>
       </div>
+    </>
+  );
+  return (
+    <>
+      <button type="button" onClick={voltar} className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary"><ArrowLeft className="h-4 w-4" aria-hidden="true" />Voltar aos fornecedores</button>
+      <Cabecalho figura={<FiguraArea area={f.areas[0]} grande />} etiqueta={[TIPOS_FORNECEDOR.find((t) => t.id === f.tipo)?.nome, f.zona].filter(Boolean).join(" · ")} titulo={f.nome} descricao={f.descricao ?? undefined}
+        acoes={<BotaoSecundario onClick={() => abrir({ que: "fornecedor", f })}><Pencil className="h-4 w-4" aria-hidden="true" />Editar</BotaoSecundario>} />
+      <section aria-label="Contacto" className={cn(CARTAO, "bms-entra flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between")}>
+        <div className="min-w-0"><h2 className="break-words text-lg font-semibold">{f.contacto_nome ? `Falar com ${f.contacto_nome}` : "Contacto"}</h2>{f.email || f.nif ? <p className="break-words text-sm text-muted-foreground">{[f.email, f.nif ? `NIF ${f.nif}` : null].filter(Boolean).join(" · ")}</p> : null}</div>
+        <Contactar f={f} grande />
+      </section>
+      <PorDecidir servicos={servicos.filter((s) => s.estado === "proposto")} tecnicos={tecnicos.filter((t) => t.estado === "por_aprovar")} abrir={abrir} />
+      {d.semAreas ? null : <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2"><SuasAreas f={f} abrir={abrir} /><Atividade f={f} /></div>}
+      {outros.length ? (
+        <section aria-label="Se não puder ir" className="space-y-2">
+          <h2 className="px-1 text-lg font-semibold">Se não puder, chama</h2>
+          <ul className={cn(CARTAO, "divide-y divide-border/50 overflow-hidden")}>
+            {outros.map((x) => (
+              <li key={x.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
+                <button type="button" onClick={() => ir(x.id)} className="group flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left"><FiguraArea area={x.areas.find((a) => f.areas.includes(a))} /><span className="min-w-0"><span className="block break-words font-bold leading-tight">{x.nome}</span><span className="block text-sm text-muted-foreground">{[x.contacto_nome, x.zona].filter(Boolean).join(" · ")}</span></span></button>
+                <Contactar f={x} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+      {f.notas ? <section aria-label="Notas da equipa" className={cn(CARTAO, "bms-entra space-y-1 p-5")}><h2 className="text-lg font-semibold">Notas da equipa</h2><p className="max-w-2xl whitespace-pre-wrap break-words text-[15px] leading-relaxed">{f.notas}</p></section> : null}
+      {f.tipo === "subcontratado" || usado ? trabalho : <MaisDetalhes rotulo="Portal, técnicos e serviços" aberto={verPortalDele} aoMudar={setVerPortalDele}><div className="space-y-6">{trabalho}</div></MaisDetalhes>}
     </>
   );
 }
@@ -151,7 +228,7 @@ function Bloco({ titulo, botao, aoJuntar, vazio, children }: { titulo: string; b
 function Janelas({ j, d, fechar, criado }: { j: Janela; d: Fornecedores | undefined; fechar: () => void; criado: (id: string) => void }) {
   const servico = useGravarServico(), tirar = useTirarServico(), tecnico = useJuntarTecnico(), decidirT = useDecidirTecnico(), decidirS = useDecidirServico(), retirar = useRetirarTecnico();
   switch (j.que) {
-    case "fornecedor": return <JanelaFornecedor f={j.f} fechar={fechar} criado={criado} />;
+    case "fornecedor": return <JanelaFornecedor f={j.f} semAreas={d?.semAreas ?? true} fechar={fechar} criado={criado} />;
     case "ligacao": return <JanelaLigacao f={j.f} t={j.t} viva={d?.ligacoes.find((l) => l.fornecedor_id === j.f.id && l.tecnico_id === (j.t?.id ?? null)) ?? null} fechar={fechar} />;
     case "servico": return (
       <JanelaServico servico={j.s} fechar={fechar} gravar={(form) => servico.mutateAsync({ id: j.s?.id ?? null, fornecedor: j.f.id, form })}
@@ -166,19 +243,27 @@ function Janelas({ j, d, fechar, criado }: { j: Janela; d: Fornecedores | undefi
   }
 }
 
-function JanelaFornecedor({ f, fechar, criado }: { f: Fornecedor | null; fechar: () => void; criado: (id: string) => void }) {
-  const [v, setV] = useState({ nome: f?.nome ?? "", tipo: f?.tipo ?? "fornecedor", nif: f?.nif ?? "", contacto_nome: f?.contacto_nome ?? "", email: f?.email ?? "", telefone: f?.telefone ?? "", zona: f?.zona ?? "", notas: f?.notas ?? "" } as Record<keyof DadosFornecedor, string>);
+type Texto = Exclude<keyof DadosFornecedor, "areas" | "primeira_escolha" | "empresas">;
+function JanelaFornecedor({ f, semAreas, fechar, criado }: { f: Fornecedor | null; semAreas: boolean; fechar: () => void; criado: (id: string) => void }) {
+  const [v, setV] = useState({ nome: f?.nome ?? "", tipo: f?.tipo ?? "fornecedor", nif: f?.nif ?? "", contacto_nome: f?.contacto_nome ?? "", email: f?.email ?? "", telefone: f?.telefone ?? "", zona: f?.zona ?? "", notas: f?.notas ?? "", descricao: f?.descricao ?? "" } as Record<Texto, string>);
   const gravarF = useGravarFornecedor(), apagar = useApagarFornecedor(), { erro, aGravar, gravar } = useGravarJanela(fechar), [certo, setCerto] = useState(false);
-  const linha = (k: keyof DadosFornecedor, rotulo: string, x: React.ComponentProps<typeof Input> = {}) => <Campo id={`f-${k}`} rotulo={rotulo}><Input id={`f-${k}`} value={v[k]} maxLength={200} onChange={(e) => setV((a) => ({ ...a, [k]: e.target.value }))} className="h-11" {...x} /></Campo>;
+  const [areas, setAreas] = useState<string[]>(f?.areas ?? []), [empresas, setEmpresas] = useState<string[]>(f?.empresas ?? []), alternar = (l: string[], x: string) => (l.includes(x) ? l.filter((y) => y !== x) : [...l, x]);
+  const linha = (k: Texto, rotulo: string, x: React.ComponentProps<typeof Input> = {}) => <Campo id={`f-${k}`} rotulo={rotulo}><Input id={`f-${k}`} value={v[k]} maxLength={200} onChange={(e) => setV((a) => ({ ...a, [k]: e.target.value }))} className="h-11" {...x} /></Campo>;
   const nif = v.nif.replace(/\s/g, "").toUpperCase(), ou = (x: string) => x.trim() || null;
-  const falta = !v.nome.trim() ? "Falta o nome da empresa." : nif && !/^[0-9A-Z]{5,15}$/.test(nif) ? "O NIF não está bem escrito." : null;
+  const falta = !v.nome.trim() ? "Falta o nome da empresa." : nif && !/^[0-9A-Z]{5,15}$/.test(nif) ? "O NIF não está bem escrito." : areas.length > 12 ? "Escolhe no máximo 12 especialidades." : null;
   return (
     <JanelaForm titulo={f ? "Editar fornecedor" : "Novo fornecedor"} descricao={f ? undefined : "Basta o nome. O resto pode o fornecedor completar no portal dele."} erro={erro} aGravar={aGravar} fechar={fechar}
-      aoSubmeter={() => gravar(falta, async () => { const id = await gravarF.mutateAsync({ id: f?.id ?? null, dados: { nome: v.nome.trim(), tipo: v.tipo as Fornecedor["tipo"], nif: ou(nif), contacto_nome: ou(v.contacto_nome), email: ou(v.email), telefone: ou(v.telefone), zona: ou(v.zona), notas: ou(v.notas) } }); if (!f) criado(id); })}
+      aoSubmeter={() => gravar(falta, async () => { const id = await gravarF.mutateAsync({ id: f?.id ?? null, dados: { nome: v.nome.trim(), tipo: v.tipo as Fornecedor["tipo"], nif: ou(nif), contacto_nome: ou(v.contacto_nome), email: ou(v.email), telefone: ou(v.telefone), zona: ou(v.zona), notas: ou(v.notas),
+        ...(semAreas ? {} : { descricao: ou(v.descricao), areas: porOrdem(areas, IDS_AREAS), empresas: porOrdem(empresas, EMPRESAS_GRUPO), primeira_escolha: (f?.primeira_escolha ?? []).filter((a) => areas.includes(a)) }) } }); if (!f) criado(id); })}
       acaoExtra={f ? certo ? <BotaoLigeiro type="button" className="text-destructive" disabled={apagar.isPending} onClick={() => void apagar.mutateAsync(f.id).then(fechar, () => setCerto(false))}>Apagar mesmo</BotaoLigeiro> : <BotaoLigeiro type="button" onClick={() => setCerto(true)}>Apagar</BotaoLigeiro> : undefined}>
       {linha("nome", "Nome da empresa")}
       <Pastilhas rotulo="Tipo" valor={v.tipo as Fornecedor["tipo"]} opcoes={TIPOS_FORNECEDOR} aoMudar={(tipo) => setV((a) => ({ ...a, tipo }))} />
+      {semAreas ? null : <>
+        <Campo id="f-descricao" rotulo="O que faz" ajuda="Uma frase curta. Aparece no cartão dele."><Textarea id="f-descricao" value={v.descricao} maxLength={500} rows={2} onChange={(e) => setV((a) => ({ ...a, descricao: e.target.value }))} /></Campo>
+        <div className="space-y-2"><p className="pl-1 text-sm font-semibold">Especialidades</p><VariasPastilhas rotulo="Especialidades" opcoes={AREAS} escolhidas={areas} tocar={(x) => setAreas((l) => alternar(l, x))} /></div>
+      </>}
       <div className="grid gap-5 sm:grid-cols-2">{linha("contacto_nome", "Com quem falar")}{linha("telefone", "Telefone", { type: "tel", maxLength: 40 })}{linha("email", "Email", { type: "email" })}{linha("zona", "Zona")}{linha("nif", "NIF", { maxLength: 20 })}</div>
+      {semAreas ? null : <div className="space-y-2"><p className="pl-1 text-sm font-semibold">Empresas que o usam</p><VariasPastilhas rotulo="Empresas que o usam" opcoes={EMPRESAS_GRUPO.map((e) => ({ id: e, nome: e }))} escolhidas={empresas} tocar={(x) => setEmpresas((l) => alternar(l, x))} /></div>}
       <Campo id="f-notas" rotulo="Notas da equipa" ajuda="O fornecedor não as vê."><Textarea id="f-notas" value={v.notas} maxLength={4000} rows={3} onChange={(e) => setV((a) => ({ ...a, notas: e.target.value }))} /></Campo>
     </JanelaForm>
   );
