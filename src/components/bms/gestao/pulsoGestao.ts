@@ -6,7 +6,7 @@ import { DIAS_DE_RENOVAR, avencaPorMes, dinheiroDoMes, faturaNoMes, margemPorSab
 
 export type Estado = "ok" | "aviso" | "alerta" | "neutro";
 export const NOME_ESTADO: Record<Estado, string> = { ok: "Bom", aviso: "Atenção", alerta: "Crítico", neutro: "Por saber" };
-export type Separador = "pulso" | "empresas" | "clientes" | "pessoas" | "dinheiro" | "ligacoes";
+export type Separador = "pulso" | "orcamento" | "empresas" | "clientes" | "pessoas" | "dinheiro" | "ligacoes";
 export type IdNumero = "receita" | "margem" | "receber" | "servicos" | "horas" | "contratos";
 export interface Numero {
   id: IdNumero; nome: string; valor: number | null; formato: "euros" | "pct" | "n"; estado: Estado;

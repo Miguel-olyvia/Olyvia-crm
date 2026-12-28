@@ -5,6 +5,7 @@ import type { DadosGestao } from "./contasGestao";
 const f = vi.hoisted(() => ({ gestao: {} as Record<string, unknown> }));
 vi.mock("@/hooks/bms/useGestaoBms", () => ({ MESES: 6, useGestao: () => f.gestao }));
 vi.mock("@/hooks/bms/useBms", () => ({ useClientes: () => ({ data: [{ id: "a", nome: "Hotel" }], error: null }) }));
+vi.mock("@/hooks/bms/useMapaOrcamento", () => ({ useMapaOrcamento: () => ({ dados: f.gestao.dados ? { contratos: (f.gestao.dados as DadosGestao).contratos, rotinas: [], custos: [], pessoas: null, taxas: {}, hoje: "2026-12-24" } : null, veCustos: true, semSql: false, erroPessoas: null, erro: null }), useGravarCusto: () => ({}), useApagarCusto: () => ({}) }));
 vi.mock("@/hooks/bms/useOrcamentoBms", () => ({ usePrecosDeCasa: () => ({ precos: { margem: 30 }, erro: null, aLer: false }) }));
 import { PaginaGestao } from "./PaginaGestao";
 const dados: DadosGestao = {
@@ -51,6 +52,7 @@ describe("PaginaGestao", () => {
   });
   it("cada separador abre a sua parte", () => {
     abrir();
+    separador("Orçamento"); expect(screen.getByRole("region", { name: "Por cliente" })).toHaveTextContent(/Hotel.*Por saber/); expect(screen.queryByRole("group", { name: "Mês" })).toBeNull();
     separador("Empresas"); expect(screen.getByText("Para onde vai cada euro")).toBeInTheDocument();
     separador("Clientes"); expect(screen.getByRole("img", { name: /1 clientes pela receita/ })).toBeInTheDocument();
     separador("Pessoas"); expect(screen.getByRole("table")).toHaveTextContent("Ana Um");

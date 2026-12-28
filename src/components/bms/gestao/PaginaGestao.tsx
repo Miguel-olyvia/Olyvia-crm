@@ -6,22 +6,26 @@ import { Link, useSearchParams } from "react-router-dom";
 import { ArrowRight, ChevronLeft, ChevronRight, MessageCircleQuestion, Pause, Play, Presentation, SlidersHorizontal } from "lucide-react";
 import { useClientes } from "@/hooks/bms/useBms";
 import { MESES, useGestao } from "@/hooks/bms/useGestaoBms";
+import { useMapaOrcamento } from "@/hooks/bms/useMapaOrcamento";
 import { usePrecosDeCasa } from "@/hooks/bms/useOrcamentoBms";
 import { useAgora } from "@/hooks/bms/usePulseBms";
 import { SERVICOS, type Negocio, type Servico } from "@/lib/bms/tipos";
 import { cn } from "@/lib/utils";
 import { BotaoPrincipal, BotaoSecundario, CARTAO, Cabecalho, Carregando, ErroLeitura, Pastilhas, TOM, Vazio } from "../pecas";
+import { ehDemonstracao } from "../clientes/regrasLista";
 import { Perguntar, Reuniao, Simulador, type Folha } from "./Ferramentas";
 import { GraficoMeses } from "./GraficoMeses";
 import { Clientes, Empresas, Historia, Pessoas } from "./Listas";
 import { AteAoBanco, CadaEuro, Idades, LinhaDasLigacoes, MapaClientes } from "./Mapas";
+import { OrcamentoClientes } from "./OrcamentoClientes";
 import { Decisoes, Fecho, Heroi, Orbe } from "./Pulso";
 import { contasDoMes, decisoes, mesDe, nomeDoMes, somarAoMes, type DadosGestao, type Mes } from "./contasGestao";
+import { fazerMapa } from "./mapaOrcamento";
 import { ChipEstado, Contar, Faisca, Quadro, escrever, horas, inteiro } from "./pecasGestao";
 import { SEM_SIMULAR, aSimular, ateAoBanco, cadaEuro, cincoNumeros, fraseDaCasa, ligacoes, oQueAconteceu, perguntas, pontosDoDia, porIdade, semanasDasPessoas, simular, type Separador } from "./pulsoGestao";
 
 type Vista = "todas" | Servico;
-const SEPARADORES: readonly { id: Separador; nome: string }[] = [{ id: "pulso", nome: "Pulso" }, { id: "empresas", nome: "Empresas" }, { id: "clientes", nome: "Clientes" }, { id: "pessoas", nome: "Pessoas" }, { id: "dinheiro", nome: "Dinheiro" }, { id: "ligacoes", nome: "Ligações" }];
+const SEPARADORES: readonly { id: Separador; nome: string }[] = [{ id: "pulso", nome: "Pulso" }, { id: "orcamento", nome: "Orçamento" }, { id: "empresas", nome: "Empresas" }, { id: "clientes", nome: "Clientes" }, { id: "pessoas", nome: "Pessoas" }, { id: "dinheiro", nome: "Dinheiro" }, { id: "ligacoes", nome: "Ligações" }];
 const CADA_MES_MS = 1800;
 const diaPorExtenso = new Intl.DateTimeFormat("pt-PT", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 
@@ -40,7 +44,9 @@ export function PaginaGestao() {
   const dados = useMemo(() => (reais ? simular(reais, s) : null), [reais, s]), meses = useMemo(() => (dados ? contas(dados) : []), [dados, contas]);
   const mesesReais = useMemo(() => (reais && aSimular(s) ? contas(reais) : meses), [reais, s, contas, meses]);
   const nomes = useMemo(() => new Map((clientes.data ?? []).map((c) => [c.id, c.nome])), [clientes.data]), nome = (id: string) => nomes.get(id) ?? "Um cliente";
-  const m = meses.find((x) => x.mes === mes), alvo = casa.erro ? null : casa.precos.margem;
+  const m = meses.find((x) => x.mes === mes), alvo = casa.erro ? null : casa.precos.margem, noOrcamento = sep === "orcamento";
+  // o orçamento é o plano de agora: não muda com o mês nem com a simulação
+  const orc = useMapaOrcamento(reais, casa.precos.taxas, noOrcamento), previsto = useMemo(() => (orc.dados ? fazerMapa({ ...orc.dados, semContar: new Set((clientes.data ?? []).filter(ehDemonstracao).map((c) => c.id)) }, so) : null), [orc.dados, so, clientes.data]);
 
   // a máquina do tempo: os meses passam um a um até ao atual
   useEffect(() => {
@@ -82,22 +88,22 @@ export function PaginaGestao() {
       <Cabecalho titulo="Controlo de gestão" descricao="Quanto entra, quanto custa o trabalho e o que sobra, nas quatro empresas." acoes={(
         <>
           <BotaoSecundario type="button" onClick={() => setJanela("perguntar")} title="Ctrl K"><MessageCircleQuestion className="h-4 w-4" aria-hidden="true" />Perguntar</BotaoSecundario>
-          <BotaoSecundario type="button" aria-expanded={ferramenta === "simular"} onClick={() => setFerramenta((f) => (f ? null : "simular"))}><SlidersHorizontal className="h-4 w-4" aria-hidden="true" />Simular</BotaoSecundario>
+          {noOrcamento ? null : <BotaoSecundario type="button" aria-expanded={ferramenta === "simular"} onClick={() => setFerramenta((f) => (f ? null : "simular"))}><SlidersHorizontal className="h-4 w-4" aria-hidden="true" />Simular</BotaoSecundario>}
           <BotaoPrincipal type="button" onClick={() => setJanela("reuniao")}><Presentation className="h-4 w-4" aria-hidden="true" />Reunião</BotaoPrincipal>
         </>
       )} />
       <div className="flex flex-wrap items-center gap-3">
-        <div role="group" aria-label="Mês" className="flex items-center rounded-full bg-card p-1 shadow-cartao">
+        {noOrcamento ? null : <div role="group" aria-label="Mês" className="flex items-center rounded-full bg-card p-1 shadow-cartao">
           <button type="button" aria-label="Mês anterior" disabled={mes <= primeiro} onClick={() => { setAPassar(false); mudar({ mes: somarAoMes(mes, -1) }); }} className={SETA}><ChevronLeft className="h-5 w-5" aria-hidden="true" /></button>
           <span aria-live="polite" className="min-w-32 text-center font-bold first-letter:uppercase">{nomeDoMes(mes)} {mes.slice(0, 4)}</span>
           <button type="button" aria-label="Mês seguinte" disabled={mes >= atual} onClick={() => { setAPassar(false); mudar({ mes: somarAoMes(mes, 1) }); }} className={SETA}><ChevronRight className="h-5 w-5" aria-hidden="true" /></button>
           <button type="button" aria-label={aPassar ? "Parar" : "Ver passar os meses"} title={aPassar ? "Parar" : "Ver passar os meses"} onClick={tocar} className={cn(SETA, "bg-secondary text-secondary-foreground", aPassar && "bg-primary text-primary-foreground")}>{aPassar ? <Pause className="h-4 w-4" aria-hidden="true" /> : <Play className="h-4 w-4" aria-hidden="true" />}</button>
-        </div>
+        </div>}
         <Pastilhas rotulo="Empresa" valor={vista} aoMudar={(v) => mudar({ empresa: v })} opcoes={[{ id: "todas" as Vista, nome: "Todas" }, ...SERVICOS.map((x) => ({ id: x.id as Vista, nome: x.empresa }))]} />
       </div>
       {falha ? <ErroLeitura erro={falha} /> : null}
       {reais.veCustos === false ? <p role="note" className={cn("rounded-3xl px-5 py-4 text-[15px]", TOM.aviso)}>Não tens permissão para ver o custo de todos os técnicos. Onde ele falta, o custo e a margem ficam por saber.</p> : null}
-      {ferramenta === "simular" ? <Simulador s={s} mudar={setS} antes={mesesReais.find((x) => x.mes === mes)!.total} depois={m.total} fechar={() => { setS(SEM_SIMULAR); setFerramenta(null); }} /> : null}
+      {ferramenta === "simular" && !noOrcamento ? <Simulador s={s} mudar={setS} antes={mesesReais.find((x) => x.mes === mes)!.total} depois={m.total} fechar={() => { setS(SEM_SIMULAR); setFerramenta(null); }} /> : null}
       <div id="gestao-separadores" className="scroll-mt-20"><Pastilhas rotulo="O que ver" valor={sep} opcoes={SEPARADORES} aoMudar={(x) => mudar({ sep: x })} /></div>
 
       <div key={sep} className="space-y-6">
@@ -108,6 +114,10 @@ export function PaginaGestao() {
             <div className={cn("grid grid-cols-1 items-stretch gap-6", mes === atual && "xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]")}><GraficoMeses meses={meses} escolhido={mes} escolher={(x) => { setAPassar(false); mudar({ mes: x }); }} atual={atual} />{mes === atual ? <Fecho m={m} alvo={alvo} /> : null}</div>
             <Caminho l={abertos.filter((n) => (n.fase === "proposta" || n.fase === "contrato") && (!so || n.servicos.includes(so)))} />
           </>
+        ) : noOrcamento ? (
+          !orc.veCustos ? <Vazio titulo="Não podes ver os custos" texto="O mapa de orçamento mostra quanto custa cada cliente. Pede a permissão a quem gere os acessos." />
+            : orc.erro ? <ErroLeitura erro={orc.erro} /> : !previsto ? <Carregando texto="A fazer as contas…" />
+              : <OrcamentoClientes mapa={previsto} alvo={alvo} nome={nome} hoje={dia} semSql={orc.semSql} erroPessoas={orc.erroPessoas} escondidas={orc.dados?.pessoas?.escondidas ?? 0} umaEmpresa={!!so} />
         ) : sep === "empresas" ? (
           <>
             {so ? null : <Empresas m={m} alvo={alvo} abrir={(x) => mudar({ empresa: x })} />}
@@ -131,7 +141,7 @@ export function PaginaGestao() {
         )}
       </div>
       <p className="max-w-3xl text-sm text-muted-foreground">
-        A receita é a parte do mês de cada avença em vigor, mais o que se cobrou à parte, sem IVA. O custo são as horas entre o check-in e o check-out vezes o custo por hora de cada pessoa; o que ainda não se fez conta pela duração prevista. Materiais, viagens e custos de escritório não estão incluídos.
+        {noOrcamento ? "O orçamento é o plano de agora: os contratos em vigor e os que começam nos próximos dois meses, sem IVA. Quem trabalha em vários edifícios divide-se pelas horas das rotinas de cada um. Sem pessoas colocadas, contam as horas marcadas vezes o custo de uma hora. O que já aconteceu está em «Clientes»." : <>A receita é a parte do mês de cada avença em vigor, mais o que se cobrou à parte, sem IVA. O custo são as horas entre o check-in e o check-out vezes o custo por hora de cada pessoa; o que ainda não se fez conta pela duração prevista. Materiais, viagens e custos de escritório não estão incluídos: esses veem-se em «Orçamento».</>}
       </p>
       {janela === "perguntar" ? <Perguntar simulado={aSimular(s)} perguntas={perguntas({ m, numeros, cliente: nome, dinheiro: inteiro, alvo, horas })} clientes={clientes.data ?? []} ir={ir} fechar={() => setJanela(null)} /> : null}
       {janela === "reuniao" ? <Reuniao simulado={aSimular(s)} folhas={folhas()} fechar={() => setJanela(null)} /> : null}

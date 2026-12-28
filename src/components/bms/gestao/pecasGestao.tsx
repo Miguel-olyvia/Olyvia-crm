@@ -5,11 +5,14 @@ import { cn } from "@/lib/utils";
 import { CARTAO, type Tom } from "../pecas";
 import { dinheiro } from "../percurso/regrasPercurso";
 import type { Conta } from "./contasGestao";
+import type { ClienteMapa } from "./mapaOrcamento";
 import { NOME_ESTADO, type Estado, type Numero } from "./pulsoGestao";
 
 /* eslint-disable react-refresh/only-export-components */
 export const inteiro = (n: number): string => dinheiro(Math.round(n));
 export const pct = (n: number): string => `${Math.round(n)} %`;
+/** A margem prevista de um cliente, com a palavra que diz se é certa. */
+export const margemEscrita = (c: ClienteMapa): string => (c.certeza === "porsaber" ? "Por saber" : c.pct === null ? "Sem avença" : `${pct(c.pct)}${c.certeza === "estimado" ? " estimada" : ""}`);
 export const horas = (min: number): string => `${(min / 60).toLocaleString("pt-PT", { maximumFractionDigits: min < 600 ? 1 : 0 })} h`;
 export const escrever = (n: number, f: Numero["formato"]): string => (f === "euros" ? inteiro(n) : f === "pct" ? pct(n) : String(Math.round(n)));
 export const tomDaMargem = (c: Conta, alvo: number | null): Tom => (c.percentagem === null ? "neutro" : c.margem < 0 ? "alerta" : alvo !== null && c.percentagem < alvo ? "aviso" : "ok");
