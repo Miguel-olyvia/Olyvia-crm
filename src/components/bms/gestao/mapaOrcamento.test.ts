@@ -27,6 +27,17 @@ describe("a margem de um cliente", () => {
     const c = um(dados({ ...base, custos: [custo({ tipo: "pessoas", valor: 650 }), custo({ id: "y", tipo: "consumiveis", valor: 20 })] }));
     expect(c.linhas.map((l) => l.origem)).toEqual(["mao", "mao"]); expect(c).toMatchObject({ custo: 670, margem: 330, certeza: "certo" }); expect(c.pct).toBeCloseTo(33, 6);
   });
+  it("se as pessoas colocadas não chegam para as horas marcadas, contam as horas e diz-se porquê", () => {
+    // 5 dias por semana, 4 horas por dia, a 10 € = 866,67 €
+    const r = [rotina({ dias_semana: [1, 2, 3, 4, 5], frequencia: "diaria", duracao_min: 240 })], pessoas = (custo: number, x = {}) => um(dados({ rotinas: r, pessoas: gente([{ custo, ...x }]) })).linhas.find((l) => l.tipo === "pessoas")!;
+    expect(pessoas(300)).toMatchObject({ origem: "horas", valor: 866.67 }); expect(pessoas(300).nota).toMatch(/custa 300.*não chega para estas horas/);
+    expect(pessoas(600)).toMatchObject({ origem: "pessoas", valor: 600 });
+    // muito acima: só se desconfia quando a pessoa se divide por vários edifícios
+    expect(pessoas(2000)).toMatchObject({ origem: "pessoas", valor: 2000 });
+    expect(pessoas(2000, { repartido: true })).toMatchObject({ origem: "horas", valor: 866.67 });
+    // falta um salário: continua por saber
+    expect(um(dados({ rotinas: r, pessoas: gente([{ custo: 300, sem_custo: 1 }]) })).certeza).toBe("porsaber");
+  });
   it("um subcontratado que faz o serviço dispensa saber as pessoas", () => {
     const d = { contratos: [contrato({ titulo: "Manutenção do AVAC" })], rotinas: [rotina({ servico: "manutencao" })] };
     expect(um(dados({ ...d, custos: [custo({ servico: "manutencao", valor: 300, faz_tudo: true })] }))).toMatchObject({ custo: 300, margem: 700, certeza: "certo", falta: [] });

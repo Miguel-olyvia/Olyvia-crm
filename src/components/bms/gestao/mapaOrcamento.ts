@@ -1,7 +1,7 @@
 // O mapa de orçamento (28/12/2026): o que cada cliente paga por mês, o que se prevê gastar com ele e a margem que fica. É o plano de agora, com os
 // contratos em vigor e os que começam nos próximos dois meses; o que já aconteceu está em «Clientes». Regras puras, com testes.
 // Cada custo diz de onde vem: escrito à mão, pelas pessoas que lá trabalham, pelas horas das rotinas ou pela regra da casa. O que falta diz-se.
-import type { Servico } from "@/lib/bms/tipos";
+import { euros, type Servico } from "@/lib/bms/tipos";
 import type { Frequencia } from "@/lib/bms/tiposOperacao";
 import { MARGEM_MAX, precoComMargem, vezesPorMes } from "../percurso/orcamento/contas";
 import { avencaPorMes, partesDoContrato, type ContratoGestao, type Lado } from "./contasGestao";
@@ -62,6 +62,16 @@ const nPessoas = (n: number): string => (n === 1 ? "1 pessoa" : `${n} pessoas`);
 export const horasTexto = (h: number): string => `${h.toLocaleString("pt-PT", { maximumFractionDigits: h < 10 ? 1 : 0 })} h`;
 
 /** As contas de todos os clientes. `so`: uma só empresa; o que não diz de que serviço é divide-se pelo peso desse serviço na avença. */
+/** As pessoas colocadas e as horas das rotinas contam a mesma história? Se forem muito diferentes, contam as horas:
+ *  ou falta lá alguém, ou a parte de quem anda por vários edifícios saiu grande demais para este. */
+const POUCO = 0.6, DEMAIS = 1.6;
+export function porqueHoras(p: { custo: number; sem_custo: number; repartido: boolean }, pelasHoras: number): string | null {
+  if (!(pelasHoras > 0) || !(p.custo > 0) || p.sem_custo) return null;
+  const r = p.custo / pelasHoras, v = euros(p.custo);
+  if (r < POUCO) return `Quem lá está colocado custa ${v}: não chega para estas horas`;
+  return r > DEMAIS && p.repartido ? `Quem lá trabalha anda por vários edifícios e a divisão dava ${v}: é demais para estas horas` : null;
+}
+
 export function fazerMapa(d: DadosMapa, so?: Servico): Mapa {
   interface Meio { avencas: Map<Lado, number>; horas: Map<Servico, number>; pessoas: Map<Servico, CustoPessoas["lugares"][number]>; semPrazo: boolean; semValor: boolean }
   const meios = new Map<string, Meio>(), de = (id: string): Meio => { let m = meios.get(id); if (!m) meios.set(id, (m = { avencas: new Map(), horas: new Map(), pessoas: new Map(), semPrazo: false, semValor: false })); return m; };
@@ -104,11 +114,12 @@ export function fazerMapa(d: DadosMapa, so?: Servico): Mapa {
     for (const s of servicos) {
       const p = m.pessoas.get(s), h = m.horas.get(s) ?? 0, taxa = d.taxas[s] ?? TAXAS_DA_CASA[s], varios = servicos.length > 1 ? ` (${NOMES[s]})` : "";
       if (!tem("pessoas", s)) {
-        if (p) {
+        const razao = p && !feitoFora(s) ? porqueHoras(p, h * taxa) : null;
+        if (p && !razao) {
           if (p.sem_custo) falta.push(p.sem_custo === 1 ? "o salário de 1 pessoa" : `o salário de ${p.sem_custo} pessoas`);
           if (p.custo > 0) { linhas.push({ chave: `p-${s}`, tipo: "pessoas", nome: `${nPessoas(p.pessoas)}${varios}`, valor: c2(p.custo), origem: "pessoas", servico: s, nota: p.repartido ? "Quem trabalha em vários edifícios conta só pela parte deste" : null, custo: null }); incerto ||= p.repartido; }
         } else if (feitoFora(s)) { /* a conta do fornecedor já lá está */ } else if (h > 0) {
-          linhas.push({ chave: `h-${s}`, tipo: "pessoas", nome: `${horasTexto(h)} por mês${varios}`, valor: c2(h * taxa), origem: "horas", servico: s, nota: `A ${taxa.toLocaleString("pt-PT", { minimumFractionDigits: 2 })} € cada hora`, custo: null }); incerto = true;
+          linhas.push({ chave: `h-${s}`, tipo: "pessoas", nome: `${horasTexto(h)} por mês${varios}`, valor: c2(h * taxa), origem: "horas", servico: s, nota: `A ${taxa.toLocaleString("pt-PT", { minimumFractionDigits: 2 })} € cada hora${razao ? `. ${razao}` : ""}`, custo: null }); incerto = true;
         } else if ((m.avencas.get(s) ?? 0) > 0) falta.push(s === "concierge" ? "quem está na portaria" : `quem faz a ${NOMES[s]}`);
       }
       const gente = soma(linhas.filter((l) => l.tipo === "pessoas" && (l.servico === "limpeza" || (!l.servico && servicos.length === 1))).map((l) => l.valor));
