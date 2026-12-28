@@ -69,7 +69,7 @@ export function JanelaLigarToconline({ estado: e, fechar }: { estado: EstadoToc;
         </div>
       ) : (
         <div className="space-y-3">
-        <p className={cn("rounded-3xl px-4 py-3 text-sm font-medium", TOM.aviso)}>Para emitir, a empresa precisa da <strong>Gestão Comercial ativa</strong> e de uma <strong>série de faturas comunicada à AT</strong>. É o contabilista que trata disso. Sem isso, a ligação só deixa ver.</p>
+        <p className={cn("rounded-3xl px-4 py-3 text-sm font-medium", TOM.aviso)}>Primeiro, o contabilista ativa a licença <strong>Gestão Comercial +</strong> desta empresa. Sem ela, o TOConline nem abre os Dados API. Para emitir, é preciso também uma <strong>série de faturas comunicada à AT</strong>.</p>
         <ol className="space-y-3">
           {PASSOS.map((x, i) => <li key={i} className="flex gap-3 text-[15px]"><span aria-hidden="true" className={cn("grid h-8 w-8 shrink-0 place-items-center rounded-full text-sm font-bold", TOM.azul)}>{i + 1}</span><span className="min-w-0 pt-1">{x}</span></li>)}
         </ol>
