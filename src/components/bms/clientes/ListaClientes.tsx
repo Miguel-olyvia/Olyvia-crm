@@ -17,6 +17,7 @@ import { dataPorExtenso } from "../contratos/regrasContratos";
 import { Predio, humorDoEdificio, type Humor } from "../Predio";
 import { ASPETO_SERVICO, BotaoPrincipal, BotaoSecundario, CARTAO, Cabecalho, Carregando, Chip, ChipServico, ErroLeitura, Pastilhas, Vazio, ordem } from "../pecas";
 import { diaLisboa, diaPorExtenso, horaLisboa } from "../tarefas/regrasTarefas";
+import { AoVivo } from "../aovivo/AoVivo";
 import { ArquivoGeral } from "./ArquivoGeral";
 import { Procurar } from "./ClientesDaEmpresa";
 import { Escolha } from "./Escolha";
@@ -33,18 +34,22 @@ const dinheiro = (n: number) => inteiros.format(n);
 /** «21 ago 2027»: nas colunas, a data por extenso parte em duas linhas. */
 const curta = (d: string) => `${diaMes(d)} ${d.slice(0, 4)}`;
 
-type Vista = "clientes" | "edificios" | "arquivo";
+type Vista = "aovivo" | "clientes" | "edificios" | "arquivo";
 const POR_PAGINA = { tabela: 50, cartoes: 24 } as const;
+
+/** Sem nada pedido abre-se «Ao vivo». Um endereço que já traz uma pesquisa, um filtro ou uma ordem é da lista. */
+const DA_LISTA = ["q", "empresa", "ver", "ordem", "modo", "pag"];
+const vistaDe = (sp: URLSearchParams, comArquivo: boolean): Vista => { const v = sp.get("vista"); return v === "edificios" || v === "clientes" || v === "aovivo" ? v : v === "arquivo" ? (comArquivo ? v : "clientes") : DA_LISTA.some((k) => sp.has(k)) ? "clientes" : "aovivo"; };
 
 export function ListaClientes({ aoCriar }: { /** Só quem pode criar clientes o recebe. */ aoCriar?: () => void }) {
   const clientes = useClientes(), edificios = useEdificios(), negocios = useNegocios(), lista = useListaClientes(), deQuem = useEmpresasDosClientes(), empresas = useSubempresas(), arquivo = useResumoArquivo(), agora = useAgora(60_000);
   const contagem = useContagemAtivos((edificios.data ?? []).map((e) => e.id));
   const [sp, setSp] = useSearchParams(), [aberto, setAberto] = useState<string | null>(null), topo = useRef<HTMLDivElement>(null);
   const pesquisa = sp.get("q") ?? "", empresa = sp.get("empresa") ?? "todas", pedido = FILTROS_LISTA.find((f) => f.id === sp.get("ver"))?.id ?? "todos", porOrdem = ORDENS_LISTA.find((o) => o.id === sp.get("ordem"))?.id ?? "urgentes";
-  const modo = sp.get("modo") === "cartoes" ? "cartoes" : "tabela", comArquivo = !!arquivo.data, ha = (id: FiltroLista) => (comArquivo ? id !== "semContrato" : !["antigos", "propostas", "semMovimento"].includes(id)), filtro = arquivo.data === undefined || ha(pedido) ? pedido : "todos", vista: Vista = sp.get("vista") === "edificios" ? "edificios" : sp.get("vista") === "arquivo" && comArquivo ? "arquivo" : "clientes";
+  const modo = sp.get("modo") === "cartoes" ? "cartoes" : "tabela", comArquivo = !!arquivo.data, ha = (id: FiltroLista) => (comArquivo ? id !== "semContrato" : !["antigos", "propostas", "semMovimento"].includes(id)), filtro = arquivo.data === undefined || ha(pedido) ? pedido : "todos", vista: Vista = vistaDe(sp, comArquivo);
   const pedida = Math.max(0, (Number(sp.get("pag")) || 1) - 1);
   // no endereço: voltar da ficha do cliente devolve a lista como estava. Mudar o que se vê volta à primeira página
-  const mudar = (k: string, v: string, omissao: string) => setSp((a) => { const n = new URLSearchParams(a); if (k !== "pag") n.delete("pag"); if (v === omissao) n.delete(k); else n.set(k, v); return n; }, { replace: true });
+  const mudar = (k: string, v: string, omissao: string) => setSp((a) => { const n = new URLSearchParams(a); if (k !== "pag") n.delete("pag"); if (v === omissao) n.delete(k); else n.set(k, v); if (k === "vista" && v === "aovivo") n.delete("q"); if (k !== "vista" && !n.has("vista")) n.set("vista", vistaDe(a, comArquivo)); return n; }, { replace: true });
   const virar = (p: number) => { mudar("pag", String(p + 1), "1"); topo.current?.scrollIntoView?.({ block: "start", behavior: "smooth" }); };
   // o que se escreve fica aqui e só depois passa ao endereço: a escrever depressa, o endereço chega atrasado e comia letras
   const [escrito, setEscrito] = useState(pesquisa), enviados = useRef([pesquisa]);
@@ -84,11 +89,12 @@ export function ListaClientes({ aoCriar }: { /** Só quem pode criar clientes o 
   return (
     <div ref={topo} className="scroll-mt-4 space-y-5">
       <Cabecalho titulo="Clientes" descricao={n ? [contar(n - deDemo.size, "cliente", "clientes"), edificios.data ? contar(edificios.data.filter((e) => !deDemo.has(e.cliente_id)).length, "edifício", "edifícios") : null].filter(Boolean).join(" · ") : undefined} acoes={botaoNovo} />
-      {clientes.isLoading ? <Carregando /> : clientes.error ? <ErroLeitura erro={clientes.error} /> : !n ? (
+      {clientes.isLoading ? <Carregando /> : clientes.error && !clientes.data ? <ErroLeitura erro={clientes.error} /> : !n ? (
         <Vazio titulo="Ainda não há clientes" texto="Quando um negócio do Pipeline é aceite, o cliente aparece aqui sozinho." acao={botaoNovo} />
       ) : (
         <>
-          <Pastilhas rotulo="O que ver" valor={vista} opcoes={[{ id: "clientes", nome: "Clientes" }, { id: "edificios", nome: "Edifícios" }, ...(comArquivo ? [{ id: "arquivo" as const, nome: "Arquivo" }] : [])]} aoMudar={(v) => mudar("vista", v, "clientes")} />
+          <Pastilhas rotulo="O que ver" valor={vista} opcoes={[{ id: "aovivo", nome: "Ao vivo" }, { id: "clientes", nome: "Clientes" }, { id: "edificios", nome: "Edifícios" }, ...(comArquivo ? [{ id: "arquivo" as const, nome: "Arquivo" }] : [])]} aoMudar={(v) => { if (v === "aovivo") { enviados.current = [""]; setEscrito(""); } mudar("vista", v, ""); }} />
+          {vista === "aovivo" ? <AoVivo aoVerLista={() => mudar("vista", "clientes", "")} /> : <>
           <div className="flex flex-wrap items-center gap-3">
             <div className="w-full max-w-md"><Procurar valor={escrito} aoMudar={setEscrito} /></div>
             {comEmpresas ? <Escolha rotulo="Clientes de que empresa" valor={empresa} opcoes={[{ id: "todas", nome: "Todas as empresas" }, ...[...nomeEmpresa].map(([id, nome]) => ({ id, nome })), ...(empresa !== "todas" && !nomeEmpresa.has(empresa) ? [{ id: empresa, nome: "Outra empresa" }] : [])]} aoMudar={(v) => mudar("empresa", v, "todas")} /> : null}
@@ -133,6 +139,7 @@ export function ListaClientes({ aoCriar }: { /** Só quem pode criar clientes o 
               <Paginas total={vistos.length} pagina={pagina} porPagina={porPagina} aoMudar={virar} />
             </>
           )}
+          </>}
         </>
       )}
     </div>

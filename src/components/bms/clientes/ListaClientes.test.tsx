@@ -10,6 +10,7 @@ vi.mock("@/hooks/bms/useClientesEmpresasBms", () => ({ useEmpresasDosClientes: (
 vi.mock("@/hooks/bms/useListaClientesBms", () => ({ useListaClientes: () => f.lista }));
 vi.mock("@/hooks/bms/useArquivoBms", () => ({ POR_PAGINA: 50, useResumoArquivo: () => ({ data: f.arquivo }), useProcurarArquivo: (p: unknown) => { f.pedido = p; return { data: f.achados }; } }));
 vi.mock("@/hooks/bms/usePulseBms", () => ({ useAgora: () => new Date("2026-12-24T12:00:00Z") }));
+vi.mock("../aovivo/MapaVivo", () => ({ default: () => null }));
 vi.mock("./ClientesDaEmpresa", async () => { const { Input } = await import("@/components/ui/input"); return { Procurar: ({ valor, aoMudar }: { valor: string; aoMudar: (v: string) => void }) => <Input aria-label="Pesquisar clientes" value={valor} onChange={(e) => aoMudar(e.target.value)} />, MostrarMais: () => null }; });
 import { ListaClientes } from "./ListaClientes";
 const dados = {
@@ -74,10 +75,19 @@ describe("ListaClientes", () => {
   it("o endereço guarda o filtro e a ordem", () => { abrir("/bmg/clientes?ver=venda&ordem=nome"); expect(nomes()).toEqual(["Beta Lda"]); expect(screen.getByRole("button", { name: "Ordenar: De A a Z" })).toBeInTheDocument(); });
 });
 
+describe("a entrada", () => {
+  it("sem nada pedido abre «Ao vivo»; com uma pesquisa ou um filtro abre logo a lista", () => {
+    const { unmount } = ver("/bmg/clientes"); expect(screen.getByRole("button", { name: "Ao vivo", pressed: true })).toBeInTheDocument(); expect(screen.queryByRole("table")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Clientes" })); expect(screen.getByRole("table")).toBeInTheDocument(); unmount();
+    ver("/bmg/clientes?ver=tratar"); expect(screen.getByRole("button", { name: "Clientes", pressed: true })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^Todos/ })); expect(screen.getByRole("button", { name: "Clientes", pressed: true })).toBeInTheDocument();
+  });
+});
+
 describe("a tabela, os edifícios e o arquivo", () => {
   const linhas = () => within(screen.getByRole("table")).getAllByRole("row").slice(1);
   it("abre em tabela, com o contrato e o próximo serviço de cada um, e ordena pela coluna", () => {
-    ver("/bmg/clientes");
+    ver("/bmg/clientes?vista=clientes");
     expect(screen.queryByRole("article")).toBeNull(); expect(linhas()).toHaveLength(3);
     expect(linhas()[0]).toHaveTextContent(/Atlasn\.º 300 · 2 edifícios/); expect(linhas()[0]).toHaveTextContent(/5400\s?€ \/mêsaté 21 ago 2027/); expect(linhas()[0]).toHaveTextContent(/Hoje às 18:00/); expect(linhas()[0]).toHaveTextContent("BMClean 77");
     fireEvent.click(within(screen.getByRole("table")).getByRole("button", { name: "Cliente" }));
@@ -87,7 +97,7 @@ describe("a tabela, os edifícios e o arquivo", () => {
   it("com o arquivo, quem não tem contrato divide-se em três", () => {
     f.clientes = [...f.clientes, { id: "p", nome: "Papel Lda" }];
     f.arquivo = new Map([["c", { n: 9, contratos: 1, propostas: 2, de: 2019, ate: 2023 }], ["p", { n: 1, contratos: 0, propostas: 1, de: 2025, ate: 2025 }]]);
-    ver("/bmg/clientes");
+    ver("/bmg/clientes?vista=clientes");
     const linha = (n: string) => linhas().find((l) => l.textContent!.startsWith(n))!;
     expect(linha("Zé Lda")).toHaveTextContent(/Já foi cliente.*9 ficheiros2019 a 2023/); expect(linha("Papel Lda")).toHaveTextContent(/Só propostas.*1 ficheiro2025/); expect(linha("Beta Lda")).toHaveTextContent("Em venda");
     expect(screen.queryByRole("button", { name: /^Sem contrato/ })).toBeNull();
