@@ -28,7 +28,7 @@ export function orgsDaPonte(valor: string | undefined): string[] | null {
 
 export type LeituraPonte =
   | { ok: true; resposta: Record<string, unknown> }
-  | { ok: false; erro: string };
+  | { ok: false; erro: string; recusada?: boolean };
 
 /** Pergunta à ponte por uma fatura. Uma resposta com `erro` (o SQL Server em baixo, por exemplo) conta como falha da ponte. */
 export async function lerNaPonte(cfg: ConfigPonte, numero: string, f: typeof fetch = fetch, esperaMs = 25_000): Promise<LeituraPonte> {
@@ -44,10 +44,12 @@ export async function lerNaPonte(cfg: ConfigPonte, numero: string, f: typeof fet
   }
 }
 
-export type Pendente = { fatura_id: string; numero: string };
+export type Pendente = { fatura_id: string; numero: string; /** O id do documento no ERP, quando se sabe. */ erp_id?: string | null };
 export type Registo = { acao?: string; msg?: string; recibo?: string | null };
 export type Resumo = {
   porVerificar: number; lidas: number; validadas: number; porPagar: number; naoExistem: number; nifDiferente: number; erros: number;
+  /** Só na BMG: as que ficaram à espera de uma pessoa (total diferente, sem recibo, anulada no ERP). */
+  porConfirmar?: number;
   /** As faturas validadas agora, com o recibo. */
   pagas: { numero: string; recibo: string | null }[];
   /** Porque parou antes de as ler todas (a ponte em baixo, o prazo). */
@@ -56,8 +58,10 @@ export type Resumo = {
 
 export async function verificarPagamentos(o: {
   pendentes: Pendente[];
-  ler: (numero: string) => Promise<LeituraPonte>;
+  ler: (numero: string, id?: string | null) => Promise<LeituraPonte>;
   registar: (faturaId: string, leitura: Record<string, unknown>) => Promise<Registo>;
+  /** O ERP não aceitou este número (e só este): anota-se e segue-se. Sem isto, pára-se como em qualquer falha. */
+  recusada?: (faturaId: string, erro: string) => Promise<unknown>;
   prazoMs?: number; intervaloMs?: number; agora?: () => number; esperar?: (ms: number) => Promise<void>;
 }): Promise<Resumo> {
   const agora = o.agora ?? (() => Date.now());
@@ -68,7 +72,8 @@ export async function verificarPagamentos(o: {
     if (i > 0 && intervalo > 0) await esperar(intervalo);
     if (agora() >= fim) { R.parou = "o prazo da volta acabou"; break; }
     const p = o.pendentes[i];
-    const l = await o.ler(p.numero);
+    const l = await o.ler(p.numero, p.erp_id);
+    if (!l.ok && l.recusada && o.recusada) { R.erros++; await o.recusada(p.fatura_id, l.erro); continue; }
     if (!l.ok) { R.parou = l.erro; break; }
     R.lidas++;
     let g: Registo;
@@ -78,6 +83,7 @@ export async function verificarPagamentos(o: {
       case "por_pagar": R.porPagar++; break;
       case "nao_existe": R.naoExistem++; break;
       case "nif_diferente": R.nifDiferente++; break;
+      case "por_confirmar": R.porConfirmar = (R.porConfirmar ?? 0) + 1; break;
       case "ignorada": break;
       default: R.erros++;
     }

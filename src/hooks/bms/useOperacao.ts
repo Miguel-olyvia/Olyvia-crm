@@ -122,6 +122,8 @@ export function useEscreverBms<V, R>(fazer: (v: V, org: string) => Promise<R>, o
       if (ok) toast({ title: typeof ok === "function" ? ok(r, v) : ok });
     },
     onError: (e) => {
+      // quem o pediu já o diz na janela (e às vezes não se sabe se gravou): só se vai ver o que ficou na base
+      if ((e as { naJanela?: boolean }).naJanela) return void qc.invalidateQueries({ queryKey: [CHAVE_BMS, org] });
       if (aoGravar) void qc.invalidateQueries({ queryKey: [CHAVE_BMS, org] });
       toast({ title: "Não foi possível gravar", description: mensagemErro(e), variant: "destructive" });
     },

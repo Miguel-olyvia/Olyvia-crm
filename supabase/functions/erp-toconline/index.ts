@@ -12,10 +12,11 @@
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.80.0";
 import { getCorsHeaders } from "../_shared/cors.ts";
 import {
-  clienteToc, corpoV1, ErroToc, erroDaConfig, lerDocumento, mensagemDoErro, procurarPorNumero, procurarPorReferencia, totalDasLinhas,
+  clienteToc, corpoV1, ErroToc, erroDaConfig, lerDocumento, procurarPorNumero, procurarPorReferencia, totalDasLinhas,
   REDIRECT_PADRAO, type ClienteDoc, type LinhaDoc, type PedidoDoc, type SegredoToc,
 } from "../_shared/toconline.ts";
 import { corpoRascunho, linhaRascunho } from "../_shared/toconlineRascunho.ts";
+import { abrir, hojeLisboa, idDaIsencao, idDaTaxa, lerSeries, pdf, Recusa, type Ctx } from "../_shared/toconlineServidor.ts";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CHAVE_RE = /^(c:(unica|[tp]\d{1,3})|a:[\w .\-/]{1,60}:\d{1,2}|nc:[\w.\-]{1,60})$/;
@@ -62,11 +63,11 @@ Deno.serve(async (req: Request): Promise<Response> => {
       return resp(200, await configurar(sb, org, corpo!, await quem()));
     }
     if (!(await pode(["negocios.registar_fatura"]))) return resp(403, { erro: "Sem permissão para faturar (negocios.registar_fatura)." });
-    const ctx = await abrir(sb, org);
+    const ctx = await abrir(sb, org, "O TOConline ainda não está ligado a esta empresa (Pessoas › Workflow › Pagamentos).");
     if ("erro" in ctx) return resp(409, { erro: ctx.erro });
     if (acao === "testar") return resp(200, await testar(sb, ctx, org, corpo!));
     if (acao === "emitir") return resp(200, await emitir(sb, ctx, org, corpo!, await quem()));
-    if (acao === "pdf") return resp(200, await pdf(ctx, corpo!));
+    if (acao === "pdf") return resp(200, await pdf(ctx, corpo!.id));
     return resp(400, { erro: "Ação desconhecida." });
   } catch (e) {
     if (e instanceof Recusa) return resp(e.status, { erro: e.message });
@@ -80,22 +81,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
   }
 });
 
-class Recusa extends Error { constructor(msg: string, readonly status = 400) { super(msg); } }
-
 /* ------------------------------------------------------------------ a ligação */
-
-type Ctx = { seg: SegredoToc; ligacao: Record<string, unknown>; toc: ReturnType<typeof clienteToc> };
-
-async function abrir(sb: SupabaseClient, org: string): Promise<Ctx | { erro: string }> {
-  const [{ data: seg }, { data: lig }] = await Promise.all([
-    sb.rpc("fn_erp_toc_ler", { p_org: org }),
-    sb.from("erp_ligacoes").select("*").eq("organization_id", org).maybeSingle(),
-  ]);
-  const s = (seg ?? null) as SegredoToc | null;
-  if (!s || erroDaConfig(s) || !lig || lig.estado === "desligado") return { erro: "O TOConline ainda não está ligado a esta empresa (Pessoas › Workflow › Pagamentos)." };
-  const toc = clienteToc(s, fetch, async (novo) => { await sb.rpc("fn_erp_toc_gravar", { p_org: org, p_dados: novo }); });
-  return { seg: s, ligacao: lig as Record<string, unknown>, toc };
-}
 
 async function configurar(sb: SupabaseClient, org: string, c: Corpo, uid: string | null) {
   const txt = (k: string) => (typeof c[k] === "string" ? (c[k] as string).trim() : "");
@@ -130,17 +116,6 @@ async function configurar(sb: SupabaseClient, org: string, c: Corpo, uid: string
     await sb.from("erp_ligacoes").update({ estado: "erro", ultimo_erro: msg.slice(0, 500), ultimo_erro_em: new Date().toISOString() }).eq("organization_id", org);
     throw e;
   }
-}
-
-/** As séries de FT, FR e NC (o prefixo, se está comunicada à AT e se é a de omissão). */
-async function lerSeries(pedir: Ctx["toc"]["pedir"]) {
-  const j = await pedir("GET", "/api/commercial_document_series?page[size]=200");
-  const L = Array.isArray(j?.data) ? j!.data as Record<string, unknown>[] : [];
-  return L.map((x) => {
-    const a = (x.attributes ?? {}) as Record<string, unknown>;
-    return { id: String(x.id ?? ""), tipo: String(a.document_type ?? ""), prefixo: String(a.prefix ?? ""), at: String(a.at_status ?? ""),
-      atcud: String(a.atcud_prefix ?? ""), omissao: a.is_default === true, ativa: a.active !== false && a.hidden !== true };
-  }).filter((x) => ["FT", "FR", "NC"].includes(x.tipo));
 }
 
 /* ------------------------------------------------------------------ o documento de um negócio */
@@ -183,7 +158,6 @@ function linhasDoPedido(x: unknown): LinhaDoc[] {
 /** A chave do pagamento no negócio ('c:t1', 'a:<adenda>:0') na chave do neg_registar_fatura ('t1', '<adenda>#0'). */
 const chaveDaBase = (k: string) => (k.startsWith("c:") ? k.slice(2) : k.startsWith("a:") ? k.slice(2).replace(/:(\d+)$/, "#$1") : null);
 
-const hojeLisboa = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Lisbon" }).format(new Date());
 const somarDias = (iso: string, dias: number) => { const d = new Date(iso + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + dias); return d.toISOString().slice(0, 10); };
 
 async function montar(sb: SupabaseClient, ctx: Ctx, org: string, c: Corpo): Promise<{ neg: DadosNegocio; chave: string; pedido: PedidoDoc }> {
@@ -228,25 +202,6 @@ async function montar(sb: SupabaseClient, ctx: Ctx, org: string, c: Corpo): Prom
       isencaoId, origem,
     },
   };
-}
-
-/** O id interno da taxa de IVA de Portugal continental (NOR 23%, RED 6%, ISE 0%). */
-async function idDaTaxa(pedir: Ctx["toc"]["pedir"], taxa: 0 | 6 | 23): Promise<string> {
-  const cod = taxa === 23 ? "NOR" : taxa === 6 ? "RED" : "ISE";
-  const j = await pedir("GET", `/api/taxes?filter[tax_code]=${cod}&filter[tax_country_region]=PT&filter[tax_percentage]=${taxa}`);
-  const L = Array.isArray(j?.data) ? j!.data as Record<string, unknown>[] : [];
-  const x = L.find((t) => { const a = (t.attributes ?? {}) as Record<string, unknown>; return String(a.tax_country_region) === "PT" && Number(a.tax_percentage) === taxa; }) ?? L[0];
-  if (!x?.id) throw new ErroToc(`O TOConline não tem a taxa de IVA ${taxa}% (${cod}).`, 502);
-  return String(x.id);
-}
-
-/** O id interno do motivo de isenção pelo código legal (M31, M35). */
-async function idDaIsencao(pedir: Ctx["toc"]["pedir"], codigo: string): Promise<string> {
-  const j = await pedir("GET", `/api/tax_exemption_reasons?filter[code]=${encodeURIComponent(codigo)}`);
-  const L = Array.isArray(j?.data) ? j!.data as Record<string, unknown>[] : [];
-  const x = L.find((t) => String(((t.attributes ?? {}) as Record<string, unknown>).code ?? "").toUpperCase() === codigo.toUpperCase());
-  if (!x?.id) throw new Recusa(`O TOConline não tem o motivo de isenção ${codigo}.`);
-  return String(x.id);
 }
 
 /* ------------------------------------------------------------------ o teste (rascunho) */
@@ -315,23 +270,4 @@ async function emitir(sb: SupabaseClient, ctx: Ctx, org: string, c: Corpo, uid: 
   await sb.from("erp_documentos").update(fim).eq("id", linha.id);
   await sb.from("erp_ligacoes").update({ ultimo_erro: null, ultimo_erro_em: null }).eq("organization_id", org);
   return { ...resposta({ ...linha, ...fim }), repetido: false };
-}
-
-/* ------------------------------------------------------------------ o PDF */
-
-async function pdf(ctx: Ctx, c: Corpo) {
-  const id = typeof c.id === "string" && /^\d{1,20}$/.test(c.id) ? c.id : null;
-  if (!id) throw new Recusa("Documento inválido.");
-  const j = await ctx.toc.pedir("GET", `/api/url_for_print/${id}?filter[type]=Document&filter[copies]=1`);
-  const u = ((j?.data as Record<string, unknown> | undefined)?.attributes as Record<string, unknown> | undefined)?.url as Record<string, unknown> | undefined;
-  if (!u?.host || !u?.path) throw new ErroToc(mensagemDoErro(j, 502), 502);
-  const endereco = `${u.scheme ?? "https"}://${u.host}${u.path}`;
-  if (!/^https:\/\/[\w.-]+\.toconline\.pt\//i.test(endereco)) throw new ErroToc("O TOConline deu um endereço de PDF inesperado.", 502);
-  const r = await fetch(endereco, { signal: AbortSignal.timeout(25_000) });
-  const b = new Uint8Array(await r.arrayBuffer());
-  if (!r.ok || b.length < 5 || String.fromCharCode(...b.slice(0, 4)) !== "%PDF") throw new ErroToc("O TOConline não deu o PDF.", 502);
-  if (b.length > 15 * 1024 * 1024) throw new ErroToc("O PDF do TOConline é grande demais.", 502);
-  let bin = "";
-  for (let i = 0; i < b.length; i += 0x8000) bin += String.fromCharCode(...b.subarray(i, i + 0x8000));
-  return { ok: true, pdf: btoa(bin) };
 }

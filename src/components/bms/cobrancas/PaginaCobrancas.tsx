@@ -6,6 +6,7 @@ import { Plus, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useClientes, useEscopoBms } from "@/hooks/bms/useBms";
 import { useCobrancas } from "@/hooks/bms/useCobrancasBms";
+import { useDocumentosToc, useEstadoToc } from "@/hooks/bms/useToconlineBms";
 import { cn } from "@/lib/utils";
 import { Predio } from "../Predio";
 import { hoje } from "../contratos/regrasContratos";
@@ -15,19 +16,23 @@ import { avencaPorMes } from "../gestao/contasGestao";
 import { InstrucoesPagamento } from "../percurso/JanelasVenda";
 import { cadaQuanto, dinheiro, type Periodicidade } from "../percurso/regrasPercurso";
 import { JanelaCobranca, JanelaLigarCobranca, JanelaNovaCobranca } from "./JanelasCobranca";
+import { ComprasToconline } from "./ComprasToconline";
+import { CartaoToconline } from "./LigacaoToconline";
 import { LinhaCobranca } from "./LinhaCobranca";
 import { gruposPorTratar, mesesDaPeriodicidade, numerosDasCobrancas, porLigar, procurar, textoDaFalha, type ContratoCobrado } from "./regrasCobrancas";
+import { estadoDoDocumento, estaLigado } from "./regrasToconline";
 
-type Vista = "tratar" | "recebidas" | "anuladas";
+type Vista = "tratar" | "recebidas" | "anuladas" | "pagar";
 const LIMITE = 60, LIGAR = 3;
 
 export function PaginaCobrancas() {
   const { ehMae, pronto } = useEscopoBms(), navigate = useNavigate(), dia = hoje();
-  const q = useCobrancas(), clientes = useClientes();
+  const q = useCobrancas(), clientes = useClientes(), toc = useEstadoToc().data?.estado, docs = useDocumentosToc();
   const [params, setParams] = useSearchParams(), so = params.get("cliente");
   const [vista, setVista] = useState<Vista>("tratar"), [texto, setTexto] = useState(""), [aberta, setAberta] = useState<string | null>(null), [nova, setNova] = useState(false), [ligar, setLigar] = useState<ContratoCobrado | null>(null), [todas, setTodas] = useState(false), [todasPorLigar, setTodasPorLigar] = useState(false);
   const { quando, festejar } = useFesta();
   const nome = useMemo(() => new Map((clientes.data ?? []).map((c) => [c.id, c.nome])), [clientes.data]);
+  const documentos = useMemo(() => new Map((docs.data ?? []).map((d) => [d.fatura_id, d])), [docs.data]);
   const tudo = useMemo(() => (q.data?.cobrancas ?? []).filter((c) => !so || c.cliente_id === so), [q.data, so]), contratos = useMemo(() => (q.data?.contratos ?? []).filter((c) => !so || c.cliente_id === so), [q.data, so]);
   const achadas = procurar(tudo, texto, (id) => nome.get(id));
   const n = numerosDasCobrancas(tudo, contratos, dia), grupos = gruposPorTratar(achadas, dia), semCobrar = contratos.filter((c) => porLigar(c, dia)).sort((a, b) => Number(b.valor_avenca) - Number(a.valor_avenca)), porCobrar = semCobrar.reduce((s, c) => s + (avencaPorMes(c) ?? 0), 0), mostraLigar = todasPorLigar || semCobrar.length <= LIGAR + 1 ? semCobrar : semCobrar.slice(0, LIGAR);
@@ -42,7 +47,7 @@ export function PaginaCobrancas() {
     { nome: "Recebido este mês", valor: dinheiro(n.recebidoMes), tom: "menta" },
     { nome: "Avenças por mês", valor: dinheiro(n.porMes), nota: "Sem IVA", tom: "lilas" },
   ];
-  const lista = (l: typeof tudo) => <ul className="space-y-3">{(todas ? l : l.slice(0, LIMITE)).map((c, i) => <LinhaCobranca key={c.id} cobranca={c} nome={nome.get(c.cliente_id) ?? "Cliente"} dia={dia} i={Math.min(i, 12)} abrir={() => setAberta(c.id)} />)}{!todas && l.length > LIMITE ? <li className="flex justify-center"><BotaoSecundario type="button" onClick={() => setTodas(true)}>Ver mais {l.length - LIMITE}</BotaoSecundario></li> : null}</ul>;
+  const lista = (l: typeof tudo) => <ul className="space-y-3">{(todas ? l : l.slice(0, LIMITE)).map((c, i) => <LinhaCobranca key={c.id} cobranca={c} nome={nome.get(c.cliente_id) ?? "Cliente"} dia={dia} i={Math.min(i, 12)} ver={c.estado !== "anulada" && !!estadoDoDocumento(documentos.get(c.id), dia)?.ver} abrir={() => setAberta(c.id)} />)}{!todas && l.length > LIMITE ? <li className="flex justify-center"><BotaoSecundario type="button" onClick={() => setTodas(true)}>Ver mais {l.length - LIMITE}</BotaoSecundario></li> : null}</ul>;
   return (
     <div className="space-y-6">
       <Festa quando={quando} />
@@ -65,6 +70,9 @@ export function PaginaCobrancas() {
               </div>
             ))}
           </dl>
+
+          <CartaoToconline cobrancas={tudo} documentos={documentos} nome={(id) => nome.get(id) ?? "Cliente"} abrir={setAberta} />
+          {docs.error && !docs.data ? <ErroLeitura erro={docs.error} /> : null}
 
           {!so && q.data.falhas.length ? (
             <section aria-label="O que não se conseguiu cobrar" className={cn("bms-entra space-y-3 rounded-[1.75rem] p-4 sm:p-5", TOM.alerta)}>
@@ -91,14 +99,14 @@ export function PaginaCobrancas() {
           ) : null}
 
           <div className="flex flex-wrap items-center gap-3">
-            <Pastilhas rotulo="O que mostrar" valor={vista} aoMudar={(x: Vista) => { setVista(x); setTodas(false); }} opcoes={[{ id: "tratar" as const, nome: "Por tratar", n: grupos.reduce((s, g) => s + g.itens.length, 0) }, { id: "recebidas" as const, nome: "Recebidas", n: pagas.length }, ...(anuladas.length || vista === "anuladas" ? [{ id: "anuladas" as const, nome: "Anuladas", n: anuladas.length }] : [])]} />
+            <Pastilhas rotulo="O que mostrar" valor={vista} aoMudar={(x: Vista) => { setVista(x); setTodas(false); }} opcoes={[{ id: "tratar" as const, nome: "Por tratar", n: grupos.reduce((s, g) => s + g.itens.length, 0) }, { id: "recebidas" as const, nome: "Recebidas", n: pagas.length }, ...(anuladas.length || vista === "anuladas" ? [{ id: "anuladas" as const, nome: "Anuladas", n: anuladas.length }] : []), ...(!so && ((estaLigado(toc) && toc.pode) || vista === "pagar") ? [{ id: "pagar" as const, nome: "A pagar" }] : [])]} />
             <div className="relative min-w-0 flex-1 basis-56 sm:max-w-sm">
               <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
               <Input type="search" aria-label="Procurar nas cobranças" placeholder="Cliente ou número da fatura" value={texto} onChange={(e) => setTexto(e.target.value)} className="h-11 rounded-full border-0 bg-card pl-10 shadow-sm" />
             </div>
           </div>
 
-          {vista === "tratar" ? grupos.length ? grupos.map((g) => (
+          {vista === "pagar" ? <ComprasToconline texto={texto} /> : vista === "tratar" ? grupos.length ? grupos.map((g) => (
             <section key={g.id} aria-label={g.nome} className="space-y-3"><h2 className="px-1 text-lg font-semibold">{g.nome} <span className="text-muted-foreground">{g.itens.length}</span></h2>{lista(g.itens)}</section>
           )) : texto ? <Vazio titulo="Não se encontrou nada." /> : q.data.falhas.length ? null : (
             <div className={cn(CARTAO, "bms-entra flex flex-col items-center gap-3 px-6 py-12 text-center")}>

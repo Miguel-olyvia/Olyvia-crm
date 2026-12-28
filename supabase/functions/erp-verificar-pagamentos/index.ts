@@ -8,9 +8,11 @@
 // Responde com o resumo da volta: as contas e os números das faturas validadas (sem nomes de clientes nem NIF).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.80.0";
 import { configPonte, lerNaPonte, orgsDaPonte, verificarPagamentos, type Pendente, type Registo, type Resumo } from "../_shared/erpVerificar.ts";
+import { recuperar } from "../_shared/bmgToconline.ts";
 import { leitorToc, orgsDoToconline } from "../_shared/toconlineLigacao.ts";
+import { abrir, type Sb } from "../_shared/toconlineServidor.ts";
 
-const LIMITE = 60;
+const LIMITE = 60, VOLTA_MS = 130_000;
 type PendenteOrg = Pendente & { organization_id: string };
 
 Deno.serve(async (req: Request): Promise<Response> => {
@@ -34,25 +36,53 @@ Deno.serve(async (req: Request): Promise<Response> => {
   }
   if (certo !== true) return resp(401, { erro: "Sem autorização." });
 
-  const registar = async (faturaId: string, leitura: Record<string, unknown>): Promise<Registo> => {
-    const { data, error } = await sb.rpc("neg_erp_registar_leitura", { p_fatura: faturaId, p_erp: leitura });
+  const registarCom = (funcao: string, arg: string) => async (faturaId: string, leitura: Record<string, unknown>): Promise<Registo> => {
+    const { data, error } = await sb.rpc(funcao, { p_fatura: faturaId, [arg]: leitura });
     if (error) {
-      console.error("erp-verificar-pagamentos: registar a leitura falhou", error.code);
+      console.error("erp-verificar-pagamentos: registar a leitura falhou", funcao, error.code);
       return { acao: "erro" };
     }
-    return (data ?? {}) as Registo;
+    const r = (data ?? {}) as Registo;
+    if (r.acao === "erro") console.error("erp-verificar-pagamentos: a leitura não se aproveitou", funcao, faturaId);
+    return r;
   };
+  const registar = registarCom("neg_erp_registar_leitura", "p_erp"), registarBmg = registarCom("bmg_beta_toc_registar_leitura", "p_leitura");
 
   const voltas: Record<string, Resumo> = {};
+  // a volta toda cabe no tempo da função: o que não couber fica para daqui a 10 minutos (começa-se sempre pelas que não se leem há mais tempo)
+  const fim = Date.now() + VOLTA_MS, resta = (max: number) => Math.min(max, Math.max(0, fim - Date.now()));
+
+  // as cobranças da BMG Services (28/12/2026). Sem o SQL «BMG 28» as funções não existem na base, e não há nada para ler
+  async function daBmg(org: string, ler: NonNullable<Awaited<ReturnType<typeof leitorToc>>>) {
+    const { data: meias, error: eMeias } = await sb.rpc("bmg_beta_toc_a_meio", { p_org: org });
+    if (eMeias) { if (eMeias.code !== "PGRST202" && eMeias.code !== "42883") console.error("erp-verificar-pagamentos: as que ficaram a meio não se leram", eMeias.code); return; }
+    if (meias?.length) {
+      try {
+        const ctx = await abrir(sb as unknown as Sb, org, "por ligar");
+        if (!("erro" in ctx)) console.log("erp-verificar-pagamentos: a meio", meias.length, "encontradas", await recuperar(sb as unknown as Sb, ctx.toc.pedir, meias));
+      } catch (e) { console.error("erp-verificar-pagamentos: não se procuraram as que ficaram a meio", e instanceof Error ? e.message : e); }
+    }
+    const { data: lista, error } = await sb.rpc("bmg_beta_toc_por_verificar", { p_org: org, p_limite: LIMITE });
+    if (error) { console.error("erp-verificar-pagamentos: a lista das cobranças falhou", error.code); return; }
+    if (!lista?.length) return;
+    const r = await verificarPagamentos({ pendentes: lista as Pendente[], ler, registar: registarBmg, recusada: (f, erro) => registarBmg(f, { encontrada: false, recusada: erro }), intervaloMs: 300, prazoMs: resta(60_000) });
+    voltas[`bmg:${org.slice(0, 8)}`] = r;
+    // o TOConline voltou a responder: um erro antigo deixa de estar à vista
+    if (r.lidas && !r.parou) {
+      const { error: eLimpar } = await sb.from("erp_ligacoes").update({ estado: "ligado", ultimo_erro: null, ultimo_erro_em: null }).eq("organization_id", org).not("ultimo_erro", "is", null);
+      if (eLimpar) console.error("erp-verificar-pagamentos: o erro antigo não se limpou", eLimpar.code);
+    }
+  }
+
   // 1. o TOConline, organização a organização (cada uma com o seu cliente da API)
   const toc = await orgsDoToconline(sb);
   for (const org of toc) {
     const ler = await leitorToc(sb, org);
     if (!ler) continue;
     const { data: lista, error } = await sb.rpc("neg_erp_por_verificar", { p_orgs: [org], p_limite: LIMITE });
-    if (error) { console.error("erp-verificar-pagamentos: a lista das faturas falhou", error.code); continue; }
-    if (!lista?.length) continue;
-    voltas[`toconline:${org.slice(0, 8)}`] = await verificarPagamentos({ pendentes: lista as Pendente[], ler, registar, intervaloMs: 300 });
+    if (error) { console.error("erp-verificar-pagamentos: a lista das faturas falhou", error.code); }
+    if (lista?.length) voltas[`toconline:${org.slice(0, 8)}`] = await verificarPagamentos({ pendentes: lista as Pendente[], ler, registar, intervaloMs: 300, prazoMs: resta(110_000) });
+    await daBmg(org, ler);
   }
 
   // 2. a ponte do Eticadata (as organizações que ainda não passaram para o TOConline)
@@ -61,7 +91,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     const { data: lista, error } = await sb.rpc("neg_erp_por_verificar", { p_orgs: orgsDaPonte(Deno.env.get("ERP_PONTE_ORGS")), p_limite: LIMITE });
     if (error) console.error("erp-verificar-pagamentos: a lista das faturas falhou", error.code);
     const resto = ((lista ?? []) as PendenteOrg[]).filter((p) => !toc.includes(p.organization_id));
-    if (resto.length) voltas.eticadata = await verificarPagamentos({ pendentes: resto, ler: (numero) => lerNaPonte(ponte, numero), registar });
+    if (resto.length) voltas.eticadata = await verificarPagamentos({ pendentes: resto, ler: (numero) => lerNaPonte(ponte, numero), registar, prazoMs: resta(110_000) });
   }
 
   if (!toc.length && !ponte) return resp(503, { erro: "Nenhum ERP configurado (TOConline ou a ponte do Eticadata)." });

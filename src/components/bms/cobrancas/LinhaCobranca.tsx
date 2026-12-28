@@ -8,7 +8,7 @@ import { estadoDaCobranca, periodoDaCobranca, situacaoDaCobranca, type Cobranca,
 const ICONE: Record<SituacaoCobranca, LucideIcon> = { avisada: Hourglass, atraso: TriangleAlert, a_receber: Clock, paga: BadgeCheck, anulada: CircleSlash };
 
 /** `nome` em falta: já se está na ficha do cliente, e a linha começa pelo que se cobra. */
-export function LinhaCobranca({ cobranca: c, nome, dia, i, abrir }: { cobranca: Cobranca; nome?: string; dia: string; i: number; abrir: () => void }) {
+export function LinhaCobranca({ cobranca: c, nome, dia, i, abrir, ver }: { /** A fatura do TOConline pede que alguém a veja. */ ver?: boolean; cobranca: Cobranca; nome?: string; dia: string; i: number; abrir: () => void }) {
   const Icone = ICONE[situacaoDaCobranca(c, dia)], e = estadoDaCobranca(c, dia);
   return (
     <li style={ordem(i)} className="bms-entra">
@@ -19,7 +19,7 @@ export function LinhaCobranca({ cobranca: c, nome, dia, i, abrir }: { cobranca: 
             <span className="block break-words font-bold leading-snug">{nome ?? c.descricao}</span>
             <span className="mt-0.5 line-clamp-2 break-words text-sm text-muted-foreground">{[nome ? c.descricao : null, periodoDaCobranca(c), c.documento ? `Fatura ${c.documento}` : null].filter(Boolean).join(" · ")}</span>
           </span>
-          <span className="flex flex-wrap items-center gap-x-3 gap-y-1"><span className={cn("text-lg font-bold tabular-nums", c.estado === "anulada" && "line-through")}>{dinheiro(Number(c.total))}</span><Chip tom={e.tom}>{e.texto}</Chip></span>
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1"><span className={cn("text-lg font-bold tabular-nums", c.estado === "anulada" && "line-through")}>{dinheiro(Number(c.total))}</span><Chip tom={e.tom}>{e.texto}</Chip>{ver ? <Chip tom="aviso">Ver a fatura</Chip> : null}</span>
         </span>
       </button>
     </li>

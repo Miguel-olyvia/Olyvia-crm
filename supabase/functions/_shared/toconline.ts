@@ -202,7 +202,7 @@ export const listaDocumentos = (j: unknown): DocToc[] => {
 
 /** A leitura no formato da ponte do Eticadata (o que neg_erp_registar_leitura e o ecrã já sabem ler). */
 export interface ReciboLido { n: string; data: string; valor: number; meio: string }
-export function leituraDoDocumento(doc: DocToc | null, numero: string, recibos: ReciboLido[] = [], hoje = new Date().toISOString().slice(0, 10)) {
+export function leituraDoDocumento(doc: DocToc | null, numero: string, recibos: ReciboLido[] = [], hoje = new Date().toISOString().slice(0, 10), pagoPorRecibo: number | null = null) {
   if (!doc) return { encontrada: false, numero, bd: "TOConline", erp: "TOConline" };
   const pago = r2(Math.max(0, doc.total - doc.emFalta));
   const estado = doc.status === 4 ? "anulada"
@@ -211,7 +211,7 @@ export function leituraDoDocumento(doc: DocToc | null, numero: string, recibos: 
     : doc.vencimento && doc.vencimento < hoje ? "vencida" : "por pagar";
   return {
     encontrada: true, numero: doc.numero || numero, nif: doc.nif, total: r2(doc.total), pago, emFalta: r2(doc.emFalta), estado,
-    data: doc.data, vencimento: doc.vencimento, atcud: doc.atcud, recibos, bd: "TOConline", erp: "TOConline", erp_ref: `toconline:${doc.id}`,
+    data: doc.data, vencimento: doc.vencimento, atcud: doc.atcud, recibos, pagoPorRecibo, temRecibos: doc.recibos.length > 0, bd: "TOConline", erp: "TOConline", erp_ref: `toconline:${doc.id}`,
     lidaEm: new Date().toISOString(),
   };
 }
@@ -223,6 +223,16 @@ export function lerRecibo(j: unknown): ReciboLido | null {
   const raiz = (j as Record<string, unknown>);
   const a = ((raiz.data as Record<string, unknown> | undefined)?.attributes ?? raiz.data ?? raiz) as Record<string, unknown>;
   return { n: d.numero || `recibo ${d.id}`, data: d.data, valor: r2(n(a.gross_total ?? a.received_value ?? a.total)), meio: s(a.payment_mechanism) };
+}
+
+/** O que este recibo diz que se recebeu DESTA fatura (um recibo pode pagar várias; a retenção na fonte também conta como paga). Null: não diz. */
+export function recebidoDe(j: unknown, documentoId: string): number | null {
+  const raiz = (j && typeof j === "object" ? j : {}) as Record<string, unknown>, d = (raiz.data ?? raiz) as Record<string, unknown>, a = (d.attributes ?? d) as Record<string, unknown>;
+  if (n(a.status) === 4 || s(a.voided_reason)) return 0; // anulado
+  const todas = Array.isArray(a.lines) ? a.lines as Record<string, unknown>[] : [], L = todas.filter((l) => s(l.receivable_id) === documentoId && (!l.receivable_type || s(l.receivable_type) === "Document"));
+  // um encontro de contas (uma nota de crédito abatida no recibo): não se sabe quanto dinheiro entrou
+  if (todas.some((l) => n(l.received_value) < 0 || (l.receivable_type && s(l.receivable_type) !== "Document"))) return null;
+  return L.length ? r2(L.reduce((t, l) => t + n(l.received_value) + n(l.retention_total), 0)) : null;
 }
 
 /** Procura um documento de venda pelo número («FT 2026/15»), conferindo o número na resposta. */
@@ -244,9 +254,16 @@ export async function lerEstado(pedir: ReturnType<typeof clienteToc>["pedir"], n
   if (id) doc = lerDocumento(await pedir("GET", `/api/commercial_sales_documents/${encodeURIComponent(id)}`).catch(() => null));
   if (!doc) doc = await procurarPorNumero(pedir, numero);
   const recibos: ReciboLido[] = [];
-  for (const rid of (doc?.recibos ?? []).slice(-5)) {
-    const r = lerRecibo(await pedir("GET", `/api/v1/commercial_sales_receipts/${encodeURIComponent(rid)}`).catch(() => null));
+  let pago: number | null = 0;
+  const ids = doc?.recibos ?? [];
+  if (ids.length > 20) pago = null;
+  for (const rid of ids.slice(-20)) {
+    const j = await pedir("GET", `/api/v1/commercial_sales_receipts/${encodeURIComponent(rid)}`)
+      .catch((e) => { console.error("toconline: um recibo não se leu", rid, e instanceof ErroToc ? e.status : "sem resposta"); return null; });
+    const r = lerRecibo(j), aqui = j ? recebidoDe(j, doc!.id) : null;
     if (r) recibos.push(r);
+    // quem fecha a cobrança pelo recibo tem de saber que falta saber de um
+    pago = pago === null || aqui === null ? null : r2(pago + aqui);
   }
-  return leituraDoDocumento(doc, numero, recibos);
+  return leituraDoDocumento(doc, numero, recibos, undefined, pago);
 }

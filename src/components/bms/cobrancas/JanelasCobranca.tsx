@@ -7,6 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { mensagemErro, useClientes } from "@/hooks/bms/useBms";
 import { useCriarCobranca, useLigarCobranca, useMudarCobranca, type AcaoCobranca } from "@/hooks/bms/useCobrancasBms";
 import { useComoPagar, useConfirmarPagamento } from "@/hooks/bms/usePercursoBms";
+import { useDocumentosToc, useEstadoToc } from "@/hooks/bms/useToconlineBms";
 import { numeroOuNulo, ouNulo } from "@/lib/bms/tipos";
 import { cn } from "@/lib/utils";
 import { Predio } from "../Predio";
@@ -17,13 +18,16 @@ import { MensagemPronta } from "../percurso/MensagemPronta";
 import { PERIODICIDADES, cadaQuanto, comIva, dinheiro, diaUtilDaquiA, milhares, type Periodicidade } from "../percurso/regrasPercurso";
 import { diaMes, estadoDaCobranca, mesesDaPeriodicidade, periodoDaCobranca, proximoPeriodo, situacaoDaCobranca, textoDoPagamento, validarCobranca, type Cobranca, type ContratoCobrado, type FormCobranca } from "./regrasCobrancas";
 import { diaLisboa } from "../tarefas/regrasTarefas";
+import { BlocoFatura, JanelaDuvidaFatura, JanelaEmitirFatura, type Duvida } from "./FaturaToconline";
+import { numeroFechado, podeAnular, porConfirmar } from "./regrasToconline";
 
 const TAXAS = [{ value: "23", label: "23%" }, { value: "6", label: "6%" }, { value: "0", label: "Sem IVA" }];
 
 /** `primeiro`: é o pagamento que põe o contrato a andar. Confirmá-lo começa o serviço, e não se anula por aqui. */
 export function JanelaCobranca({ cobranca: c, nome, primeiro, fechar, comecou }: { cobranca: Cobranca; nome: string; primeiro: boolean; fechar: () => void; comecou?: (clienteId: string) => void }) {
   const confirmar = useConfirmarPagamento(), mudar = useMudarCobranca();
-  const [vista, setVista] = useState<"tratar" | "lembrar" | "anular">("tratar"), [documento, setDocumento] = useState(c.documento ?? ""), [motivo, setMotivo] = useState(""), [erro, setErro] = useState<string | null>(null);
+  const [vista, setVista] = useState<"tratar" | "lembrar" | "anular" | "emitir" | "duvida">("tratar"), [documento, setDocumento] = useState(c.documento ?? ""), [motivo, setMotivo] = useState(""), [erro, setErro] = useState<string | null>(null);
+  const docs = useDocumentosToc(), toc = useEstadoToc(), doc = docs.data?.find((x) => x.fatura_id === c.id), fechado = numeroFechado(doc), [duvida, setDuvida] = useState<Duvida | null>(null);
   const dia = hoje(), s = situacaoDaCobranca(c, dia), e = estadoDaCobranca(c, dia), aGravar = confirmar.isPending || mudar.isPending;
   const falhou = (x: unknown) => setErro(mensagemErro(x));
   function agir(acao: AcaoCobranca, texto?: string | null) {
@@ -32,8 +36,11 @@ export function JanelaCobranca({ cobranca: c, nome, primeiro, fechar, comecou }:
   }
   function receber() {
     setErro(null);
-    confirmar.mutate({ faturaId: c.id, documento: ouNulo(documento), mensal: !primeiro }, { onSuccess: (id) => { fechar(); if (primeiro) comecou?.(id); }, onError: falhou });
+    confirmar.mutate({ faturaId: c.id, documento: fechado ? null : ouNulo(documento), mensal: !primeiro }, { onSuccess: (id) => { fechar(); if (primeiro) comecou?.(id); }, onError: falhou });
   }
+  const tratar = () => { setErro(null); setDuvida(null); setVista("tratar"); void docs.refetch(); };
+  if (vista === "emitir") return <JanelaEmitirFatura cobranca={c} nome={nome} fechar={fechar} voltar={tratar} duvida={(x) => { setDuvida(x); setVista("duvida"); void docs.refetch(); }} />;
+  if (vista === "duvida") return <JanelaDuvidaFatura cobranca={c} nome={nome} duvida={duvida} fechar={fechar} voltar={tratar} />;
   if (vista === "lembrar") return <JanelaLembrarPagamento cobranca={c} nome={nome} erro={erro} aGravar={aGravar} fechar={fechar} voltar={() => { setErro(null); setVista("tratar"); }} feito={() => agir("lembrei")} />;
   if (vista === "anular") {
     return (
@@ -43,14 +50,14 @@ export function JanelaCobranca({ cobranca: c, nome, primeiro, fechar, comecou }:
       </JanelaForm>
     );
   }
-  const aberta = c.estado === "preparada", mudouDoc = documento.trim() !== (c.documento ?? "");
+  const aberta = c.estado === "preparada", mudouDoc = !fechado && documento.trim() !== (c.documento ?? "");
   return (
     <JanelaForm
       titulo={s === "avisada" ? "O dinheiro entrou?" : c.descricao} etiqueta={nome} descricao={s === "avisada" ? c.descricao : periodoDaCobranca(c)}
       figura={<Predio semente={c.cliente_id} humor={s === "atraso" ? "assim" : "feliz"} className="h-14" />} erro={erro} aGravar={aGravar} fechar={fechar}
       semGravar={c.estado === "anulada" || (!aberta && !mudouDoc)} aoSubmeter={() => (aberta ? receber() : agir("documento", documento))} gravarRotulo={aberta ? "Sim, recebemos" : "Guardar"}
       acaoExtra={c.estado === "paga" && !primeiro ? <BotaoLigeiro type="button" disabled={aGravar} onClick={() => agir("repor")}><Undo2 className="h-4 w-4" aria-hidden="true" />Afinal não entrou</BotaoLigeiro>
-        : aberta && !primeiro ? <BotaoLigeiro type="button" disabled={aGravar} onClick={() => { setErro(null); setVista("anular"); }}><CircleSlash className="h-4 w-4" aria-hidden="true" />Anular</BotaoLigeiro> : undefined}
+        : aberta && !primeiro && podeAnular(doc) ? <BotaoLigeiro type="button" disabled={aGravar} onClick={() => { setErro(null); setVista("anular"); }}><CircleSlash className="h-4 w-4" aria-hidden="true" />Anular</BotaoLigeiro> : undefined}
     >
       <div className={cn("rounded-3xl px-5 py-4 text-center", TOM[e.tom])}>
         <p className="text-4xl font-bold tabular-nums">{dinheiro(Number(c.total))}</p>
@@ -59,7 +66,9 @@ export function JanelaCobranca({ cobranca: c, nome, primeiro, fechar, comecou }:
       </div>
       {c.estado === "anulada" ? <p className="px-1 text-[15px]">Anulada{c.anulada_em ? ` a ${diaMes(diaLisboa(c.anulada_em))}` : ""}: {c.motivo_anulacao}</p> : null}
       {primeiro && aberta ? <p className="px-1 text-sm text-muted-foreground">É o primeiro pagamento: ao confirmar, o contrato fica ativo e o serviço começa. Para desistir, termina o contrato na ficha do cliente.</p> : null}
-      {c.estado !== "anulada" ? (
+      <BlocoFatura cobranca={c} doc={doc} toc={toc.data?.estado ?? null} emitir={() => { setErro(null); setVista("emitir"); }} resolver={() => { setErro(null); setDuvida(porConfirmar(doc) ? { texto: "O TOConline ainda não confirmou este número.", numero: doc!.numero ?? "", corrigir: true } : null); setVista("duvida"); }} erro={setErro} />
+      {docs.error && !docs.data ? <p role="alert" className="px-1 text-sm font-semibold text-destructive">Não se conseguiu ver a fatura do TOConline. {mensagemErro(docs.error)}</p> : null}
+      {c.estado !== "anulada" && !fechado ? (
         <Campo id="cb-doc" rotulo="Número da fatura do TOConline (opcional)" ajuda="Aparece ao cliente nos documentos dele."><Input id="cb-doc" maxLength={80} value={documento} onChange={(x) => setDocumento(x.target.value)} className="h-11" /></Campo>
       ) : null}
       {aberta ? (
