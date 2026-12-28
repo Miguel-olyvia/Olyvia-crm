@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Edificio } from "@/lib/bms/tipos";
 import type { DadosLista, TarefaLista } from "../clientes/regrasLista";
 import { coresDaHora, estiloDoMapa, mistura, pinturas, roda } from "./estiloMapa";
-import { DIA, caixaDe, comecoDoDia, concelhos, contasDoMinuto, cp7DaMorada, diaParaMostrar, diasComTrabalho, diasInteiros, edificiosCuidados, emPortugal, espalhar, estadoDosLugares, fraseDoMinuto, horaDoMinuto, momento, ondaDoDia, trabalhosDoDia, vizinhos } from "./regrasAoVivo";
+import { DIA, caixaDe, comecoDoDia, concelhos, contasDoMinuto, cp7DaMorada, diaParaMostrar, diasComTrabalho, diasInteiros, edificiosCuidados, emPortugal, espalhar, estadoDosLugares, fraseDoMinuto, horaDoMinuto, momento, ondaDoDia, pontosEnganados, trabalhosDoDia, vizinhos } from "./regrasAoVivo";
 
 const t = (x: Partial<TarefaLista>): TarefaLista => ({ id: "t", cliente_id: "c", edificio_id: "e", servico: "limpeza", titulo: "Limpeza", inicio_previsto: "2027-01-04T08:00:00Z", duracao_min: 60, estado: "atribuida", tecnico_nome: null, checkin_em: null, checkout_em: null, ...x }) as TarefaLista;
 const um = (x: Partial<TarefaLista>, dia = "2027-01-04") => trabalhosDoDia([t(x)], dia)[0]!;
@@ -62,6 +62,10 @@ describe("os lugares", () => {
   it("lê o código postal completo da morada, e só esse", () => {
     expect(["Rua A 4, 1990-171 Lisboa", "Av. B 1200 - 185", "Rua C 11 a 43 1200-185", "Lote 254/2004", "210 345 652", null].map(cp7DaMorada)).toEqual(["1990-171", "1200-185", "1200-185", null, null, null]);
     expect([emPortugal(38.7, -9.1), emPortugal(32.6, -16.9), emPortugal(0, 0)]).toEqual([true, true, false]);
+  });
+  it("recusa o ponto genérico no meio do país, e não mexe em concelhos com poucos pontos", () => {
+    const p = (chave: string, lat: number, lng: number, concelho = "Lisboa") => ({ chave, lat, lng, concelho });
+    expect([...pontosEnganados([p("a", 38.72, -9.14), p("b", 38.76, -9.1), p("c", 38.7, -9.2), p("mau", 38.22, -7.17), p("t1", 41.3, -8.5, "Trofa"), p("t2", 39.4, -8.2, "Trofa")])]).toEqual(["mau"]);
   });
   it("abre os que caem no mesmo ponto, sem os levar para longe", () => {
     const l = espalhar(["a", "b", "c"].map((id) => ({ id, lat: 38.72, lng: -9.14 })));

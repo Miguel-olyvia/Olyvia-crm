@@ -121,6 +121,19 @@ export interface Lugar { lat: number; lng: number; concelho: string; /** Coorden
 export const cp7DaMorada = (morada: string | null | undefined): string | null => /(?:^|\D)([1-9]\d{3})\s?-\s?(\d{3})(?!\d)/.exec(morada ?? "")?.slice(1, 3).join("-") ?? null;
 /** Portugal, com as ilhas. Um ponto fora daqui é engano. */
 export const emPortugal = (lat: number, lng: number): boolean => lat > 30 && lat < 42.5 && lng > -31.5 && lng < -6;
+const meio = (l: readonly number[]): number => [...l].sort((a, b) => a - b)[Math.floor(l.length / 2)]!;
+/** Há códigos postais (os das grandes entidades) a que o serviço dá um ponto qualquer no meio do país. Conhecem-se por ficarem longe
+ *  dos outros do mesmo concelho; com menos de três não há com que comparar. Devolve as chaves a recusar. */
+export function pontosEnganados(l: readonly { chave: string; lat: number; lng: number; concelho: string }[], km = 40): Set<string> {
+  const porConcelho = new Map<string, (typeof l)[number][]>(), mal = new Set<string>();
+  for (const p of l) if (p.concelho) porConcelho.set(p.concelho, [...(porConcelho.get(p.concelho) ?? []), p]);
+  for (const g of porConcelho.values()) {
+    if (g.length < 3) continue;
+    const lat = meio(g.map((p) => p.lat)), lng = meio(g.map((p) => p.lng));
+    for (const p of g) if (Math.hypot((p.lat - lat) * 111, (p.lng - lng) * 111 * Math.cos((lat * Math.PI) / 180)) > km) mal.add(p.chave);
+  }
+  return mal;
+}
 /** Vários edifícios no mesmo ponto abrem-se em espiral, para se poderem tocar um a um. */
 export function espalhar<T extends { id: string; lat: number; lng: number }>(l: readonly T[], metros = 38): T[] {
   const vistos = new Map<string, number>();

@@ -2,7 +2,7 @@
 // códigos postais da Olyvia (só vai o código postal, nunca nomes nem moradas). Esse ponto é aproximado e NUNCA se grava na ficha do edifício:
 // é por lá que o check-in mede a distância do técnico, e um ponto aproximado podia barrá-lo.
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { cp7DaMorada, emPortugal, type Lugar } from "@/components/bms/aovivo/regrasAoVivo";
+import { cp7DaMorada, emPortugal, pontosEnganados, type Lugar } from "@/components/bms/aovivo/regrasAoVivo";
 import { geocodificarCp7, procurarCodigoPostal } from "@/lib/addresses/procurarCodigoPostal";
 import type { Edificio } from "@/lib/bms/tipos";
 
@@ -38,15 +38,17 @@ export function useLugares(edificios: readonly Edificio[] | undefined) {
     return () => { vivo = false; clearInterval(relogio); };
   }, [chave, vez]);
   return useMemo(() => {
+    const enganados = pontosEnganados(precisos.flatMap((c) => { const p = pontos[c]; return p ? [{ chave: c, lat: p[0], lng: p[1], concelho: p[2] }] : []; }));
     const lugares = new Map<string, Lugar>(), semLugar: Edificio[] = []; let aProcurar = 0, falhou = 0;
     for (const e of edificios ?? []) {
       const c = cp7DaMorada(e.morada), p = c ? pontos[c] : null, lat = Number(e.latitude), lng = Number(e.longitude);
       if (e.latitude != null && e.longitude != null && emPortugal(lat, lng)) lugares.set(e.id, { lat, lng, concelho: p?.[2] ?? "", certo: true });
+      else if (p && c && enganados.has(c)) semLugar.push(e);
       else if (p) lugares.set(e.id, { lat: p[0], lng: p[1], concelho: p[2], certo: false });
       else if (c && falhas.has(c)) falhou++;
       else if (c && p === undefined) aProcurar++;
       else semLugar.push(e);
     }
     return { lugares, semLugar, aProcurar, falhou, repetir };
-  }, [edificios, pontos, falhas, repetir]);
+  }, [edificios, precisos, pontos, falhas, repetir]);
 }
