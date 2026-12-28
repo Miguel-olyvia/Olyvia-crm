@@ -15,6 +15,7 @@ import { FornecedorFonteDenunciasReal } from "@/components/canal-denuncias/hooks
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { NaoAoTecnicoFora, SoTecnicoFora } from "@/components/SoTecnicoFora";
+import { SoColaborador } from "@/components/bms/ponto/colaborador/SoColaborador";
 import { GuardaModuloBmg } from "@/components/bmg/GuardaModuloBmg";
 import { EntradaEdificios } from "@/components/bmg/tecnico/EntradaEdificios";
 import { GuardaModuloBmgAlgum } from "@/components/bms/GuardaModuloBmgAlgum";
@@ -86,6 +87,7 @@ const MeuPortal = lazyPagina(() => import("./pages/bms/MeuPortal"));
 // 23/12: o portal de cada fornecedor da BMG Services e a agenda dos técnicos dele, pela ligação
 const PortalParceiro = lazyPagina(() => import("./pages/bms/PortalParceiro"));
 const ContactoPublico = lazyPagina(() => import("./pages/bms/ContactoPublico"));
+const EntrarNoPonto = lazyPagina(() => import("./pages/bms/EntrarNoPonto"));
 // BMG-Services (fase 5): a área do cliente do portal de edifícios (conta sem anew_users; o /auth encaminha-a quando bmg_portal_eu().acesso).
 const PortalEdificio = lazyPagina(() => import("./pages/PortalEdificio"));
 const PurchaseOrders = lazyPagina(() => import("./pages/PurchaseOrders"));
@@ -285,6 +287,8 @@ const App = () => (
               <Suspense fallback={<PageLoader />}>
                 {/* 4/12: a conta «Técnico de fora» só abre o /home (o Hoje do técnico e a agenda) */}
                 <SoTecnicoFora>
+                {/* 28/12: a conta de um colaborador da BMG só abre o botão do ponto */}
+                <SoColaborador>
                 <Routes>
                   {/* Public routes */}
                   <Route path="/" element={<Index />} />
@@ -310,6 +314,8 @@ const App = () => (
                   <Route path="/bmg/meu" element={<MeuPortal />} />
                   <Route path="/bmg/parceiro" element={<PortalParceiro />} />
                   <Route path="/bmg/contacto" element={<ContactoPublico />} />
+                  {/* 28/12: o link que se manda a um colaborador para passar a marcar o ponto (o código vai depois do «#»). */}
+                  <Route path="/bmg/entrar" element={<EntrarNoPonto />} />
                   <Route path="/booking/confirm" element={<BookingConfirm />} />
                   {/* 20/11 (auditoria 19/11): a cópia antiga do protótipo de Negócios (pages/prototipo-negocios) saiu. Os endereços
                       antigos levam ao sítio certo: o portal do cliente para os links partilhados (?portal=, ?login=1), os Negócios para
@@ -641,6 +647,7 @@ const App = () => (
                   {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
                   <Route path="*" element={<NotFound />} />
                 </Routes>
+                </SoColaborador>
                 </SoTecnicoFora>
               </Suspense>
               {/* 17/11 (protótipo): a Olyvia por comando de voz — botão flutuante que navega pela app (OlyviaComando.tsx); 4/12: não ao técnico de fora */}

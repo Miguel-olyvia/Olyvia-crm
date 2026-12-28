@@ -8,6 +8,7 @@ import olyviaIcon from "@/assets/olyvia-icon.png";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useCompany, useCompanyOpcional } from "@/contexts/CompanyContext";
+import { useSoPonto } from "@/components/bms/ponto/colaborador/papel";
 import { PAPEL_TECNICO_FORA } from "@/emylia/equipa/acessosTecnicos";
 
 const LIVRES = ["/", "/home", "/auth", "/reset-password"];
@@ -25,9 +26,10 @@ export function SoTecnicoFora({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
-/** O que o técnico de fora não vê (a Olyvia por voz, que navega pela app toda). */
+/** O que o técnico de fora não vê (a Olyvia por voz, que navega pela app toda). 28/12: nem quem só marca o ponto (BMG). */
 export function NaoAoTecnicoFora({ children }: { children: ReactNode }) {
-  return useTecnicoFora() ? null : <>{children}</>;
+  const fora = useTecnicoFora(), soPonto = useSoPonto();
+  return fora || soPonto ? null : <>{children}</>;
 }
 
 /** A moldura do técnico de fora: sem menu, sem chat, sem cabeçalho da empresa. O nome, a empresa e «Sair»; por baixo, o Hoje. */

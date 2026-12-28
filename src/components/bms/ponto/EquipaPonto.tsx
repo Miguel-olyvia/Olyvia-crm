@@ -1,26 +1,30 @@
 // O ponto da equipa: quem está a trabalhar agora e onde, quem se atrasou e quem não marcou a saída, nas quatro empresas.
 import { useId, useMemo, useState } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight, Clock3, Phone, Search } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, Clock3, KeyRound, Phone, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { useAcertarPonto } from "@/hooks/bms/usePontoBms";
+import { useAcertarPonto, useAcessosPonto } from "@/hooks/bms/usePontoBms";
 import { cn } from "@/lib/utils";
 import { JanelaForm } from "../contratos/JanelaForm";
 import { BotaoLigeiro, BotaoSecundario, CARTAO, Campo, Chip, Etiqueta, Pastilhas, TOM, Vazio, ordem } from "../pecas";
 import { diaLisboa, diaPorExtenso, duracaoTexto, horaLisboa, nomeDiaSemana, normalizar, somarDias, tituloDia } from "../tarefas/regrasTarefas";
+import { JanelaAcesso } from "./colaborador/JanelaAcesso";
+import { ESTADO_ACESSO, type AcessoPonto } from "./colaborador/regrasAcesso";
 import { Periodos } from "./MeuPonto";
 import { ASPETO_PONTO, TRATAR, estaFora, instante, passaNoFiltro, periodosDoDia, saidaIndicada, situacaoPonto, textoSitio, type FiltroPonto, type PessoaPonto, type SituacaoPonto } from "./regrasPonto";
 
-interface Linha { p: PessoaPonto; s: SituacaoPonto }
+interface Linha { p: PessoaPonto; s: SituacaoPonto; /** Só para quem pode dar acessos. */ a: AcessoPonto | null }
+type Filtro = FiltroPonto | "sem_acesso";
 
 export function EquipaPonto({ pessoas, dia, agora, mudarDia }: { pessoas: readonly PessoaPonto[]; dia: string; agora: Date; mudarDia: (dia: string) => void }) {
-  const hoje = diaLisboa(agora), [filtro, setFiltro] = useState<FiltroPonto>("todos"), [procura, setProcura] = useState(""), [aberta, setAberta] = useState<string | null>(null), [acertar, setAcertar] = useState<Linha | null>(null);
-  const linhas = useMemo((): Linha[] => pessoas.map((p) => ({ p, s: situacaoPonto(p, dia, agora) })), [pessoas, dia, agora]);
-  const conta = (f: FiltroPonto) => linhas.filter((l) => passaNoFiltro(f, l.s)).length;
-  const opcoes = ([["todos", "Todos"], ["agora", "A trabalhar"], ["tratar", "A tratar"], ["fora", "Longe do sítio"]] as const).map(([id, nome]) => ({ id, nome, n: conta(id) })).filter((o) => o.id === "todos" || (o.n > 0 && (dia === hoje || o.id === "tratar")));
+  const hoje = diaLisboa(agora), [filtro, setFiltro] = useState<Filtro>("todos"), [procura, setProcura] = useState(""), [aberta, setAberta] = useState<string | null>(null), [acertar, setAcertar] = useState<Linha | null>(null), [acesso, setAcesso] = useState<string | null>(null);
+  const acessos = useAcessosPonto(), porPessoa = useMemo(() => new Map(acessos.data?.pode ? acessos.data.pessoas.map((x) => [x.pessoa_id, x]) : []), [acessos.data]);
+  const linhas = useMemo((): Linha[] => pessoas.map((p) => ({ p, s: situacaoPonto(p, dia, agora), a: porPessoa.get(p.pessoa_id) ?? null })), [pessoas, dia, agora, porPessoa]);
+  const conta = (f: Filtro) => linhas.filter((l) => passa(f, l)).length, aDar = acesso ? linhas.find((l) => l.p.pessoa_id === acesso) : undefined;
+  const opcoes = ([["todos", "Todos"], ["agora", "A trabalhar"], ["tratar", "A tratar"], ["fora", "Longe do sítio"], ["sem_acesso", "Sem acesso"]] as const).map(([id, nome]) => ({ id, nome, n: conta(id) })).filter((o) => o.id === "todos" || (o.n > 0 && (dia === hoje || o.id === "tratar" || o.id === "sem_acesso")));
   const visto = opcoes.some((o) => o.id === filtro) ? filtro : "todos", termo = normalizar(procura.trim());
   const grupos = useMemo(() => {
     const g = new Map<string, Linha[]>();
-    for (const l of linhas) if (passaNoFiltro(visto, l.s) && (!termo || normalizar(`${l.p.nome} ${l.p.cargo ?? ""}`).includes(termo))) g.set(l.p.empresa_nome, [...(g.get(l.p.empresa_nome) ?? []), l]);
+    for (const l of linhas) if (passa(visto, l) && (!termo || normalizar(`${l.p.nome} ${l.p.cargo ?? ""}`).includes(termo))) g.set(l.p.empresa_nome, [...(g.get(l.p.empresa_nome) ?? []), l]);
     for (const v of g.values()) v.sort((a, b) => ASPETO_PONTO[a.s.estado].ordem - ASPETO_PONTO[b.s.estado].ordem || a.p.nome.localeCompare(b.p.nome, "pt"));
     return [...g.entries()];
   }, [linhas, visto, termo]);
@@ -49,18 +53,20 @@ export function EquipaPonto({ pessoas, dia, agora, mudarDia }: { pessoas: readon
             {dia === hoje ? <Etiqueta>{`${l.filter((x) => x.s.estado === "a_trabalhar").length} a trabalhar`}</Etiqueta> : null}
           </div>
           <ul className={cn(CARTAO, "divide-y divide-border/50 overflow-hidden")}>
-            {l.map((x, i) => <Pessoa key={x.p.pessoa_id} l={x} i={i} dia={dia} agora={agora} aberta={aberta === x.p.pessoa_id} tocar={() => setAberta((a) => (a === x.p.pessoa_id ? null : x.p.pessoa_id))} acertar={() => setAcertar(x)} />)}
+            {l.map((x, i) => <Pessoa key={x.p.pessoa_id} l={x} i={i} dia={dia} agora={agora} aberta={aberta === x.p.pessoa_id} tocar={() => setAberta((a) => (a === x.p.pessoa_id ? null : x.p.pessoa_id))} acertar={() => setAcertar(x)} darAcesso={x.a ? () => setAcesso(x.p.pessoa_id) : null} />)}
           </ul>
         </section>
       ))}
       {acertar ? <JanelaAcertar l={acertar} dia={dia} agora={agora} fechar={() => setAcertar(null)} /> : null}
+      {aDar?.a ? <JanelaAcesso pessoa={aDar.p} acesso={aDar.a} fechar={() => setAcesso(null)} /> : null}
     </section>
   );
 }
 
+const passa = (f: Filtro, l: Linha): boolean => (f === "sem_acesso" ? !!l.a && !l.p.tem_conta : passaNoFiltro(f, l.s));
 const iniciais = (nome: string) => { const p = nome.trim().split(/\s+/); return `${p[0]?.[0] ?? ""}${p.length > 1 ? p[p.length - 1]![0] : ""}`.toUpperCase(); };
 
-function frase({ p, s }: Linha, dia: string, agora: Date): string {
+function frase({ p, s, a }: Linha, dia: string, agora: Date): string {
   const prev = s.previsto !== null ? horaLisboa(new Date(s.previsto)) : "";
   switch (s.estado) {
     case "a_trabalhar": return `Desde as ${horaLisboa(s.entrada!.momento)} · ${textoSitio(s.entrada!)}`;
@@ -70,11 +76,11 @@ function frase({ p, s }: Linha, dia: string, agora: Date): string {
     case "por_entrar": return `Entra às ${prev}`;
     case "saiu": return `Saiu às ${horaLisboa(s.ultima!.momento)} · ${textoSitio(s.ultima!)}`;
     case "ausente": return "Ausência aprovada";
-    default: return p.tem_conta ? "Sem horário nem tarefas neste dia" : "Ainda não tem conta para marcar o ponto";
+    default: return p.tem_conta ? "Sem horário nem tarefas neste dia" : a && a.estado !== "sem" ? ESTADO_ACESSO[a.estado] : "Ainda não tem conta para marcar o ponto";
   }
 }
 
-function Pessoa({ l, i, dia, agora, aberta, tocar, acertar }: { l: Linha; i: number; dia: string; agora: Date; aberta: boolean; tocar: () => void; acertar: () => void }) {
+function Pessoa({ l, i, dia, agora, aberta, tocar, acertar, darAcesso }: { l: Linha; i: number; dia: string; agora: Date; aberta: boolean; tocar: () => void; acertar: () => void; darAcesso: (() => void) | null }) {
   const { p, s } = l, a = ASPETO_PONTO[s.estado], id = useId(), doDia = periodosDoDia(p.picagens, dia, agora);
   return (
     <li style={ordem(i)} className="bms-entra">
@@ -93,8 +99,9 @@ function Pessoa({ l, i, dia, agora, aberta, tocar, acertar }: { l: Linha; i: num
       <div id={id} hidden={!aberta} className="space-y-3 px-4 pb-4 sm:pl-[4.5rem]">
         <p className="text-sm text-muted-foreground">{[p.cargo, p.turnos.length ? `Horário: ${p.turnos.map((t) => `${t.inicio} às ${t.fim}`).join(" e ")}` : p.primeira_tarefa ? `Primeira tarefa às ${horaLisboa(p.primeira_tarefa)}` : null].filter(Boolean).join(" · ") || "Sem horário no RH."}</p>
         {doDia.length ? <Periodos l={doDia} /> : null}
-        {!p.tem_conta ? <p className="text-sm font-semibold">Sem conta ligada, não consegue marcar o ponto. Liga-a em Recursos humanos.</p> : null}
+        {!p.tem_conta && !darAcesso ? <p className="text-sm font-semibold">Sem conta ligada, não consegue marcar o ponto. Liga-a em Recursos humanos.</p> : null}
         <div className="flex flex-wrap gap-2">
+          {darAcesso ? <BotaoSecundario type="button" onClick={darAcesso}><KeyRound className="h-4 w-4" aria-hidden="true" />{p.tem_conta ? "Acesso ao ponto" : l.a?.estado === "pendente" ? "Mandar outro link" : "Dar acesso ao ponto"}</BotaoSecundario> : null}
           {p.telefone ? <a href={`tel:${p.telefone.replace(/\s+/g, "")}`} className="bms-mola inline-flex h-11 items-center gap-2 rounded-full bg-secondary px-5 text-[15px] font-bold text-secondary-foreground"><Phone className="h-4 w-4" aria-hidden="true" />Ligar</a> : null}
           {p.pode_acertar ? <BotaoSecundario type="button" onClick={acertar}><Clock3 className="h-4 w-4" aria-hidden="true" />Marcar por esta pessoa</BotaoSecundario> : null}
         </div>

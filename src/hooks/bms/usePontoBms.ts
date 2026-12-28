@@ -8,6 +8,7 @@ import { CHAVE_BMS, dbBms, lerBms, useEscreverBms } from "@/hooks/bms/useOperaca
 import { toast } from "@/hooks/use-toast";
 import { faltaSqlDoPercurso } from "@/components/bms/percurso/regrasPercurso";
 import type { EquipaPonto, MeuPonto } from "@/components/bms/ponto/regrasPonto";
+import type { AcessosPonto, LinkCriado } from "@/components/bms/ponto/colaborador/regrasAcesso";
 import { erroDoCodigo, type ErroLocalizacao } from "@/components/bms/pulse/regrasPulse";
 
 const REFAZER_MS = 60_000;
@@ -72,4 +73,17 @@ export function usePicar() {
 export function useAcertarPonto() {
   return useEscreverBms<{ pessoa: string; sentido: "entrada" | "saida"; momento: string }, { horas_por_acertar?: boolean } | null>(
     (v, org) => lerBms(dbBms.rpc("bmg_beta_ponto_acertar", { p_org: org, p_pessoa: v.pessoa, p_sentido: v.sentido, p_momento: v.momento })), (r, v) => `${v.sentido === "saida" ? "Saída registada" : "Entrada registada"}${r?.horas_por_acertar ? `. ${POR_ACERTAR}` : ""}`, () => undefined);
+}
+
+// ---------------------------------------------------------------------------------------------------------------- os acessos (28/12, 20270175000000)
+/** Quem ainda não tem conta e em que pé está o link de cada um. null: a base ainda não tem os acessos. */
+export function useAcessosPonto(ligado = true) {
+  const org = useOrgAtivaBms(), conta = useConta();
+  return useQuery({ queryKey: [CHAVE_BMS, org, "ponto", "acessos", conta], enabled: !!org && conta !== undefined && ligado, queryFn: () => ouNulo(() => lerBms<AcessosPonto>(dbBms.rpc("bmg_beta_ponto_acessos", { p_org: org }))) });
+}
+export function useCriarAcessoPonto() {
+  return useEscreverBms<{ pessoa: string; email: string }, LinkCriado>((v, org) => lerBms<LinkCriado>(dbBms.rpc("bmg_beta_ponto_acesso_criar", { p_org: org, p_pessoa: v.pessoa, p_email: v.email })), null);
+}
+export function useTirarAcessoPonto() {
+  return useEscreverBms<{ pessoa: string }, null>((v, org) => lerBms<null>(dbBms.rpc("bmg_beta_ponto_acesso_tirar", { p_org: org, p_pessoa: v.pessoa })), "Acesso tirado");
 }
