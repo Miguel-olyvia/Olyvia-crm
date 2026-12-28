@@ -3,7 +3,8 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { hoje } from "@/components/bms/contratos/regrasContratos";
-import { custosDeFora, mesDe, somarAoMes, type ContratoGestao, type CustoPessoa, type DadosGestao, type FaturaGestao, type TarefaGestao } from "@/components/bms/gestao/contasGestao";
+import { custosDeFora, mesDe, somarAoMes, type Marcada, type ContratoGestao, type CustoPessoa, type DadosGestao, type FaturaGestao, type TarefaGestao } from "@/components/bms/gestao/contasGestao";
+import { diasDoPeriodo, instantesDosDias } from "@/components/bms/tarefas/regrasTarefas";
 import { faltaSqlDoPercurso } from "@/components/bms/percurso/regrasPercurso";
 import { useEscopoBms, useNegocios } from "@/hooks/bms/useBms";
 import { useFornecedores } from "@/hooks/bms/useFornecedoresBms";
@@ -24,18 +25,21 @@ export function useGestao() {
       // um dia de folga para o fuso; as contas voltam a ver o mês de cada serviço em Lisboa
       const de = new Date(Date.parse(`${primeiro}-01T00:00:00Z`) - 864e5).toISOString(), ate = new Date(Date.parse(`${somarAoMes(mesDe(dia), 1)}-01T00:00:00Z`) + 864e5).toISOString();
       const da = (t: string, c: string) => dbBms.from(`bmg_beta_${t}`).select(c).eq("organization_id", org);
-      const [contratos, faturas, tarefas, avaliacoes, pedidos, veCustos] = await Promise.all([
+      const { de: marcadasDe, ate: marcadasAte } = diasDoPeriodo("28dias", dia), i = instantesDosDias(marcadasDe, marcadasAte);
+      const [contratos, faturas, tarefas, marcadas, avaliacoes, pedidos, veCustos] = await Promise.all([
         paginas<ContratoGestao>((a, b) => da("contratos", "id, cliente_id, titulo, estado, data_inicio, data_fim, tem_avenca, valor_avenca, periodicidade_pagamento, linhas:conteudo->linhas").is("deleted_at", null).order("id").range(a, b)),
         // tudo o que está por pagar, o que se criou ou se pagou nestes meses, e o que se pagou adiantado e ainda cobre algum deles
         seHouver(paginas<FaturaGestao>((a, b) => da("faturas", "cliente_id, contrato_id, pedido_id, valor, total, vencimento, estado, pagamento_avisado_em, paga_em, created_at, periodo_inicio, periodo_fim").or(`estado.eq.preparada,created_at.gte.${de},paga_em.gte.${de},periodo_fim.gte.${primeiro}-01`).order("id").range(a, b))),
         paginas<TarefaGestao & { pedido_id: string | null }>((a, b) => da("tarefas", "id, cliente_id, pedido_id, servico, inicio_previsto, duracao_min, estado, tecnico_pessoa_id, tecnico_nome, checkin_em, checkout_em").is("deleted_at", null).neq("estado", "cancelada").gte("inicio_previsto", de).lt("inicio_previsto", ate).order("id").range(a, b)),
+        // o que está marcado: os mesmos 28 dias da página das tarefas, para os números baterem certo
+        paginas<Marcada>((a, b) => da("tarefas", "id, cliente_id, servico, inicio_previsto, estado").is("deleted_at", null).in("estado", ["por_atribuir", "atribuida"]).gte("inicio_previsto", i.de).lt("inicio_previsto", i.ate).order("id").range(a, b)),
         seHouver(paginas<{ tarefa_id: string; estrelas: number }>((a, b) => da("avaliacoes", "tarefa_id, estrelas").eq("pre_visualizacao", false).gte("created_at", de).order("tarefa_id").range(a, b))),
         paginas<{ id: string; servico: Servico | null }>((a, b) => da("pedidos", "id, servico").order("id").range(a, b)),
         // é a mesma regra com que a base decide mostrar o custo de cada pessoa: assim «sem permissão» não se confunde com «sem custo posto»
         lerBms<boolean>(dbBms.rpc("bmg_beta_pode_editar", { p_org: org })),
       ]);
       const servico = new Map(pedidos.map((p) => [p.id, p.servico]));
-      return { contratos, faturas: (faturas ?? []).map((f) => ({ ...f, servico: f.pedido_id ? servico.get(f.pedido_id) ?? null : null })), semCobrancas: !faturas, veCustos: veCustos === true, tarefas, estrelas: new Map((avaliacoes ?? []).map((x) => [x.tarefa_id, x.estrelas])) };
+      return { contratos, faturas: (faturas ?? []).map((f) => ({ ...f, servico: f.pedido_id ? servico.get(f.pedido_id) ?? null : null })), semCobrancas: !faturas, veCustos: veCustos === true, tarefas, marcadas, estrelas: new Map((avaliacoes ?? []).map((x) => [x.tarefa_id, x.estrelas])) };
     },
   });
   const dados = useMemo((): DadosGestao | null => {

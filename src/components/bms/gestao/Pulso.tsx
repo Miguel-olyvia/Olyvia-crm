@@ -1,11 +1,13 @@
 // O pulso (24/12/2026): um edifício vivo que mostra como a casa está, com um arco por cada um dos cinco números à volta. O título é sempre o
 // pior facto. A cor nunca vai sozinha: cada estado tem ícone e nome.
 import { ArrowRight, CalendarClock, MessageCircleQuestion, PartyPopper, Presentation } from "lucide-react";
+import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { Predio, type Humor } from "../Predio";
 import { BotaoPrincipal, BotaoSecundario, CARTAO, TOM, ordem } from "../pecas";
 import { margemPorSaber, type Decisao, type Mes } from "./contasGestao";
+import { contaDoMapa, quantosDoMapa, type Mapa } from "./mapaOrcamento";
 import { COR, ChipEstado, Contar, FUNDO, Faisca, Quadro, escrever, inteiro, pct } from "./pecasGestao";
 import { NOME_ESTADO, estadoGeral, fraseDaCasa, type Estado, type Numero, type Ponto, type Separador } from "./pulsoGestao";
 
@@ -40,6 +42,12 @@ export function Orbe({ numeros, className }: { numeros: readonly Numero[]; class
   );
 }
 
+/** Um número abre o separador dele, ou a página onde se trata. */
+function Cartao({ n, ir, children }: { n: Numero; ir: (s: Separador) => void; children: ReactNode }) {
+  const c = "bms-mola bms-levanta flex h-full w-full flex-col items-start gap-1.5 rounded-3xl bg-card/95 p-4 text-left shadow-cartao";
+  return n.para ? <Link to={n.para} title={n.regra} className={c}>{children}</Link> : <button type="button" onClick={() => ir(n.ir)} title={n.regra} className={c}>{children}</button>;
+}
+
 export function Heroi({ numeros, pontos, dia, simulado, ir, apresentar, perguntar, historia }: {
   numeros: readonly Numero[]; pontos: readonly Ponto[]; dia: string; simulado: boolean; ir: (s: Separador) => void; apresentar: () => void; perguntar: () => void; historia: () => void;
 }) {
@@ -67,13 +75,13 @@ export function Heroi({ numeros, pontos, dia, simulado, ir, apresentar, pergunta
       <ul className="relative z-10 mt-7 grid grid-cols-2 gap-2.5 md:grid-cols-3 xl:grid-cols-5">
         {numeros.map((n, i) => (
           <li key={n.id} className={cn("bms-entra min-w-0", i === 0 && "max-md:col-span-2")} style={ordem(i + 1)}>
-            <button type="button" onClick={() => ir(n.ir)} title={n.regra} className="bms-mola bms-levanta flex h-full w-full flex-col items-start gap-1.5 rounded-3xl bg-card/95 p-4 text-left shadow-cartao">
+            <Cartao n={n} ir={ir}>
               <span className="flex items-center gap-2 text-[13px] font-semibold"><span aria-hidden="true" className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-muted text-[11px] font-bold">{i + 1}</span>{n.nome}</span>
               <span className="text-2xl font-bold leading-tight">{n.valor === null ? "Por saber" : <Contar valor={n.valor} escreve={(v) => escrever(v, n.formato)} />}</span>
               {n.serie ? <Faisca serie={n.serie} /> : null}
               <span className="mt-auto pt-1"><ChipEstado estado={n.estado} /></span>
               <span className="text-[13px] leading-snug text-muted-foreground">{n.nota}</span>
-            </button>
+            </Cartao>
           </li>
         ))}
       </ul>
@@ -102,21 +110,22 @@ export function Decisoes({ l, grandes = false }: { l: readonly Decisao[]; grande
   );
 }
 
-/** Como o mês deve fechar: o que já se fez e o que ainda está marcado. */
-export function Fecho({ m, alvo }: { m: Mes; alvo: number | null }) {
-  const t = m.total, n = t.feitas + t.porFazer, feito = n ? t.feitas / n : 0;
+/** Como o mês deve fechar: o que já se fez e o que ainda está marcado. Enquanto o trabalho do mês não chega para o dizer, mostra um mês inteiro do orçamento, sem misturar as duas contas. */
+export function Fecho({ m, alvo, orcamento }: { m: Mes; alvo: number | null; orcamento: Mapa | null }) {
+  const t = m.total, plano = margemPorSaber(t) ? contaDoMapa(orcamento) : null, n = t.feitas + t.porFazer, parte = plano ? Math.max(0, plano.percentagem!) / 100 : n ? t.feitas / n : 0, nele = pct(plano ? plano.percentagem! : parte * 100);
+  const linhas = plano ? [["Pagam", inteiro(plano.receita)], ["Custam", inteiro(plano.custo)]] : [["Receita", inteiro(t.receita)], ["Trabalho já feito", inteiro(t.custoFeito)], ["Trabalho marcado", inteiro(t.custoPorFazer)]];
   return (
-    <Quadro titulo="Como o mês deve fechar" nota="O que já se fez, mais o que está marcado até ao último dia.">
+    <Quadro titulo={plano ? "Quanto deve sobrar num mês" : "Como o mês deve fechar"} nota={plano ? `Pelo orçamento de um mês inteiro, ${quantosDoMapa(orcamento!)}. Já conta os contratos que começam em breve.` : "O que já se fez, mais o que está marcado até ao último dia."}>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
-        <svg viewBox="0 0 120 120" role="img" aria-label={`${pct(feito * 100)} dos serviços do mês estão feitos`} className="h-32 w-32 shrink-0">
+        <svg viewBox="0 0 120 120" role="img" aria-label={plano ? `Fica ${nele} do que os clientes pagam` : `${nele} dos serviços do mês estão feitos`} className="h-32 w-32 shrink-0">
           <circle cx="60" cy="60" r="48" fill="none" stroke="hsl(var(--muted))" strokeWidth="14" />
-          {feito > 0 ? <circle cx="60" cy="60" r="48" fill="none" stroke="#4462FF" strokeWidth="14" strokeLinecap="round" pathLength={100} strokeDasharray={`${feito * 100} 200`} transform="rotate(-90 60 60)" className="transition-[stroke-dasharray] duration-700" /> : null}
-          <text x="60" y="62" textAnchor="middle" fontSize="24" fontWeight="800" fill="hsl(var(--foreground))">{pct(feito * 100)}</text><text x="60" y="78" textAnchor="middle" fontSize="11" fill="hsl(var(--muted-foreground))">feito</text>
+          {parte > 0 ? <circle cx="60" cy="60" r="48" fill="none" stroke="#4462FF" strokeWidth="14" strokeLinecap="round" pathLength={100} strokeDasharray={`${parte * 100} 200`} transform="rotate(-90 60 60)" className="transition-[stroke-dasharray] duration-700" /> : null}
+          <text x="60" y="62" textAnchor="middle" fontSize="24" fontWeight="800" fill="hsl(var(--foreground))">{nele}</text><text x="60" y="78" textAnchor="middle" fontSize="11" fill="hsl(var(--muted-foreground))">{plano ? "sobra" : "feito"}</text>
         </svg>
         <dl className="min-w-0 flex-1 basis-52 space-y-2 text-[15px]">
-          {([["Receita", inteiro(t.receita)], ["Trabalho já feito", inteiro(t.custoFeito)], ["Trabalho marcado", inteiro(t.custoPorFazer)]] as const).map(([a, b]) => <div key={a} className="flex justify-between gap-3"><dt className="text-muted-foreground">{a}</dt><dd className="font-bold tabular-nums">{b}</dd></div>)}
-          <div className="flex justify-between gap-3 rounded-2xl bg-[hsl(var(--cartao-dentro))] px-3 py-2 text-lg"><dt className="font-bold">Deve sobrar</dt><dd className="font-bold">{margemPorSaber(t) ? "Por saber" : <Contar valor={t.margem} escreve={inteiro} />}</dd></div>
-          <p className="text-sm text-muted-foreground">{t.semCusto ? `Falta o custo de ${t.semCusto === 1 ? "um serviço" : `${t.semCusto} serviços`}.` : t.semTrabalho ? "Ainda não há serviços registados neste mês." : t.percentagem === null ? "Sem receita neste mês." : `${pct(t.percentagem)} da receita${alvo === null ? "." : `. O objetivo é ${pct(alvo)}.`}`}</p>
+          {linhas.map(([a, b]) => <div key={a} className="flex justify-between gap-3"><dt className="text-muted-foreground">{a}</dt><dd className="font-bold tabular-nums">{b}</dd></div>)}
+          <div className="flex justify-between gap-3 rounded-2xl bg-[hsl(var(--cartao-dentro))] px-3 py-2 text-lg"><dt className="font-bold">Deve sobrar</dt><dd className="font-bold">{plano ? <Contar valor={plano.margem} escreve={inteiro} /> : margemPorSaber(t) ? "Por saber" : <Contar valor={t.margem} escreve={inteiro} />}</dd></div>
+          <p className="text-sm text-muted-foreground">{plano ? `${alvo === null ? "" : `O objetivo é ${pct(alvo)}. `}Com o trabalho registado, passa a mostrar o mês verdadeiro.` : t.semCusto ? `Falta o custo de ${t.semCusto === 1 ? "um serviço" : `${t.semCusto} serviços`}.` : t.semTrabalho ? "Ainda não há serviços registados neste mês." : t.percentagem === null ? "Sem receita neste mês." : `${pct(t.percentagem)} da receita${alvo === null ? "." : `. O objetivo é ${pct(alvo)}.`}`}</p>
         </dl>
       </div>
     </Quadro>

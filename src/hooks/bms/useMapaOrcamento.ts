@@ -29,7 +29,7 @@ export function useMapaOrcamento(gestao: DadosGestao | null, taxas: Partial<Reco
     },
   });
   const dados = useMemo((): DadosMapa | null => (q.data && gestao ? { contratos: gestao.contratos, rotinas: q.data.rotinas, custos: q.data.custos, pessoas: q.data.pessoas, taxas, hoje: gestao.hoje } : null), [q.data, gestao, taxas]);
-  return { dados, veCustos, semSql: q.data?.semSql ?? false, erroPessoas: q.data?.erroPessoas ?? null, erro: q.error };
+  return { dados, veCustos, semSql: q.data?.semSql ?? false, erroPessoas: q.data?.erroPessoas ?? null, erro: q.error, aLer: q.isLoading };
 }
 
 export const useGravarCusto = () => useEscreverBms<{ id: string | null; cliente: string | null; form: FormCusto }, unknown>(({ id, cliente, form: f }, org) => {

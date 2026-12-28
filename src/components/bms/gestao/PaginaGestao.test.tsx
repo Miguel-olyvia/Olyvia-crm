@@ -8,6 +8,8 @@ vi.mock("@/hooks/bms/useBms", () => ({ useClientes: () => ({ data: [{ id: "a", n
 vi.mock("@/hooks/bms/useMapaOrcamento", () => ({ useMapaOrcamento: () => ({ dados: f.gestao.dados ? { contratos: (f.gestao.dados as DadosGestao).contratos, rotinas: [], custos: [], pessoas: null, taxas: {}, hoje: "2026-12-24" } : null, veCustos: true, semSql: false, erroPessoas: null, erro: null }), useGravarCusto: () => ({}), useApagarCusto: () => ({}) }));
 vi.mock("@/hooks/bms/useOrcamentoBms", () => ({ usePrecosDeCasa: () => ({ precos: { margem: 30 }, erro: null, aLer: false }) }));
 import { PaginaGestao } from "./PaginaGestao";
+import { Fecho } from "./Pulso";
+import { contasDoMes } from "./contasGestao";
 const dados: DadosGestao = {
   hoje: "2026-12-24", estrelas: new Map(), custos: new Map([["p", { hora: 10 }]]),
   contratos: [{ id: "k", cliente_id: "a", titulo: "Avença", estado: "ativo", data_inicio: "2026-11-01", data_fim: null, tem_avenca: true, valor_avenca: 1000, periodicidade_pagamento: "mensal", linhas: [{ servico: "limpeza", valor: 1 }] }],
@@ -109,6 +111,16 @@ describe("PaginaGestao", () => {
     expect(numero("Margem prevista")).toHaveTextContent(/Por saber.*Falta o custo de 1 serviço/);
     expect(screen.getByRole("note")).toHaveTextContent("Não tens permissão");
     separador("Empresas"); expect(screen.getByText(/não se sabe para onde vai cada euro/)).toBeInTheDocument();
+  });
+  it("sem trabalho no mês, o fecho mostra um mês do orçamento sem o misturar com a receita do mês", () => {
+    const orcamento = { sabidos: { n: 46, avenca: 2000, custo: 1500, margem: 500, pct: 25, estimados: 0 }, porSaber: { n: 47, avenca: 900 } } as never;
+    const { rerender } = render(<Fecho m={contasDoMes({ ...dados, tarefas: [] }, "2026-12")} alvo={30} orcamento={orcamento} />);
+    expect(screen.getByText("Quanto deve sobrar num mês")).toBeInTheDocument();
+    expect(screen.getByText("Pagam").parentElement).toHaveTextContent(/2000\s?€/);
+    expect(screen.queryByText("Receita")).toBeNull();
+    rerender(<Fecho m={contasDoMes(dados, "2026-12")} alvo={30} orcamento={orcamento} />);
+    expect(screen.getByText("Como o mês deve fechar")).toBeInTheDocument();
+    expect(screen.getByText("Receita").parentElement).toHaveTextContent(/1000\s?€/);
   });
   it("fora da BMG Services não abre", () => { abrir({ ehMae: false }); expect(screen.getByText("O controlo de gestão é da BMG Services.")).toBeInTheDocument(); });
 });

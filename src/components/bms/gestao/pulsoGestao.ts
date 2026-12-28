@@ -2,20 +2,22 @@
 // euro, a história do mês e a simulação. Regras puras, com testes. Tudo sai das contas de contasGestao.ts: aqui não se fazem contas novas à margem.
 import { SERVICOS, type Negocio, type Servico } from "@/lib/bms/tipos";
 import { diaLisboa } from "../tarefas/regrasTarefas";
-import { DIAS_DE_RENOVAR, avencaPorMes, dinheiroDoMes, faturaNoMes, margemPorSaber, mesDe, minutosFeitos, ultimoDia, type Conta, type CustoPessoa, type DadosGestao, type FaturaGestao, type Lado, type Mes } from "./contasGestao";
+import { DIAS_DE_RENOVAR, avencaPorMes, dinheiroDoMes, faturaNoMes, margemPorSaber, mesDe, minutosFeitos, nomeDoMes, ultimoDia, type Conta, type CustoPessoa, type DadosGestao, type FaturaGestao, type Lado, type Mes } from "./contasGestao";
+import { quantosDoMapa, type Mapa } from "./mapaOrcamento";
 
 export type Estado = "ok" | "aviso" | "alerta" | "neutro";
 export const NOME_ESTADO: Record<Estado, string> = { ok: "Bom", aviso: "Atenção", alerta: "Crítico", neutro: "Por saber" };
 export type Separador = "pulso" | "orcamento" | "empresas" | "clientes" | "pessoas" | "dinheiro" | "ligacoes";
-export type IdNumero = "receita" | "margem" | "receber" | "servicos" | "horas" | "contratos";
+export type IdNumero = "receita" | "margem" | "receber" | "cobrar" | "servicos" | "horas" | "semTecnico" | "contratos";
 export interface Numero {
   id: IdNumero; nome: string; valor: number | null; formato: "euros" | "pct" | "n"; estado: Estado;
   /** A frase que serve de título quando este é o pior. */ frase: string; nota: string; /** Como se decide a cor. */ regra: string;
-  /** Um valor por mês, até ao escolhido; `null` onde não se sabe. */ serie?: (number | null)[]; ir: Separador;
+  /** Um valor por mês, até ao escolhido; `null` onde não se sabe. */ serie?: (number | null)[]; ir: Separador; /** Abre outra página em vez de um separador. */ para?: string;
 }
 type Escrever = (n: number) => string;
 const pct = (n: number): string => `${Math.round(n)} %`;
 const plural = (n: number, um: string, varios: string): string => `${n} ${n === 1 ? um : varios}`;
+const diaCurto = (dia: string): string => `${Number(dia.slice(8))} de ${nomeDoMes(dia.slice(0, 7))}`;
 const entre = (de: string, ate: string): number => Math.round((Date.parse(ate) - Date.parse(de)) / 864e5);
 
 /** Quem chegou a horas, em percentagem dos serviços com check-in. */
@@ -30,8 +32,12 @@ export function contratosAAcabar(d: DadosGestao, emRenovacao: ReadonlySet<string
   return d.contratos.filter((c) => c.estado === "ativo" && c.data_fim && c.data_fim >= d.hoje && !emRenovacao.has(c.id)).map((c) => ({ id: c.id, cliente_id: c.cliente_id, dias: entre(d.hoje, c.data_fim!), porMes: avencaPorMes(c) ?? 0 })).filter((c) => c.dias <= DIAS_DE_RENOVAR).sort((a, b) => a.dias - b.dias);
 }
 
-export function cincoNumeros({ d, meses, mes, alvo, emRenovacao, semDividas, dinheiro }: {
-  d: DadosGestao; meses: readonly Mes[]; mes: string; alvo: number | null; emRenovacao: ReadonlySet<string> | null; /** Numa só empresa, ou sem as cobranças lidas, as dívidas não se sabem. */ semDividas: boolean; dinheiro: Escrever;
+/** O que os contratos valem no mês e ainda não se cobrou, sem IVA. */
+export const porCobrarNoMes = (d: Pick<DadosGestao, "faturas">, m: Mes): number => ateAoBanco(d, m)[1]!.parado;
+
+/** `orcamento`: no mês a decorrer, a margem prevista é a do orçamento; o que se trabalhou até hoje ainda não chega para a dizer. `aLer` enquanto não chegou. */
+export function cincoNumeros({ d, meses, mes, alvo, emRenovacao, semDividas, dinheiro, orcamento = null }: {
+  d: DadosGestao; meses: readonly Mes[]; mes: string; alvo: number | null; emRenovacao: ReadonlySet<string> | null; /** Numa só empresa, ou sem as cobranças lidas, as dívidas não se sabem. */ semDividas: boolean; dinheiro: Escrever; orcamento?: Pick<Mapa, "sabidos" | "porSaber"> | "aLer" | null;
 }): Numero[] {
   const i = meses.findIndex((x) => x.mes === mes), m = meses[i]!, antes = i > 0 ? meses[i - 1]! : null, t = m.total, ate = meses.slice(0, i + 1), atual = mes === mesDe(d.hoje);
   const mudou = antes && antes.total.receita > 0 ? (t.receita / antes.total.receita - 1) * 100 : null;
@@ -41,22 +47,33 @@ export function cincoNumeros({ d, meses, mes, alvo, emRenovacao, semDividas, din
     frase: mudou !== null && mudou < -1 ? `A receita desceu ${pct(-mudou)} num mês` : `Entram ${dinheiro(t.receita)} este mês`,
     nota: mudou === null ? (t.receita > 0 ? "Sem mês anterior para comparar" : "Sem receita neste mês") : Math.abs(mudou) < 1 ? "Igual ao mês anterior" : `${pct(Math.abs(mudou))} ${mudou > 0 ? "acima" : "abaixo"} do mês anterior`,
   };
-  const p = t.percentagem, margem: Numero = {
-    id: "margem", nome: atual ? "Margem prevista" : "Margem", valor: p, formato: "pct", ir: "clientes", serie: ate.map((x) => x.total.percentagem), regra: alvo === null ? "Crítica quando o trabalho custa mais do que entra." : `Boa a partir do objetivo (${pct(alvo)}). Crítica abaixo de metade.`,
+  const plano = atual && orcamento && orcamento !== "aLer" && orcamento.sabidos.pct !== null ? orcamento : null, p = plano ? plano.sabidos.pct : t.percentagem, margem: Numero = {
+    id: "margem", nome: atual ? "Margem prevista" : "Margem", valor: p, formato: "pct", ir: plano ? "orcamento" : "clientes", serie: ate.map((x) => (plano && x.mes === mes ? p : x.total.percentagem)), regra: plano ? "O que os contratos devem deixar num mês, pelo orçamento: o que pagam menos pessoas, materiais e fornecedores. Já conta os que começam nos próximos dois meses. Só entram os clientes com contas feitas." : alvo === null ? "Crítica quando o trabalho custa mais do que entra." : `Boa a partir do objetivo (${pct(alvo)}). Crítica abaixo de metade.`,
     estado: p === null ? "neutro" : p < 0 || (alvo !== null && p < alvo / 2) ? "alerta" : alvo !== null && p < alvo ? "aviso" : "ok",
-    frase: p === null ? "A margem está por saber" : p < 0 ? `O trabalho custa mais ${dinheiro(-t.margem)} do que entra` : `Ficam ${pct(p)} do que entra`,
-    nota: t.semCusto ? `Falta o custo de ${plural(t.semCusto, "serviço", "serviços")}` : t.semTrabalho ? "Ainda sem trabalho registado" : p === null ? "Sem receita neste mês" : `Sobram ${dinheiro(t.margem)}${alvo === null ? "" : `. Objetivo: ${pct(alvo)}`}`,
+    frase: p === null ? "A margem está por saber" : p < 0 ? `O trabalho custa mais ${dinheiro(-(plano ? plano.sabidos.margem : t.margem))} do que entra` : `Ficam ${pct(p)} do que entra`,
+    nota: plano ? `Pelo orçamento, ${quantosDoMapa(plano)}. ${plano.sabidos.margem < 0 ? "Faltam" : "Sobram"} ${dinheiro(Math.abs(plano.sabidos.margem))} por mês` : atual && orcamento === "aLer" ? "A ler o orçamento" : t.semCusto ? `Falta o custo de ${plural(t.semCusto, "serviço", "serviços")}` : t.semTrabalho ? "Ainda sem trabalho registado" : p === null ? "Sem receita neste mês" : `Sobram ${dinheiro(t.margem)}${alvo === null ? "" : `. Objetivo: ${pct(alvo)}`}`,
   };
   const c = dinheiroDoMes(d.faturas, mes, d.hoje), parte = c.porReceber > 0 ? (c.emAtraso / c.porReceber) * 100 : 0;
+  const haCobrancas = d.faturas.some((f) => f.estado !== "anulada"), falta = semDividas || !atual || haCobrancas ? 0 : porCobrarNoMes(d, m), nomeMes = nomeDoMes(mes);
   const receber: Numero = semDividas ? {
     id: "servicos", nome: "Serviços feitos", valor: t.feitas, formato: "n", ir: "pessoas", serie: ate.map((x) => x.total.feitas), regra: "Só conta o que já tem check-out ou foi dado como feito.",
     estado: t.feitas || t.porFazer ? "ok" : "neutro", frase: `${plural(t.feitas, "serviço feito", "serviços feitos")}`, nota: t.porFazer ? `${t.porFazer} por fazer este mês` : "Nenhum por fazer",
+  } : falta >= 1 ? {
+    // sem uma única cobrança, «0 € por receber» lia-se como se estivesse tudo pago
+    id: "cobrar", nome: "Por cobrar este mês", valor: falta, formato: "euros", ir: "dinheiro", para: "/bmg/cobrancas", regra: "O que os contratos valem neste mês e ainda não tem cobrança. Com a primeira cobrança passa a mostrar o que falta receber.",
+    estado: "aviso", frase: `${dinheiro(falta)} de ${nomeMes} por cobrar`, nota: "Sem IVA. Ainda não há cobranças criadas na Olyvia",
   } : {
     id: "receber", nome: "Por receber hoje", valor: c.porReceber, formato: "euros", ir: "dinheiro", regra: "Boa sem nada em atraso. Crítica quando mais de um quarto já passou do prazo.",
-    estado: !d.faturas.some((f) => f.estado !== "anulada") ? "neutro" : !c.nAtraso ? "ok" : parte > 25 ? "alerta" : "aviso", frase: c.nAtraso ? `${dinheiro(c.emAtraso)} já passaram do prazo` : `Faltam receber ${dinheiro(c.porReceber)}, nada em atraso`,
-    nota: c.nAtraso ? `${dinheiro(c.emAtraso)} em atraso, com IVA` : d.faturas.some((f) => f.estado !== "anulada") ? "Nada em atraso, com IVA" : "Ainda sem cobranças",
+    estado: !haCobrancas ? "neutro" : !c.nAtraso ? "ok" : parte > 25 ? "alerta" : "aviso", frase: c.nAtraso ? `${dinheiro(c.emAtraso)} já passaram do prazo` : `Faltam receber ${dinheiro(c.porReceber)}, nada em atraso`,
+    nota: c.nAtraso ? `${dinheiro(c.emAtraso)} em atraso, com IVA` : haCobrancas ? "Nada em atraso, com IVA" : "Ainda sem cobranças",
   };
-  const h = aHorasDoMes(m), horas: Numero = {
+  const h = aHorasDoMes(m), marcadas = atual && h === null ? d.marcadas ?? [] : [], semTecnico = marcadas.filter((x) => x.estado === "por_atribuir"), primeira = semTecnico.map((x) => diaLisboa(x.inicio_previsto)).sort()[0];
+  // antes do primeiro check-in, o que se pode tratar é quem lá vai
+  const horas: Numero = marcadas.length ? {
+    id: "semTecnico", nome: "Serviços sem técnico", valor: semTecnico.length, formato: "n", ir: "pessoas", para: "/bmg/tarefas", regra: "Os marcados para os próximos 28 dias. Crítico se houver algum sem técnico hoje ou amanhã. Com o primeiro check-in passa a mostrar as chegadas a horas.",
+    estado: !primeira ? "ok" : entre(d.hoje, primeira) <= 1 ? "alerta" : "aviso", frase: primeira ? `${plural(semTecnico.length, "serviço marcado não tem", "serviços marcados não têm")} técnico` : "Todos os serviços marcados têm técnico",
+    nota: `De ${marcadas.length} nos próximos 28 dias${primeira ? `. O primeiro é a ${diaCurto(primeira)}` : ""}`,
+  } : {
     id: "horas", nome: "Chegadas a horas", valor: h, formato: "pct", ir: "pessoas", serie: ate.map(aHorasDoMes), regra: "Conta até 15 minutos depois da hora. Boa a partir de 90 %, crítica abaixo de 75 %.",
     estado: h === null ? "neutro" : h >= 90 ? "ok" : h >= 75 ? "aviso" : "alerta", frase: h === null ? "Ainda sem check-ins este mês" : `Só ${pct(h)} das chegadas são a horas`, nota: h === null ? "Ainda sem check-ins" : `${plural([...m.porPessoa.values()].reduce((s, x) => s + x.comHora, 0), "check-in", "check-ins")} neste mês`,
   };
@@ -213,6 +230,8 @@ export function perguntas({ m, numeros, cliente, dinheiro, alvo, horas }: { m: M
   r.push({ id: "prejuizo", pergunta: "Quem dá prejuízo?", resposta: perde.length ? `${nomes(perde)}.` : sabidos.length < l.length ? "Dos que têm o custo todo sabido, ninguém." : "Ninguém, este mês.", ir: "clientes" });
   if (alvo !== null) r.push({ id: "abaixo", pergunta: "Quem está abaixo do objetivo?", resposta: abaixo.length ? `${nomes(abaixo)}.` : "Ninguém, dos que têm o custo todo sabido.", ir: "clientes" });
   if (n("receber")) r.push({ id: "receber", pergunta: "Quanto falta receber?", resposta: `${dinheiro(n("receber")!.valor ?? 0)}. ${n("receber")!.nota}.`, ir: "dinheiro" });
+  if (n("cobrar")) r.push({ id: "cobrar", pergunta: "Quanto falta cobrar?", resposta: `${n("cobrar")!.frase}. ${n("cobrar")!.nota}.`, ir: "dinheiro" });
+  if (n("semTecnico")) r.push({ id: "semTecnico", pergunta: "Que serviços não têm técnico?", resposta: `${n("semTecnico")!.frase}. ${n("semTecnico")!.nota}.`, ir: "pessoas" });
   if (melhor) r.push({ id: "empresa", pergunta: "Que empresa dá mais margem?", resposta: `${melhor.s.empresa}, com ${pct(melhor.c.percentagem!)}.`, ir: "empresas" });
   r.push({ id: "renovar", pergunta: "Que contratos estão a acabar?", resposta: `${n("contratos")!.frase}. ${n("contratos")!.nota}.`, ir: "clientes" });
   if (mais) r.push({ id: "horas", pergunta: "Quem trabalhou mais horas?", resposta: `${mais.nome}, com ${horas(mais.minutos)}.`, ir: "pessoas" });

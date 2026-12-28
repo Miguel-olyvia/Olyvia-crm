@@ -4,7 +4,7 @@
 import { euros, type Servico } from "@/lib/bms/tipos";
 import type { Frequencia } from "@/lib/bms/tiposOperacao";
 import { MARGEM_MAX, precoComMargem, vezesPorMes } from "../percurso/orcamento/contas";
-import { avencaPorMes, partesDoContrato, type ContratoGestao, type Lado } from "./contasGestao";
+import { avencaPorMes, contaVazia, partesDoContrato, type Conta, type ContratoGestao, type Lado } from "./contasGestao";
 
 export const TIPOS_CUSTO = [
   { id: "pessoas", nome: "Pessoas", ajuda: "Salários com encargos", exemplo: "Equipa da manhã", cor: "#E8743B" },
@@ -147,6 +147,21 @@ export function fazerMapa(d: DadosMapa, so?: Servico): Mapa {
     porSaber: { n: resto.length, avenca: c2(soma(resto.map((c) => c.avenca))) },
   };
 }
+
+/** O mesmo orçamento com outros preços, custos por hora e tempos, em percentagem. O que os fornecedores cobram e os materiais escritos à mão ficam iguais. */
+export function simularMapa(d: DadosMapa, s: { preco: number; custo: number; tempo: number }): DadosMapa {
+  const x = (n: number) => 1 + n / 100, gente = x(s.custo) * x(s.tempo);
+  if (!s.preco && !s.custo && !s.tempo) return d;
+  return {
+    ...d, contratos: d.contratos.map((c) => ({ ...c, valor_avenca: c.valor_avenca == null ? null : Number(c.valor_avenca) * x(s.preco) })), rotinas: d.rotinas.map((r) => ({ ...r, duracao_min: r.duracao_min * x(s.tempo) })),
+    taxas: Object.fromEntries(Object.entries({ ...TAXAS_DA_CASA, ...d.taxas }).map(([k, v]) => [k, v * x(s.custo)])), custos: d.custos.map((c) => (c.tipo === "pessoas" ? { ...c, valor: Number(c.valor) * gente } : c)),
+    pessoas: d.pessoas && { ...d.pessoas, lugares: d.pessoas.lugares.map((l) => ({ ...l, custo: l.custo * gente })) },
+  };
+}
+/** Os clientes com contas feitas, no formato das contas do mês: para o fecho e o simulador. `null` se ainda não há nenhum. */
+export const contaDoMapa = (m: Pick<Mapa, "sabidos"> | null): Conta | null => (m && m.sabidos.pct !== null ? { ...contaVazia(), avencas: m.sabidos.avenca, receita: m.sabidos.avenca, custoPorFazer: m.sabidos.custo, custo: m.sabidos.custo, margem: m.sabidos.margem, percentagem: m.sabidos.pct } : null);
+/** De quantos clientes são as contas: «nos 93 clientes» ou «em 46 de 93 clientes». */
+export const quantosDoMapa = (m: Pick<Mapa, "sabidos" | "porSaber">): string => { const n = m.sabidos.n, todos = n + m.porSaber.n; return m.porSaber.n ? `em ${n} de ${todos} clientes` : todos === 1 ? "no único cliente" : `nos ${todos} clientes`; };
 
 export type Cor = "ok" | "aviso" | "alerta" | "neutro";
 /** A cor de um cliente: sem margem sabida é neutro; a perder é alerta; abaixo do objetivo é aviso. */

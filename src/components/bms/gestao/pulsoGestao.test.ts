@@ -19,8 +19,38 @@ describe("os cinco números", () => {
   });
   it("com contratos mas sem trabalho nem cobranças, diz o que falta saber em vez de dar tudo por bom", () => {
     const l = numeros(d());
-    expect(estados(l)).toMatchObject({ receita: "ok", margem: "neutro", receber: "neutro", horas: "neutro" });
-    expect([l[1]!.nota, l[2]!.nota, fraseDaCasa(l)]).toEqual(["Ainda sem trabalho registado", "Ainda sem cobranças", "Nada em alerta, mas há 3 números por saber"]);
+    expect(estados(l)).toMatchObject({ receita: "ok", margem: "neutro", cobrar: "aviso", horas: "neutro" });
+    expect(l[1]!.nota).toBe("Ainda sem trabalho registado");
+    expect(l[2]).toMatchObject({ nome: "Por cobrar este mês", valor: 1000, para: "/bmg/cobrancas" });
+    const fechado = numeros(d(), { mes: "2026-11" });
+    expect([fechado[2]!.nota, fraseDaCasa(fechado)]).toEqual(["Ainda sem cobranças", expect.stringMatching(/^Nada em alerta, mas há \d números por saber$/)]);
+  });
+  it("com uma cobrança que seja, volta a dizer o que falta receber", () => expect(numeros(d({ faturas: [f({ vencimento: "2026-12-30" })] }))[2]).toMatchObject({ id: "receber", valor: 1230 }));
+  describe("com o orçamento", () => {
+    const orcamento = (margem = 300, porSaber = 47) => ({ sabidos: { n: 46, avenca: 1000, custo: 1000 - margem, margem, pct: margem / 10, estimados: 0 }, porSaber: { n: porSaber, avenca: 0 } }) as never;
+    const com = (o: unknown, mes = "2026-12", x = d()) => cincoNumeros({ d: x, meses: ["2026-11", "2026-12"].map((m) => contasDoMes(x, m)), mes, alvo: 30, emRenovacao: new Set(), semDividas: false, dinheiro: eur, orcamento: o as never })[1]!;
+    it("a margem prevista é a do plano e diz de quantos clientes", () => {
+      expect(com(orcamento())).toMatchObject({ valor: 30, estado: "ok", ir: "orcamento", nota: "Pelo orçamento, em 46 de 93 clientes. Sobram 300 € por mês" });
+      expect(com(orcamento(300, 0)).nota).toContain("nos 46 clientes");
+      expect(com(orcamento(-50))).toMatchObject({ estado: "alerta", nota: expect.stringContaining("Faltam 50 € por mês") });
+    });
+    it("não se mete num mês fechado, nem se inventa enquanto se lê ou se não há contas feitas", () => {
+      expect(com(orcamento(), "2026-11")).toMatchObject({ valor: null, estado: "neutro" });
+      expect(com("aLer")).toMatchObject({ valor: null, nota: "A ler o orçamento" });
+      expect(com({ sabidos: { n: 0, avenca: 0, custo: 0, margem: 0, pct: null, estimados: 0 }, porSaber: { n: 3, avenca: 1 } })).toMatchObject({ valor: null, nota: "Ainda sem trabalho registado" });
+    });
+  });
+  describe("antes do primeiro check-in, os serviços sem técnico", () => {
+    const q = (dia: string, estado = "por_atribuir") => ({ cliente_id: "a", servico: "limpeza" as const, inicio_previsto: `${dia}T09:00:00Z`, estado });
+    it("conta-os e diz quando é o primeiro", () => {
+      expect(numeros(d({ marcadas: [q("2027-01-05"), q("2027-01-04"), q("2027-01-04", "atribuida")] }))[3]).toMatchObject({ id: "semTecnico", valor: 2, estado: "aviso", para: "/bmg/tarefas", frase: "2 serviços marcados não têm técnico", nota: "De 3 nos próximos 28 dias. O primeiro é a 4 de janeiro" });
+      expect(numeros(d({ marcadas: [q("2026-12-25")] }))[3]).toMatchObject({ estado: "alerta" });
+      expect(numeros(d({ marcadas: [q("2027-01-04", "atribuida")] }))[3]).toMatchObject({ valor: 0, estado: "ok" });
+    });
+    it("com um check-in, mostra as chegadas a horas; num mês fechado também não aparece", () => {
+      expect(numeros(d({ tarefas: [t()], marcadas: [q("2027-01-04")] }))[3]).toMatchObject({ id: "horas", valor: 100 });
+      expect(numeros(d({ marcadas: [q("2027-01-04")] }), { mes: "2026-11" })[3]).toMatchObject({ id: "horas", valor: null });
+    });
   });
   it("o título é o do pior", () => {
     const l = numeros(d({ faturas: [f()], contratos: [k({ data_fim: "2027-02-10" })] }));
