@@ -65,7 +65,7 @@ export function JanelaServico({ negocio: n, podeEditar, fechar, ficha }: { negoc
             </div>
             <div className="flex flex-wrap gap-2">
               {n.cliente_id ? <Atalho para={`/bmg/clientes/${n.cliente_id}`} Icone={UserRound}>Cliente</Atalho> : null}
-              {n.edificio_id ? <Atalho para={`/bmg/edificios/${n.edificio_id}`} Icone={Box}>Ver em 3D</Atalho> : null}
+              {n.edificio_id ? <Atalho para={`/bmg/edificios/${n.edificio_id}?ver=3d`} Icone={Box}>Ver em 3D</Atalho> : null}
               <Atalho para="/bmg/agenda" Icone={CalendarClock}>Agenda</Atalho>
             </div>
           </div>

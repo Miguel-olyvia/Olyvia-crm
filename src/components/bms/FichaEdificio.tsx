@@ -1,9 +1,9 @@
-// BMG Services: a ficha do edifício (especificação, secções 5.3 e 5.4). 22/12/2026: três vistas em vez de uma página comprida:
-// o 3D, os ativos e a saúde. A lista dos ativos agrupa-se por piso; tocar no cubo de um ativo leva-o ao 3D. Um ativo novo pede só o
+// BMG Services: a ficha do edifício (especificação, secções 5.3 e 5.4). 22/12/2026: vistas em vez de uma página comprida.
+// 28/12: a primeira é o serviço (o que lá se faz e quando); depois o 3D, os ativos e a saúde. Abre no 3D quando já há uma planta. A lista dos ativos agrupa-se por piso; tocar no cubo de um ativo leva-o ao 3D. Um ativo novo pede só o
 // tipo, o nome e onde está; o resto fica em «Mais detalhes». Na BMG Services edita-se; nas subempresas é só leitura e só aparecem
 // os ativos de que a empresa é a responsável (a RLS decide).
 import { useMemo, useState } from "react";
-import { useParams, useSearchParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { Box, MapPin, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -16,6 +16,7 @@ import {
   CRITICIDADES, ESTADOS_ATIVO, NOME_ESTADO, NOME_TIPO, TIPOS_ATIVO, TIPOS_CHAO, USOS_ESPACO, empresaSugerida,
   numeroInvalido, numeroOuNulo, ouNulo, type Ativo, type Criticidade, type EstadoAtivo, type TipoAtivo,
 } from "@/lib/bms/tipos";
+import { usePlantaEdificio } from "@/hooks/bms/usePlantaBms";
 import { useSaudeDosEdificios } from "@/hooks/bms/useSaudeBms";
 import { cn } from "@/lib/utils";
 import { Caminho, DialogoEdificio } from "./Clientes";
@@ -26,6 +27,8 @@ import { porPiso } from "./regrasFluxo";
 import { Edificio3D } from "./tresd";
 import { PainelSaude } from "./jogo/PainelSaude";
 import { SemanaDoEdificio } from "./jogo/SemanaDoEdificio";
+import { porConfirmar } from "./edificio/regrasServicoEdificio";
+import { ServicoDoEdificio } from "./edificio/ServicoDoEdificio";
 import { AgoraAqui } from "./ordens/AgoraAqui";
 import { DarOrdem } from "./ordens/DarOrdem";
 import { useTarefas } from "@/hooks/bms/useOperacao";
@@ -34,7 +37,7 @@ import type { EstadoTarefa } from "@/lib/bms/tiposOperacao";
 const TOM_ESTADO: Record<EstadoAtivo, Tom> = { ok: "ok", avaria: "alerta", reparacao: "aviso", fora_servico: "neutro" };
 const OPCOES_TIPO = TIPOS_ATIVO.map((t) => ({ id: t.id, nome: t.nome, ...ASPETO_SERVICO[t.servico] }));
 const ASPETO_TIPO = Object.fromEntries(OPCOES_TIPO.map((t) => [t.id, t])) as Record<TipoAtivo, (typeof OPCOES_TIPO)[number]>;
-const VISTAS = ["3d", "ativos", "saude"] as const;
+const VISTAS = ["servico", "3d", "ativos", "saude"] as const;
 const POR_ACABAR: readonly EstadoTarefa[] = ["por_atribuir", "atribuida", "em_curso"];
 
 export function FichaEdificio() {
@@ -47,7 +50,9 @@ export function FichaEdificio() {
   const { data: empresas } = useSubempresas();
   const saude = useSaudeDosEdificios(id ? [id] : []).porEdificio.get(id ?? "");
   const [parametros, setParametros] = useSearchParams();
-  const vista = VISTAS.find((v) => v === parametros.get("ver")) ?? "3d";
+  // sem um pedido no endereço, abre no 3D se já houver planta; um relvado vazio não diz nada a ninguém
+  const pedida = VISTAS.find((v) => v === parametros.get("ver")) ?? (parametros.get("ativo") ? "3d" : undefined), planta = usePlantaEdificio(pedida ? undefined : id);
+  const vista = pedida ?? (planta.isLoading ? "" : planta.data?.versao != null ? "3d" : "servico");
   const [filtro, setFiltro] = useState<TipoAtivo | "todos">("todos");
   const [pesquisa, setPesquisa] = useState("");
   const [aberto, setAberto] = useState<Ativo | "novo" | null>(null);
@@ -64,7 +69,7 @@ export function FichaEdificio() {
 
   const mudarVista = (v: string) => {
     const novos = new URLSearchParams(parametros);
-    if (v === "3d") novos.delete("ver"); else novos.set("ver", v);
+    novos.set("ver", v);
     setParametros(novos, { replace: true });
   };
   const verNo3d = (ativoId: string) => { setNo3d(ativoId); mudarVista("3d"); };
@@ -110,7 +115,14 @@ export function FichaEdificio() {
 
       {aOrdenar ? <DarOrdem edificio={edificio} ativo={(ativos ?? []).find((a) => a.id === aOrdenar.ativoId) ?? null} abertas={abertas.data ?? []} porVer={!!abertas.error} fechar={() => setAOrdenar(null)} /> : null}
       <Tabs value={vista} onValueChange={mudarVista}>
-        <Separadores valor={vista} itens={[{ v: "3d", t: "Em 3D" }, { v: "ativos", t: "Ativos" }, { v: "saude", t: "Saúde" }]} />
+        <Separadores valor={vista} itens={[{ v: "servico", t: "Serviço" }, { v: "3d", t: "Em 3D" }, { v: "ativos", t: "Ativos" }, { v: "saude", t: "Saúde" }]} />
+
+        {vista ? null : <div className="mt-5"><Carregando /></div>}
+        <TabsContent value="servico" className="mt-5 space-y-8">
+          {abertas.data?.length ? <AgoraAqui tarefas={abertas.data} erro={null} aoVerNo3d={verNo3d} aoDarOrdem={podeEditar ? () => setAOrdenar({ ativoId: null }) : undefined} /> : null}
+          <ServicoDoEdificio edificio={edificio} cliente={cliente?.nome ?? ""} ativos={ativos ?? []} nomeEmpresa={nomeEmpresa} ehMae={ehMae} aoVerAtivos={() => mudarVista("ativos")}
+            acao={podeEditar ? <BotaoSecundario asChild><Link to={`/bmg/clientes/${edificio.cliente_id}?sep=contratos`}>Ver a avença do cliente</Link></BotaoSecundario> : undefined} />
+        </TabsContent>
 
         <TabsContent value="3d" forceMount hidden={vista !== "3d"} className="mt-5 space-y-6">
           <AgoraAqui tarefas={abertas.data ?? []} aLer={abertas.isLoading} erro={abertas.error} aoVerNo3d={setNo3d} aoDarOrdem={podeEditar ? () => setAOrdenar({ ativoId: null }) : undefined} />
@@ -152,7 +164,7 @@ export function FichaEdificio() {
                             <span className="min-w-0 flex-1">
                               <span className="block break-words text-base font-bold leading-snug">{a.nome}</span>
                               <span className="block truncate text-sm text-muted-foreground">{[a.espaco_id ? nomeEspaco.get(a.espaco_id) : null, a.area_m2 ? `${a.area_m2.toLocaleString("pt-PT")} m²` : null, empresa].filter(Boolean).join(" · ") || a.codigo}</span>
-                              {a.estado !== "ok" ? <span className="mt-1.5 block"><Chip tom={TOM_ESTADO[a.estado]}>{NOME_ESTADO[a.estado]}</Chip></span> : null}
+                              {a.estado !== "ok" || porConfirmar(a) ? <span className="mt-1.5 flex flex-wrap gap-1.5">{a.estado !== "ok" ? <Chip tom={TOM_ESTADO[a.estado]}>{NOME_ESTADO[a.estado]}</Chip> : null}{porConfirmar(a) ? <Chip tom="aviso">Por confirmar</Chip> : null}</span> : null}
                             </span>
                           </button>
                           <button type="button" onClick={() => verNo3d(a.id)} aria-label={`Ver ${a.nome} no 3D`} title="Ver no 3D" className="bms-mola grid h-11 w-11 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-secondary hover:text-secondary-foreground">

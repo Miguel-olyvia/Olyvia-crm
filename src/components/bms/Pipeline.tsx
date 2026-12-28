@@ -218,7 +218,7 @@ function ListaNegocios({ passo, itens, vazio, nomeCliente, podeEditar, seguinte,
             {n.cliente_id ? (
               <p className="-mt-1 flex gap-2 text-sm font-bold text-primary">
                 <Link to={`/bmg/clientes/${n.cliente_id}`} aria-label={`Cliente: ${quem ?? n.titulo}`} className="bms-mola flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full hover:bg-secondary"><UserRound className="h-4 w-4 shrink-0" aria-hidden="true" />Cliente</Link>
-                {n.edificio_id ? <Link to={`/bmg/edificios/${n.edificio_id}`} aria-label={`3D do edifício: ${n.titulo}`} className="bms-mola flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full hover:bg-secondary"><Box className="h-4 w-4 shrink-0" aria-hidden="true" />3D</Link> : null}
+                {n.edificio_id ? <Link to={`/bmg/edificios/${n.edificio_id}?ver=3d`} aria-label={`3D do edifício: ${n.titulo}`} className="bms-mola flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full hover:bg-secondary"><Box className="h-4 w-4 shrink-0" aria-hidden="true" />3D</Link> : null}
               </p>
             ) : null}
           </li>

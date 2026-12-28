@@ -116,7 +116,7 @@ function OQueHa({ negocio: n, edificioId, fechar, voltar, orcamentar, trocar }: 
             <Caminho Icone={ClipboardList} tom="pessego" titulo="Lista rápida" texto="Áreas, equipamentos e postos de front desk." onClick={() => setLista(true)} />
           </div>
           {/* com um desenho a meio, mudar de página perdia-o */}
-          {desenho.fita ? null : <BotaoSecundario asChild className="w-full"><Link to={`/bmg/edificios/${edificioId}`}><Hammer className="h-4 w-4" aria-hidden="true" />Abrir o edifício e construir à mão</Link></BotaoSecundario>}
+          {desenho.fita ? null : <BotaoSecundario asChild className="w-full"><Link to={`/bmg/edificios/${edificioId}?ver=3d`}><Hammer className="h-4 w-4" aria-hidden="true" />Abrir o edifício e construir à mão</Link></BotaoSecundario>}
           {podeTrocar && !desenho.fita ? <BotaoLigeiro type="button" onClick={trocar} className="w-full">É outro edifício</BotaoLigeiro> : null}
         </JanelaForm>
       )}

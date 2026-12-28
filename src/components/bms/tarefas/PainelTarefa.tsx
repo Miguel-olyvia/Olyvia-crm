@@ -67,7 +67,7 @@ function Detalhe({ tarefa, fechar }: { tarefa: Tarefa; fechar: () => void }) {
       ) : null}
       <AvisoLeitura erro={nomes.erro} texto="Faltam nomes de clientes, edifícios ou ativos." />
       <DadosTarefa tarefa={tarefa} nomes={nomes} />
-      <BotaoSecundario asChild className="w-full"><Link to={`/bmg/edificios/${tarefa.edificio_id}${tarefa.ativo_id ? `?ativo=${tarefa.ativo_id}` : ""}`}><Box className="h-4 w-4" aria-hidden="true" />Ver no edifício em 3D</Link></BotaoSecundario>
+      <BotaoSecundario asChild className="w-full"><Link to={`/bmg/edificios/${tarefa.edificio_id}?ver=3d${tarefa.ativo_id ? `&ativo=${tarefa.ativo_id}` : ""}`}><Box className="h-4 w-4" aria-hidden="true" />Ver no edifício em 3D</Link></BotaoSecundario>
       {editavel ? (
         <>
           <AtribuirTecnico tarefa={tarefa} fechar={fechar} escritas={escritas} />
