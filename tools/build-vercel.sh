@@ -22,7 +22,10 @@ set -euo pipefail
 
 # ── 1. O CRM ────────────────────────────────────────────────────────────
 # A aplicacao principal. Se esta falhar, nao ha deploy — e assim tem de ser.
-npm run build
+# O limite de 6 GB obriga o node a limpar a memoria mais cedo. Sem ele, a maquina
+# de 8 GB do Vercel ficava cheia e matava o build (saida 137, a 28/12/2026).
+# Medido nesse dia: pico de 6,6 GB sem este limite, 5,7 GB com ele.
+NODE_OPTIONS="--max-old-space-size=6144" npm run build
 
 # ── 2. duc-app ──────────────────────────────────────────────────────────
 npm --prefix duc-app install --prefer-offline --no-audit --no-fund
