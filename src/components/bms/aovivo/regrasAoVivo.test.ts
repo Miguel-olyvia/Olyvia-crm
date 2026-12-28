@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Edificio } from "@/lib/bms/tipos";
 import type { DadosLista, TarefaLista } from "../clientes/regrasLista";
 import { coresDaHora, estiloDoMapa, mistura, pinturas, roda } from "./estiloMapa";
-import { DIA, caixaDe, comecoDoDia, concelhos, contasDoMinuto, cp7DaMorada, diaParaMostrar, diasComTrabalho, diasInteiros, edificiosCuidados, emPortugal, espalhar, estadoDosLugares, fraseDoMinuto, horaDoMinuto, momento, ondaDoDia, pontosEnganados, trabalhosDoDia, vizinhos } from "./regrasAoVivo";
+import { DIA, caixaDe, comecoDoDia, codigoDaMesmaRua, concelhos, contasDoMinuto, cp7DaMorada, diaParaMostrar, diasComTrabalho, diasInteiros, edificiosCuidados, emPortugal, espalhar, estadoDosLugares, fraseDoMinuto, horaDoMinuto, momento, ondaDoDia, pontosEnganados, trabalhosDoDia, vizinhos } from "./regrasAoVivo";
 
 const t = (x: Partial<TarefaLista>): TarefaLista => ({ id: "t", cliente_id: "c", edificio_id: "e", servico: "limpeza", titulo: "Limpeza", inicio_previsto: "2027-01-04T08:00:00Z", duracao_min: 60, estado: "atribuida", tecnico_nome: null, checkin_em: null, checkout_em: null, ...x }) as TarefaLista;
 const um = (x: Partial<TarefaLista>, dia = "2027-01-04") => trabalhosDoDia([t(x)], dia)[0]!;
@@ -79,7 +79,7 @@ describe("os lugares", () => {
   });
   it("faz a caixa e os atalhos", () => {
     expect(caixaDe([])).toBeNull(); expect(caixaDe([{ lat: 1, lng: 2 }, { lat: 3, lng: -1 }])).toEqual({ o: -1, e: 2, s: 1, n: 3 });
-    const c = (concelho: string) => ({ lat: 0, lng: 0, concelho, certo: true }); expect(concelhos([c("Oeiras"), c("Lisboa"), c("Lisboa"), c("")])).toEqual([{ nome: "Lisboa", n: 2 }, { nome: "Oeiras", n: 1 }]);
+    const c = (concelho: string) => ({ lat: 0, lng: 0, concelho, precisao: "porta" as const }); expect(concelhos([c("Oeiras"), c("Lisboa"), c("Lisboa"), c("")])).toEqual([{ nome: "Lisboa", n: 2 }, { nome: "Oeiras", n: 1 }]);
   });
 });
 
@@ -89,4 +89,9 @@ describe("as cores", () => {
     const ids = new Set(estiloDoMapa(coresDaHora(600)).layers.map((l) => l.id)); for (const [id, , cor] of pinturas(coresDaHora(600))) { expect(ids).toContain(id); expect(cor).toMatch(/^#[0-9a-f]{6}$/i); }
     const r = roda(-9.14, 38.7, 50); expect(r[0]).toEqual(r.at(-1));
   });
+});
+
+describe("o código postal é da rua que está na morada?", () => {
+  it.each([["Rua Luís de Camões", "Rua Luis de Camões, nº 1"], ["Avenida Capitão Salgueiro Maia", "Av. Cap. Salgueiro Maia 1 A"], ["Rua Doutor José Joaquim de Almeida", "Rua Dr. José Joaquim de Almeda N 1"], ["Avenida Doutor Antunes Guimarães", "AVENIDA ANTUNES GUIMARÃES N 1"], ["Rua do Mar da China", "R. Mar da China 5"], ["", "Lugar da Serra"]])("sim: %s", (rua, morada) => expect(codigoDaMesmaRua(rua, morada)).toBe(true));
+  it.each([["Largo Doutor António Viana", "Av. da Liberdade 1, 1000-001 Lisboa"], ["Rua de Santa Filomena", "Rua Virgilo Correia, 1"], ["Praça das Águas Livres", "Av. da Liberdade 1"], ["Rua Cândido de Figueiredo", "rua latino coelho numero 1"], ["Avenida do Uruguai", "RUA DA VENEZUELA 1"]])("não: %s", (rua, morada) => expect(codigoDaMesmaRua(rua, morada)).toBe(false));
 });

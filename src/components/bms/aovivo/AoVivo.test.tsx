@@ -11,7 +11,7 @@ vi.mock("./MapaVivo", () => ({ default: forwardRef<unknown, { aoAbrir: () => voi
 import { AoVivo } from "./AoVivo";
 
 const CLIENTES = [{ id: "c1", nome: "Atlas" }, { id: "c2", nome: "Boreal" }], EDIFICIOS = [{ id: "e1", cliente_id: "c1", nome: "Torre Atlas", morada: "Rua Um, 1000-001" }, { id: "e2", cliente_id: "c2", nome: "Casa Boreal", morada: "Rua Dois, 2780-272" }, { id: "e3", cliente_id: "c2", nome: "Sem Morada", morada: null }];
-const LUGARES = { lugares: new Map([["e1", { lat: 38.73, lng: -9.13, concelho: "Lisboa", certo: false }], ["e2", { lat: 38.69, lng: -9.31, concelho: "Oeiras", certo: true }]]), semLugar: [EDIFICIOS[2]], aProcurar: 0, falhou: 0, repetir: () => {} };
+const LUGARES = { lugares: new Map([["e1", { lat: 38.73, lng: -9.13, concelho: "Lisboa", precisao: "rua" }], ["e2", { lat: 38.69, lng: -9.31, concelho: "Oeiras", precisao: "porta" }]]), semLugar: [EDIFICIOS[2]], aProcurar: 0, falhou: 0, repetir: () => {} };
 const k = (id: string, cliente_id: string) => ({ id, cliente_id, titulo: "Avença", estado: "ativo", data_inicio: "2027-01-01", data_fim: null, tem_avenca: false, valor_avenca: null, periodicidade_pagamento: null });
 const tarefa = (x: object) => ({ id: "t1", cliente_id: "c1", edificio_id: "e1", servico: "limpeza", titulo: "Limpeza da receção", inicio_previsto: "2027-01-04T08:00:00Z", duracao_min: 120, estado: "em_curso", tecnico_nome: "Ana Um", checkin_em: "2027-01-04T08:05:00Z", checkout_em: null, ...x });
 const DADOS = () => ({ contratos: [k("k1", "c1"), k("k2", "c2")], rotinas: [{ id: "r", contrato_id: "k2", edificio_id: "e3", servico: "concierge", nome: "Portaria", frequencia: "diaria", dias_semana: null, hora_inicio: null }], tarefas: f.tarefas, pedidos: [], faturas: null });
@@ -39,26 +39,36 @@ describe("Ao vivo", () => {
   });
   it("tocar num edifício abre o cartão dele, e «Voltar» devolve a lista", async () => {
     await abrir(); act(() => f.tocar!("e1"));
-    expect(screen.getByRole("heading", { name: "Torre Atlas" })).toBeInTheDocument(); expect(screen.getByText(/pela rua, não pela porta/)).toBeInTheDocument(); expect(screen.getByRole("link", { name: "Entrar no edifício" })).toHaveAttribute("href", "/bmg/edificios/e1"); expect(f.camara).toContainEqual(["voar", "e1"]);
+    expect(screen.getByRole("heading", { name: "Atlas" })).toBeInTheDocument(); expect(screen.getByText(/pela rua, não pela porta/)).toBeInTheDocument(); expect(screen.getByRole("link", { name: "Entrar no edifício" })).toHaveAttribute("href", "/bmg/edificios/e1"); expect(f.camara).toContainEqual(["voar", "e1"]);
     fireEvent.click(screen.getByRole("button", { name: "Voltar" })); expect(screen.getByRole("region", { name: "A decorrer" })).toBeInTheDocument();
   });
-  it("a apresentar esconde os nomes dos outros clientes, e só mostra os do escolhido", async () => {
+  it("a apresentar um cliente só se vê o que é dele", async () => {
     await abrir("/bmg/clientes?de=c1");
     fireEvent.click(screen.getByRole("button", { name: "Apresentar" }));
     expect(screen.getAllByText("Torre Atlas").length).toBeGreaterThan(0); expect(screen.queryByRole("combobox")).toBeNull(); expect(document.body).not.toHaveTextContent("Boreal");
     fireEvent.click(screen.getAllByRole("button", { name: "Voltar" })[0]!); expect(screen.getByRole("combobox")).toHaveValue("c1");
   });
-  it("sem cliente escolhido, a apresentar não se lê nome, tarefa nem técnico", async () => {
+  it("sem cliente escolhido, a apresentar diz o nome do cliente, mas não a morada, a tarefa nem o técnico", async () => {
     await abrir(); fireEvent.click(screen.getByRole("button", { name: "Apresentar" }));
-    for (const x of ["Atlas", "Boreal", "Limpeza da receção", "Ana Um"]) expect(document.body).not.toHaveTextContent(x);
-    expect(screen.getByText("Edifício em Lisboa")).toBeInTheDocument(); act(() => f.tocar!("e1")); expect(screen.queryByText("Atlas")).toBeNull(); expect(document.body).not.toHaveTextContent("Rua Um"); expect(screen.queryByRole("link", { name: "Entrar no edifício" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Mostrar os nomes dos clientes" })); expect(screen.getAllByText("Torre Atlas").length).toBeGreaterThan(0);
+    expect(screen.getByText("Atlas")).toBeInTheDocument(); expect(screen.getByText("Torre Atlas")).toBeInTheDocument(); expect(document.body).not.toHaveTextContent("Edifício em");
+    act(() => f.tocar!("e1")); expect(screen.getByRole("heading", { name: "Atlas" })).toBeInTheDocument();
+    for (const x of ["Limpeza da receção", "Ana Um", "Rua Um"]) expect(document.body).not.toHaveTextContent(x);
+    expect(screen.queryByRole("link", { name: "Entrar no edifício" })).toBeNull();
+  });
+  it("com o olho fechado nem os nomes se leem", async () => {
+    await abrir(); fireEvent.click(screen.getByRole("button", { name: "Apresentar" })); fireEvent.click(screen.getByRole("button", { name: "Esconder os nomes dos clientes" }));
+    expect(screen.getByText("Edifício em Lisboa")).toBeInTheDocument(); for (const x of ["Atlas", "Boreal"]) expect(document.body).not.toHaveTextContent(x);
+  });
+  it("o ritmo do dia muda-se e fica para a próxima vez", async () => {
+    localStorage.clear(); await abrir(); expect(screen.getByRole("radio", { name: "Devagar" })).toHaveAttribute("aria-checked", "true");
+    fireEvent.click(screen.getByRole("radio", { name: "Muito devagar" })); expect(screen.getByRole("radio", { name: "Muito devagar" })).toHaveAttribute("aria-checked", "true"); expect(localStorage.getItem("bms-ritmo-do-dia")).toBe("3"); localStorage.clear();
   });
   it("apresenta fora da aplicação, sem nomes de ruas, e só «Voltar» acaba com isso", async () => {
     const raiz = document.createElement("div"); raiz.id = "root"; document.body.appendChild(raiz);
     render(<MemoryRouter initialEntries={["/bmg/clientes"]}><AoVivo aoVerLista={() => {}} /></MemoryRouter>, { container: raiz }); await screen.findByTestId("mapa");
     expect(raiz).toContainElement(screen.getByTestId("mapa")); fireEvent.click(screen.getByRole("button", { name: "Apresentar" }));
-    expect(raiz).not.toContainElement(screen.getByTestId("mapa")); expect(raiz.style.visibility).toBe("hidden"); expect(f.discreto).toBe(true); expect(screen.getByRole("button", { name: "Voltar" })).toHaveFocus();
+    expect(raiz).not.toContainElement(screen.getByTestId("mapa")); expect(raiz.style.visibility).toBe("hidden"); expect(screen.getByRole("button", { name: "Voltar" })).toHaveFocus(); expect(f.discreto).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Esconder os nomes dos clientes" })); expect(f.discreto).toBe(true);
     fireEvent.keyDown(document, { key: "Escape" }); expect(document.body).not.toHaveTextContent("Torre Atlas");
     fireEvent.click(screen.getByRole("button", { name: "Voltar" })); expect(raiz).toContainElement(screen.getByTestId("mapa")); expect(raiz.style.visibility).toBe(""); expect(f.discreto).toBe(false);
   });

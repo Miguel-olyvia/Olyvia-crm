@@ -1,5 +1,6 @@
 // «Ao vivo» (28/12/2026): a vista à frente da lista de clientes, para mostrar a quem nos visita. O mapa com todos os edifícios que cuidamos,
-// o dia a correr de manhã à noite e o que se passa em cada sítio. Em «Apresentar» fica em ecrã inteiro e os nomes dos outros clientes escondem-se.
+// o dia a correr de manhã à noite e o que se passa em cada sítio. Em «Apresentar» fica em ecrã inteiro, com o nome
+// dos clientes (28/12, o Rúben: «dizer mesmo o nome do cliente») mas sem moradas, técnicos nem o que lá se faz. O olho esconde também os nomes.
 import { Component, Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link, useSearchParams } from "react-router-dom";
@@ -17,11 +18,13 @@ import { diaLisboa, diaPorExtenso, minutosLisboa, nomeDiaSemana } from "../taref
 import { coresDaHora } from "./estiloMapa";
 import { LinhaDoDia } from "./LinhaDoDia";
 import type { AspetoPonto, ComandosMapa } from "./MapaVivo";
-import { COR_SERVICO, DIA, NOME_CURTO, SERVICOS_VIVOS, comecoDoDia, concelhos, contasDoMinuto, cp7DaMorada, diaParaMostrar, diasComTrabalho, diasInteiros, ehPlano, edificiosCuidados, espalhar, estadoDosLugares, fraseDoMinuto, horaDoMinuto, momento, ondaDoDia, trabalhosDoDia, vizinhos, type Momento, type Trabalho } from "./regrasAoVivo";
+import { COR_SERVICO, DIA, DITO_PRECISAO, NOME_CURTO, SERVICOS_VIVOS, comecoDoDia, concelhos, contasDoMinuto, cp7DaMorada, diaParaMostrar, diasComTrabalho, diasInteiros, ehPlano, edificiosCuidados, espalhar, estadoDosLugares, fraseDoMinuto, horaDoMinuto, momento, ondaDoDia, trabalhosDoDia, vizinhos, type Lugar, type Momento, type Trabalho } from "./regrasAoVivo";
 
 const MapaVivo = lazy(() => import("./MapaVivo"));
-/** Um dia inteiro a correr leva pouco mais de um minuto. */
-const MINUTOS_POR_SEGUNDO = 20;
+/** O ritmo do dia a correr, em minutos do dia por segundo: do mais lento (8 minutos o dia todo) ao mais rápido (um minuto). */
+const RITMOS = [{ v: 3, t: "¼×", dito: "Muito devagar" }, { v: 6, t: "½×", dito: "Devagar" }, { v: 12, t: "1×", dito: "Normal" }, { v: 24, t: "2×", dito: "Depressa" }] as const;
+const CHAVE_RITMO = "bms-ritmo-do-dia";
+const lerRitmo = (): number => { try { const v = Number(localStorage.getItem(CHAVE_RITMO)); return RITMOS.some((r) => r.v === v) ? v : 6; } catch { return 6; } };
 const CINZA = "#9AA0C2", FEITO = "#5F7CF7";
 const contar = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 const DITO: Record<Momento, string> = { agora: "A decorrer", marcado: "À espera do check-in", depois: "A seguir", feito: "Feito", porConfirmar: "Por confirmar" };
@@ -36,7 +39,7 @@ export function AoVivo({ aoVerLista }: { aoVerLista: () => void }) {
   const clientes = useClientes(), edificios = useEdificios(), lista = useListaClientes(), agora = useAgora(15_000), largo = useLargo();
   const [sp, setSp] = useSearchParams(), hoje = diaLisboa(agora), deQuem = sp.get("de") ?? "";
   const mudar = useCallback((k: string, v: string) => setSp((a) => { const n = new URLSearchParams(a); if (v) n.set(k, v); else n.delete(k); return n; }, { replace: true }), [setSp]);
-  const [apresenta, setApresenta] = useState(false), [esconde, setEsconde] = useState(true), [escolhido, setEscolhido] = useState<string | null>(null), [sobre, setSobre] = useState<string | null>(null), [verFalta, setVerFalta] = useState(false), [falha, setFalha] = useState<"mapa" | "ruas" | null>(null), [aberto, setAberto] = useState(false);
+  const [apresenta, setApresenta] = useState(false), [esconde, setEsconde] = useState(false), [ritmo, setRitmo] = useState(lerRitmo), [escolhido, setEscolhido] = useState<string | null>(null), [sobre, setSobre] = useState<string | null>(null), [verFalta, setVerFalta] = useState(false), [falha, setFalha] = useState<"mapa" | "ruas" | null>(null), [aberto, setAberto] = useState(false);
   const mapa = useRef<ComandosMapa>(null), topo = useRef<HTMLElement>(null), comandos = useRef<HTMLDivElement>(null), voltar = useRef<HTMLButtonElement>(null);
   // a vista vive sempre no mesmo elemento: a apresentar muda-se para fora da aplicação (menu, avisos e conversas ficam de fora), sem refazer o mapa
   const [casa0] = useState(() => document.createElement("div")), lugar = useRef<HTMLDivElement>(null);
@@ -48,7 +51,7 @@ export function AoVivo({ aoVerLista }: { aoVerLista: () => void }) {
   const { lugares, semLugar, aProcurar, falhou, repetir } = useLugares(cuidados);
   const casa = useMemo(() => new Map((cuidados ?? []).map((e) => [e.id, e])), [cuidados]);
   const doCliente = useMemo(() => new Set((cuidados ?? []).filter((e) => !deQuem || e.cliente_id === deQuem).map((e) => e.id)), [cuidados, deQuem]);
-  const pontos = useMemo(() => espalhar([...lugares].filter(([id]) => !(apresenta && esconde && deQuem) || doCliente.has(id)).map(([id, l]) => ({ id, lat: l.lat, lng: l.lng }))), [lugares, apresenta, esconde, deQuem, doCliente]);
+  const pontos = useMemo(() => espalhar([...lugares].filter(([id]) => !(apresenta && deQuem) || doCliente.has(id)).map(([id, l]) => ({ id, lat: l.lat, lng: l.lng }))), [lugares, apresenta, deQuem, doCliente]);
   const zonas = useMemo(() => concelhos([...lugares].filter(([id]) => doCliente.has(id)).map(([, l]) => l)), [lugares, doCliente]);
   const osClientes = useMemo(() => [...new Set((cuidados ?? []).map((e) => e.cliente_id))].map((id) => ({ id, nome: nomeCliente.get(id) ?? "" })).sort((a, b) => a.nome.localeCompare(b.nome, "pt")), [cuidados, nomeCliente]);
 
@@ -65,14 +68,15 @@ export function AoVivo({ aoVerLista }: { aoVerLista: () => void }) {
     if (!corre) return;
     let f = 0, antes = performance.now(), dito = -1;
     const passo = (t: number) => {
-      exato.current += Math.min(0.25, (t - antes) / 1000) * MINUTOS_POR_SEGUNDO; antes = t;
+      exato.current += Math.min(0.25, (t - antes) / 1000) * ritmo; antes = t;
       if (exato.current >= DIA - 1) { if (!apresenta) { setMinuto(DIA - 1); setCorre(false); return; } exato.current = comecoDoDia(todos); }
-      const q = Math.floor(exato.current / 2) * 2; if (q !== dito) { dito = q; setMinuto(q); }
+      const salto = ritmo > 6 ? 2 : 1, q = Math.floor(exato.current / salto) * salto; if (q !== dito) { dito = q; setMinuto(q); }
       f = requestAnimationFrame(passo);
     };
     f = requestAnimationFrame(passo);
     return () => cancelAnimationFrame(f);
-  }, [corre, apresenta, todos]);
+  }, [corre, apresenta, todos, ritmo]);
+  const mudarRitmo = (v: number) => { setRitmo(v); try { localStorage.setItem(CHAVE_RITMO, String(v)); } catch { /* sem permissão: fica só até sair */ } };
   const tocar = () => { if (corre) { setCorre(false); return; } if (m >= DIA - 2) ir(comecoDoDia(todos)); else exato.current = m; setCorre(true); };
   const mudarDia = (d: string) => { setCorre(false); setMinuto(null); mudar("dia", d === diaParaMostrar(dias, hoje) ? "" : d); };
 
@@ -93,9 +97,12 @@ export function AoVivo({ aoVerLista }: { aoVerLista: () => void }) {
     return r;
   }, [assinatura, casa, doCliente]);
 
-  // ---------------------------------------------------------------- os nomes: a apresentar, só os do cliente que se escolheu
+  // ---------------------------------------------------------------- os nomes: o do cliente e, por baixo, o do edifício quando é outro
+  /** A apresentar, do que é dos outros clientes não se mostra morada, técnico nem tarefa: só o nome (e nem esse, com o olho fechado). */
+  const reservado = useCallback((e: Edificio) => apresenta && e.cliente_id !== deQuem, [apresenta, deQuem]);
   const tapado = useCallback((e: Edificio) => apresenta && esconde && e.cliente_id !== deQuem, [apresenta, esconde, deQuem]);
-  const nome = useCallback((id: string) => { const e = casa.get(id); if (!e) return ""; return tapado(e) ? (lugares.get(id)?.concelho ? `Edifício em ${lugares.get(id)!.concelho}` : "Edifício de um cliente") : e.nome; }, [casa, tapado, lugares]);
+  const nome = useCallback((id: string) => { const e = casa.get(id); if (!e) return ""; return tapado(e) ? (lugares.get(id)?.concelho ? `Edifício em ${lugares.get(id)!.concelho}` : "Edifício de um cliente") : nomeCliente.get(e.cliente_id) || e.nome; }, [casa, tapado, lugares, nomeCliente]);
+  const qual = useCallback((id: string) => { const e = casa.get(id); return e && !tapado(e) ? outroNome(nomeCliente.get(e.cliente_id), e.nome) : null; }, [casa, tapado, nomeCliente]);
   const noPainel = useMemo(() => {
     const l = trabalhos.map((t) => ({ t, x: momento(t, m, relogio) })), la = l.filter((y) => y.x === "agora").sort((a, b) => b.t.ini - a.t.ini);
     return { la, espera: l.filter((y) => y.x === "marcado"), depois: l.filter((y) => y.x === "depois").slice(0, 6) };
@@ -119,7 +126,7 @@ export function AoVivo({ aoVerLista }: { aoVerLista: () => void }) {
 
   // ---------------------------------------------------------------- apresentar
   const sair = () => setApresenta(false);
-  const comecar = () => { setApresenta(true); setEsconde(true); setVerFalta(false); setEscolhido(null); if (todos.length && !aoVivo && !calmo()) { ir(comecoDoDia(todos)); setCorre(true); } };
+  const comecar = () => { setApresenta(true); setEsconde(false); setVerFalta(false); setEscolhido(null); if (todos.length && !aoVivo && !calmo()) { ir(comecoDoDia(todos)); setCorre(true); } };
   // o ecrã muda de tamanho ao entrar e ao sair: só depois disso é que a câmara se volta a pôr
   const camara = useRef(() => {}); camara.current = () => { if (!escolhido) mapa.current?.enquadrar(naZona(principal), apresenta); };
   const jaApresentou = useRef(false);
@@ -140,8 +147,8 @@ export function AoVivo({ aoVerLista }: { aoVerLista: () => void }) {
   const etiquetas = useMemo(() => {
     const l = new Set<string>(); if (escolhido) l.add(escolhido); if (sobre) l.add(sobre);
     if (deQuem && visiveis.length <= 12) for (const id of visiveis) l.add(id);
-    return [...l].filter((id) => casa.has(id)).map((id) => ({ id, conteudo: <NoMapa nome={nome(id)} semente={id} grande={id === escolhido} vivo={aspetos.get(id)?.vivo ?? false} altura={aspetos.get(id)?.altura ?? 0} /> }));
-  }, [escolhido, sobre, deQuem, visiveis, casa, nome, aspetos]);
+    return [...l].filter((id) => casa.has(id)).map((id) => ({ id, conteudo: <NoMapa nome={deQuem ? qual(id) ?? nome(id) : nome(id)} semente={id} grande={id === escolhido} vivo={aspetos.get(id)?.vivo ?? false} altura={aspetos.get(id)?.altura ?? 0} /> }));
+  }, [escolhido, sobre, deQuem, visiveis, casa, nome, qual, aspetos]);
 
   const erro = lista.error ?? edificios.error ?? clientes.error;
   // uma leitura que falha a meio não deita o mapa abaixo: fica o que já se tinha, com o aviso
@@ -163,15 +170,15 @@ export function AoVivo({ aoVerLista }: { aoVerLista: () => void }) {
     </div>
   );
   const painel = oEscolhido ? (
-    <CartaoEdificio e={oEscolhido} nome={nome(oEscolhido.id)} tapado={tapado(oEscolhido)} cliente={nomeCliente.get(oEscolhido.cliente_id) ?? ""} certo={lugares.get(oEscolhido.id)?.certo ?? false} trabalhos={todos.filter((t) => t.edificio === oEscolhido.id)} m={m} relogio={relogio} aoVoltar={tirar} apresenta={apresenta} />
+    <CartaoEdificio e={oEscolhido} nome={nome(oEscolhido.id)} qual={qual(oEscolhido.id)} reservado={reservado(oEscolhido)} lugar={lugares.get(oEscolhido.id)} trabalhos={todos.filter((t) => t.edificio === oEscolhido.id)} m={m} relogio={relogio} aoVoltar={tirar} />
   ) : verFalta ? (
-    <div className="space-y-3"><button type="button" onClick={() => setVerFalta(false)} className="bms-mola inline-flex min-h-11 items-center gap-2 rounded-full pr-4 text-[15px] font-bold text-primary"><ArrowLeft className="h-5 w-5" aria-hidden="true" />Voltar</button><h2 className="text-xl font-semibold">Sem lugar no mapa</h2><p className="text-[15px] text-muted-foreground">Precisam da morada com o código postal completo. Abre o edifício, corrige-a e ele aparece aqui.</p>
-      <ul className="space-y-1">{semLugar.map((e) => <li key={e.id}><Link to={`/bmg/edificios/${e.id}`} className="flex min-h-11 items-center justify-between gap-3 rounded-2xl px-3 py-2 text-[15px] font-semibold hover:bg-muted"><span className="min-w-0 break-words">{e.nome}<span className="block text-sm font-normal text-muted-foreground">{cp7DaMorada(e.morada) ? "Código postal não encontrado" : nomeCliente.get(e.cliente_id)}</span></span><ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" /></Link></li>)}</ul></div>
+    <div className="space-y-3"><button type="button" onClick={() => setVerFalta(false)} className="bms-mola inline-flex min-h-11 items-center gap-2 rounded-full pr-4 text-[15px] font-bold text-primary"><ArrowLeft className="h-5 w-5" aria-hidden="true" />Voltar</button><h2 className="text-xl font-semibold">Sem lugar no mapa</h2><p className="text-[15px] text-muted-foreground">Precisam da morada com o código postal completo e da mesma rua. Abre o edifício, corrige-a e ele aparece aqui.</p>
+      <ul className="space-y-1">{semLugar.map((e) => <li key={e.id}><Link to={`/bmg/edificios/${e.id}`} className="flex min-h-11 items-center justify-between gap-3 rounded-2xl px-3 py-2 text-[15px] font-semibold hover:bg-muted"><span className="min-w-0 break-words">{e.nome}<span className="block text-sm font-normal text-muted-foreground">{!e.morada?.trim() ? "Falta a morada" : cp7DaMorada(e.morada) ? "O código postal não é desta rua" : "Falta o código postal"}</span></span><ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" /></Link></li>)}</ul></div>
   ) : (
     <div className="space-y-5">
-      <Lista titulo={plano ? "Previsto a esta hora" : "A decorrer"} n={noPainel.la.length} vazio={trabalhos.length ? plano ? "Nada previsto a esta hora." : "A esta hora ninguém está em serviço." : "Sem serviços marcados neste dia."}>{noPainel.la.slice(0, 40).map(({ t, x }) => <Item key={t.id} t={t} x={x} m={m} nome={nome(t.edificio)} tapado={tapado(casa.get(t.edificio)!)} aoTocar={() => escolher(t.edificio)} />)}</Lista>
-      {noPainel.espera.length ? <Lista titulo="À espera do check-in" n={noPainel.espera.length}>{noPainel.espera.slice(0, 20).map(({ t, x }) => <Item key={t.id} t={t} x={x} m={m} nome={nome(t.edificio)} tapado={tapado(casa.get(t.edificio)!)} aoTocar={() => escolher(t.edificio)} />)}</Lista> : null}
-      {noPainel.depois.length ? <Lista titulo="A seguir">{noPainel.depois.map(({ t, x }) => <Item key={t.id} t={t} x={x} m={m} nome={nome(t.edificio)} tapado={tapado(casa.get(t.edificio)!)} aoTocar={() => escolher(t.edificio)} />)}</Lista> : null}
+      <Lista titulo={plano ? "Previsto a esta hora" : "A decorrer"} n={noPainel.la.length} vazio={trabalhos.length ? plano ? "Nada previsto a esta hora." : "A esta hora ninguém está em serviço." : "Sem serviços marcados neste dia."}>{noPainel.la.slice(0, 40).map(({ t, x }) => <Item key={t.id} t={t} x={x} m={m} nome={nome(t.edificio)} qual={qual(t.edificio)} reservado={reservado(casa.get(t.edificio)!)} aoTocar={() => escolher(t.edificio)} />)}</Lista>
+      {noPainel.espera.length ? <Lista titulo="À espera do check-in" n={noPainel.espera.length}>{noPainel.espera.slice(0, 20).map(({ t, x }) => <Item key={t.id} t={t} x={x} m={m} nome={nome(t.edificio)} qual={qual(t.edificio)} reservado={reservado(casa.get(t.edificio)!)} aoTocar={() => escolher(t.edificio)} />)}</Lista> : null}
+      {noPainel.depois.length ? <Lista titulo="A seguir">{noPainel.depois.map(({ t, x }) => <Item key={t.id} t={t} x={x} m={m} nome={nome(t.edificio)} qual={qual(t.edificio)} reservado={reservado(casa.get(t.edificio)!)} aoTocar={() => escolher(t.edificio)} />)}</Lista> : null}
     </div>
   );
   const cartaoPainel = <div className={cn("rounded-[1.75rem] p-4 sm:p-5", VIDRO)}>{painel}</div>;
@@ -184,6 +191,7 @@ export function AoVivo({ aoVerLista }: { aoVerLista: () => void }) {
           <span className="min-w-[5.5rem] text-center text-[15px] font-bold" aria-live="polite">{dia === hoje ? "Hoje" : `${nomeDiaSemana(dia).slice(0, 3)}, ${Number(dia.slice(8))}/${Number(dia.slice(5, 7))}`}</span>
           <button type="button" aria-label="Dia seguinte" disabled={!lados.depois} onClick={() => mudarDia(lados.depois!)} className="bms-mola grid h-11 w-11 place-items-center rounded-full disabled:opacity-30"><ChevronRight className="h-5 w-5" aria-hidden="true" /></button>
         </div>
+        <div role="radiogroup" aria-label="Ritmo do dia" className="flex items-center rounded-full bg-muted">{RITMOS.map((r) => <button key={r.v} type="button" role="radio" aria-checked={r.v === ritmo} aria-label={r.dito} title={r.dito} onClick={() => mudarRitmo(r.v)} className={cn("bms-mola grid h-11 min-w-11 place-items-center rounded-full px-1.5 text-[15px] font-bold tabular-nums", r.v === ritmo ? "bg-card text-primary shadow-cartao" : "text-muted-foreground")}>{r.t}</button>)}</div>
         {dia === hoje && !aoVivo ? <button type="button" onClick={() => { setCorre(false); setMinuto(null); }} className="bms-mola inline-flex min-h-11 items-center gap-2 rounded-full bg-muted px-4 text-[15px] font-bold"><Radio className="h-4 w-4 text-emerald-700" aria-hidden="true" />Agora</button> : null}
         <ul aria-label="Cores" className="ml-auto hidden flex-wrap gap-x-4 gap-y-1 text-sm font-semibold sm:flex">{SERVICOS_VIVOS.filter((s) => trabalhos.some((t) => t.servico === s)).map((s) => <li key={s} className="flex items-center gap-1.5"><span className="h-3 w-3 rounded-full" style={{ background: COR_SERVICO[s] }} aria-hidden="true" />{NOME_CURTO[s]}</li>)}</ul>
       </div>
@@ -208,7 +216,7 @@ export function AoVivo({ aoVerLista }: { aoVerLista: () => void }) {
             </div>
             <div className="flex min-h-0 shrink-0 flex-col items-end gap-3">
               <div ref={comandos} className="pointer-events-auto flex shrink-0 flex-col items-end gap-2 lg:flex-row">
-                {apresenta ? <button type="button" onClick={() => setEsconde((v) => !v)} aria-pressed={!esconde} aria-label={esconde ? "Mostrar os nomes dos clientes" : "Esconder os nomes dos clientes"} title={esconde ? "Mostrar os nomes" : "Esconder os nomes"} className={REDONDO}>{esconde ? <EyeOff className="h-5 w-5" aria-hidden="true" /> : <Eye className="h-5 w-5" aria-hidden="true" />}</button> : null}
+                {apresenta && !deQuem ? <button type="button" onClick={() => setEsconde((v) => !v)} aria-pressed={!esconde} aria-label={esconde ? "Mostrar os nomes dos clientes" : "Esconder os nomes dos clientes"} title={esconde ? "Mostrar os nomes" : "Esconder os nomes"} className={REDONDO}>{esconde ? <EyeOff className="h-5 w-5" aria-hidden="true" /> : <Eye className="h-5 w-5" aria-hidden="true" />}</button> : null}
                 {apresenta ? <button ref={voltar} type="button" onClick={sair} aria-label="Voltar" className={cn("bms-mola inline-flex h-12 items-center gap-2 rounded-full px-4 text-[15px] font-bold", VIDRO)}><ArrowLeft className="h-5 w-5" aria-hidden="true" /><span className="hidden sm:inline">Voltar</span></button>
                   : <BotaoPrincipal type="button" onClick={comecar} aria-label="Apresentar" className="h-12 px-4 shadow-cartao"><Presentation className="h-5 w-5" aria-hidden="true" /><span className="hidden sm:inline">Apresentar</span></BotaoPrincipal>}
               </div>
@@ -262,26 +270,28 @@ function Lista({ titulo, n, vazio, children }: { titulo: string; n?: number; vaz
 }
 const feitoAte = (t: Trabalho, m: number) => { const a = t.entrou ?? t.ini, b = t.saiu ?? t.fim; return Math.min(1, Math.max(0.03, (m - a) / Math.max(1, b - a))); };
 const horasDe = (t: Trabalho) => (t.fim - t.ini >= DIA ? "24 horas" : `das ${horaDoMinuto(t.entrou ?? t.ini)} às ${horaDoMinuto(t.saiu ?? t.fim)}`);
-function Item({ t, x, m, nome, tapado, aoTocar }: { t: Trabalho; x: Momento; m: number; nome: string; tapado: boolean; aoTocar: () => void }) {
+const outroNome = (cliente: string | undefined, edificio: string) => (cliente && cliente.trim().toLowerCase() !== edificio.trim().toLowerCase() ? edificio : null);
+function Item({ t, x, m, nome, qual, reservado, aoTocar }: { t: Trabalho; x: Momento; m: number; nome: string; qual: string | null; reservado: boolean; aoTocar: () => void }) {
   const { Icone, tom } = ASPETO_SERVICO[t.servico];
   return (
     <li><button type="button" onClick={aoTocar} className="bms-mola flex min-h-11 w-full items-center gap-3 rounded-2xl p-2 text-left hover:bg-muted">
       <span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-full", TOM[tom], x === "agora" && "bms-bate")}><Icone className="h-[1.125rem] w-[1.125rem]" aria-hidden="true" /></span>
-      <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-bold leading-snug">{nome}</span><span className="flex text-sm text-muted-foreground"><span className="truncate">{tapado ? NOME_CURTO[t.servico] : t.titulo}</span><span className="ml-1 shrink-0">{horasDe(t)}</span></span>
+      <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-bold leading-snug">{nome}</span>{qual ? <span className="block truncate text-sm font-semibold">{qual}</span> : null}<span className="flex text-sm text-muted-foreground"><span className="truncate">{reservado ? NOME_CURTO[t.servico] : t.titulo}</span><span className="ml-1 shrink-0">{horasDe(t)}</span></span>
         {x === "agora" ? <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden="true"><span className="block h-full rounded-full" style={{ width: `${feitoAte(t, m) * 100}%`, background: COR_SERVICO[t.servico] }} /></span> : null}</span>
     </button></li>
   );
 }
-function CartaoEdificio({ e, nome, tapado, cliente, certo, trabalhos, m, relogio, aoVoltar, apresenta }: { e: Edificio; nome: string; tapado: boolean; cliente: string; certo: boolean; trabalhos: readonly Trabalho[]; m: number; relogio: number | null; aoVoltar: () => void; apresenta: boolean }) {
+function CartaoEdificio({ e, nome, qual, reservado, lugar, trabalhos, m, relogio, aoVoltar }: { e: Edificio; nome: string; qual: string | null; reservado: boolean; lugar: Lugar | undefined; trabalhos: readonly Trabalho[]; m: number; relogio: number | null; aoVoltar: () => void }) {
+  const ondeEsta = lugar ? DITO_PRECISAO[lugar.precisao] : "Ainda sem lugar no mapa.";
   return (
     <div className="bms-entra space-y-4">
       <button type="button" onClick={aoVoltar} className="bms-mola inline-flex min-h-11 items-center gap-2 rounded-full pr-4 text-[15px] font-bold text-primary"><ArrowLeft className="h-5 w-5" aria-hidden="true" />Voltar</button>
-      <div className="flex items-end gap-3"><Predio semente={e.id} humor="feliz" className="h-24" /><div className="min-w-0 pb-1"><h2 className="break-words text-xl font-semibold leading-tight">{nome}</h2>{tapado || cliente === nome ? null : <p className="break-words text-[15px] text-muted-foreground">{cliente}</p>}</div></div>
-      {tapado || !e.morada ? null : <p className="text-[15px]">{e.morada}{certo ? null : <span className="block text-sm text-muted-foreground">No mapa está pela rua, não pela porta.</span>}</p>}
+      <div className="flex items-end gap-3"><Predio semente={e.id} humor="feliz" className="h-24" /><div className="min-w-0 pb-1"><h2 className="break-words text-xl font-semibold leading-tight">{nome}</h2>{qual ? <p className="break-words text-[15px] text-muted-foreground">{qual}</p> : null}</div></div>
+      {reservado || !e.morada ? null : <p className="break-words text-[15px]">{e.morada}{ondeEsta ? <span className="block text-sm text-muted-foreground">{ondeEsta}</span> : null}</p>}
       <section aria-label="Serviços deste dia"><h3 className="mb-2 font-semibold">Neste dia</h3>
-        {trabalhos.length ? <ol className="space-y-3">{trabalhos.map((t) => { const x = momento(t, m, relogio), { Icone, tom } = ASPETO_SERVICO[t.servico]; return <li key={t.id} className="flex gap-3"><span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-full", TOM[tom], x === "agora" && "bms-bate")}><Icone className="h-[1.125rem] w-[1.125rem]" aria-hidden="true" /></span><span className="min-w-0 text-[15px] leading-snug"><b className="block break-words">{tapado ? NOME_CURTO[t.servico] : t.titulo}</b><span className="block text-sm text-muted-foreground">{horasDe(t)}{t.tecnico && !tapado ? `, ${t.tecnico}` : ""}</span><span className={cn("block text-sm font-bold", x === "agora" ? "text-[hsl(var(--bms-menta-t))]" : "text-muted-foreground")}>{ditoDe(t, x, m, relogio)}</span></span></li>; })}</ol> : <p className="text-[15px] text-muted-foreground">Sem serviços marcados neste dia.</p>}
+        {trabalhos.length ? <ol className="space-y-3">{trabalhos.map((t) => { const x = momento(t, m, relogio), { Icone, tom } = ASPETO_SERVICO[t.servico]; return <li key={t.id} className="flex gap-3"><span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-full", TOM[tom], x === "agora" && "bms-bate")}><Icone className="h-[1.125rem] w-[1.125rem]" aria-hidden="true" /></span><span className="min-w-0 text-[15px] leading-snug"><b className="block break-words">{reservado ? NOME_CURTO[t.servico] : t.titulo}</b><span className="block text-sm text-muted-foreground">{horasDe(t)}{t.tecnico && !reservado ? `, ${t.tecnico}` : ""}</span><span className={cn("block text-sm font-bold", x === "agora" ? "text-[hsl(var(--bms-menta-t))]" : "text-muted-foreground")}>{ditoDe(t, x, m, relogio)}</span></span></li>; })}</ol> : <p className="text-[15px] text-muted-foreground">Sem serviços marcados neste dia.</p>}
       </section>
-      {apresenta && tapado ? null : <Link to={`/bmg/edificios/${e.id}`} className="bms-mola inline-flex min-h-12 items-center gap-2 rounded-full bg-primary px-5 text-[15px] font-bold text-primary-foreground">Entrar no edifício<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>}
+      {reservado ? null : <Link to={`/bmg/edificios/${e.id}`} className="bms-mola inline-flex min-h-12 items-center gap-2 rounded-full bg-primary px-5 text-[15px] font-bold text-primary-foreground">Entrar no edifício<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>}
     </div>
   );
 }

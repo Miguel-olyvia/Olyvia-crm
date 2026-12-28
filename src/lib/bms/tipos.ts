@@ -91,6 +91,11 @@ export interface Edificio {
   morada: string | null;
   latitude: number | null;
   longitude: number | null;
+  /** 28/12/2026: o lugar conferido só para o mapa «Ao vivo». O check-in não o usa. Falta enquanto o «BMG 26» não correr. */
+  mapa_latitude?: number | null;
+  mapa_longitude?: number | null;
+  mapa_precisao?: "porta" | "rua" | "zona" | null;
+  mapa_concelho?: string | null;
   notas: string | null;
   created_at: string;
 }

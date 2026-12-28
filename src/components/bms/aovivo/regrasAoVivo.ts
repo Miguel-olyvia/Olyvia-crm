@@ -116,7 +116,18 @@ export function fraseDoMinuto(m: number, c: Contas, total: number, plano: boolea
 }
 
 // ---------------------------------------------------------------------------------------------------------------- os lugares
-export interface Lugar { lat: number; lng: number; concelho: string; /** Coordenadas do próprio edifício; senão é o ponto do código postal. */ certo: boolean }
+/** Quão certo é o lugar: na porta (ou no próprio edifício), na rua certa, ou só na zona. */
+export type Precisao = "porta" | "rua" | "zona";
+export interface Lugar { lat: number; lng: number; concelho: string; precisao: Precisao }
+export const DITO_PRECISAO: Record<Precisao, string | null> = { porta: null, rua: "No mapa está pela rua, não pela porta.", zona: "No mapa está pela zona. O sítio exato está por confirmar." };
+const VIAS = new Set("rua avenida av praca largo travessa estrada alameda calcada praceta rotunda caminho beco patio via urbanizacao bairro quinta edificio lote de da do das dos e a o ao aos em dom dona doutor doutora dr dra engenheiro eng professor prof general capitao cap marechal santo santa sao nossa senhora sra sr".split(" "));
+const palavras = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split(/[^a-z0-9]+/).filter((p) => p.length > 1 && !VIAS.has(p));
+/** O código postal é mesmo da rua que está na morada? Há moradas com o código de outra rua, e o mapa punha o edifício no sítio errado.
+ *  Basta metade das palavras da rua (as moradas vêm abreviadas e com gralhas). Sem rua no código postal não há com que comparar. */
+export function codigoDaMesmaRua(rua: string | null | undefined, morada: string | null | undefined): boolean {
+  const r = [...new Set(palavras(rua ?? ""))], m = new Set(palavras(morada ?? ""));
+  return !r.length || r.filter((p) => m.has(p)).length * 2 >= r.length;
+}
 /** O código postal completo escrito na morada. */
 export const cp7DaMorada = (morada: string | null | undefined): string | null => /(?:^|\D)([1-9]\d{3})\s?-\s?(\d{3})(?!\d)/.exec(morada ?? "")?.slice(1, 3).join("-") ?? null;
 /** Portugal, com as ilhas. Um ponto fora daqui é engano. */
