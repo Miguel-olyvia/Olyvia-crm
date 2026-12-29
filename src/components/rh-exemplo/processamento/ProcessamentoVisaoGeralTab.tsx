@@ -77,6 +77,7 @@ import { ResumoPessoaProcessamentoOculto } from "@/components/rh-exemplo/process
 import { AvisosDeDesvios } from "@/components/rh-exemplo/processamento/AvisosDeDesvios";
 import { AvisosDeHorasExtra } from "@/components/rh-exemplo/processamento/AvisosDeHorasExtra";
 import { AvisoSubsidiosPorLer } from "@/components/rh-exemplo/processamento/AvisoSubsidiosPorLer";
+import { AvisoFeriadosEmFalta } from "@/components/rh-exemplo/processamento/AvisoFeriadosEmFalta";
 import { useSubsidiosDoPeriodo } from "@/components/rh-exemplo/processamento/useSubsidiosDoPeriodo";
 import { iniciaisDoNome } from "@/components/rh-exemplo/lib/anexosAdmissao";
 import { AvatarRh } from "@/components/rh-exemplo/visual/AvatarRh";
@@ -629,6 +630,7 @@ export function ProcessamentoVisaoGeralTab() {
             </p>
           )}
           {!periodoFechado && <AvisoSubsidiosPorLer estado={subsidiosLeitura} />}
+          {!periodoFechado && <AvisoFeriadosEmFalta de={intervalo.de} ate={intervalo.ate} />}
           {!periodoFechado && <AvisosDeDesvios diasPorValidar={diasPorValidar} pessoasSemDesvios={pessoasSemDesvios} />}
           {!periodoFechado && (
             <AvisosDeHorasExtra

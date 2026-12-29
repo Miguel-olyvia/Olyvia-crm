@@ -27,6 +27,7 @@ import { SeletorPeriodoFolha, usePeriodoFolhaEscolhido } from "@/components/rh-e
 import { RecolhaDeAssiduidade, useCalculoRealDoMes } from "@/components/rh-exemplo/processamento/useCalculoReal";
 import { AvisosDeDesvios } from "@/components/rh-exemplo/processamento/AvisosDeDesvios";
 import { AvisoSubsidiosPorLer } from "@/components/rh-exemplo/processamento/AvisoSubsidiosPorLer";
+import { AvisoFeriadosEmFalta } from "@/components/rh-exemplo/processamento/AvisoFeriadosEmFalta";
 import { AvisosDeHorasExtra } from "@/components/rh-exemplo/processamento/AvisosDeHorasExtra";
 import { prepararFechoComDesvios, prepararFechoComHorasExtra } from "@/components/rh-exemplo/hooks/horasExtraReal";
 import { argsDoFechoDeHorasExtra, assinaturaDeHorasExtraDoCalculo } from "@/components/rh-exemplo/hooks/horasExtraFechoReal";
@@ -252,6 +253,7 @@ export function ProcessamentoFluxoTab() {
         </p>
       )}
       {!fechado && <AvisoSubsidiosPorLer estado={calculo.subsidiosLeitura} />}
+      {!fechado && <AvisoFeriadosEmFalta de={calculo.intervalo.de} ate={calculo.intervalo.ate} />}
       {incompletas > 0 && (
         <p role="status" className="text-sm text-amber-800 dark:text-amber-300">{t("rhProcReal.aviso.assiduidadeIncompleta", { n: incompletas })}</p>
       )}

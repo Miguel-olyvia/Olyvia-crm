@@ -14,6 +14,8 @@ vi.mock("@/components/bms/rh/avisos/PendentesDoMes", async () => {
   const { useEffect } = await import("react");
   return { PendentesDoMes: ({ aoVer }: { aoVer: (visto: boolean, preciso: boolean) => void }) => { useEffect(() => aoVer(false, false), []); return null; } }; // eslint-disable-line react-hooks/exhaustive-deps
 });
+// Os feriados da empresa tem teste proprio (feriadosEmFalta.test.ts); aqui estao por ler, e o aviso nao aparece.
+vi.mock("@/components/rh-exemplo/hooks/useFeriadosDaOrganizacao", () => ({ useFeriadosDaOrganizacao: () => ({ feriados: { fixos: new Set(), recorrentes: new Set() }, loading: true, erro: false, recusado: false }) }));
 vi.mock("@/hooks/usePeriodoFolhaRegras", () => ({ usePeriodoFolhaRegras: () => ({ regras: SEM_REGRAS_PERIODO, estado: "ok", isLoading: false }) }));
 
 const m = vi.hoisted(() => ({
