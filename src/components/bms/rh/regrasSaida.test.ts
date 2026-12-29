@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { avisoExigido, compensacao, inicioDasFeriasFinais, mesesCompletos, notaDaSaida, type ContratoDaSaida } from "./regrasSaida";
+import { avisoExigido, compensacao, diasDeCompensacao, feriasCabem, inicioDasFeriasFinais, mesesCompletos, notaDaSaida, type ContratoDaSaida } from "./regrasSaida";
 
 const c = (p: Partial<ContratoDaSaida> = {}): ContratoDaSaida => ({ tipoContrato: "sem_termo", dataInicio: "2025-01-01", antiguidade: null, dataFim: null, experimentalAte: null, ...p });
 
@@ -36,6 +36,27 @@ describe("saída de uma pessoa", () => {
   it("só dá valor à compensação com os dias confirmados", () => {
     expect(compensacao(null, 1200, "2026-01-01", "2026-12-31")).toBeNull();
     expect(compensacao(24, 1200, "2026-01-01", "2026-12-31")).toBe(960);
+  });
+  it("quem só não quer renovar o contrato a termo avisa 8 dias antes", () => {
+    const x = c({ tipoContrato: "termo_certo", dataInicio: "2026-07-01", dataFim: "2026-12-31" });
+    expect(avisoExigido("pessoa", x, "2026-12-01", "2026-12-31")).toBe(8);
+    expect(avisoExigido("pessoa", x, "2026-12-01", "2026-12-20")).toBe(30);
+  });
+  it("a compensação segue quem decide: 24 dias no fim do termo, 14 na extinção, nada quando a pessoa sai", () => {
+    expect(diasDeCompensacao("termo", c({ tipoContrato: "termo_certo" }), "2026-12-01", null).dias).toBe(24);
+    expect(diasDeCompensacao("termo", c({ tipoContrato: "termo_certo" }), "2026-12-01", 18).dias).toBe(18);
+    expect(diasDeCompensacao("empresa", c(), "2026-12-01", 24).dias).toBe(14);
+    expect(diasDeCompensacao("empresa", c({ antiguidade: "2020-01-01" }), "2026-12-01", 24).dias).toBeNull();
+    expect(diasDeCompensacao("empresa", c({ experimentalAte: "2026-12-31" }), "2026-12-01", 24).dias).toBeNull();
+    expect(diasDeCompensacao("pessoa", c(), "2026-12-01", 24).dias).toBeNull();
+    expect(diasDeCompensacao("acordo", c(), "2026-12-01", 24).dias).toBeNull();
+  });
+  it("sabe se as férias cabem no tempo que falta", () => {
+    expect(feriasCabem("2026-12-14", "2026-12-01", "2026-12-18", "2026-12-10")).toBe(true);
+    expect(feriasCabem("2026-12-08", "2026-12-01", "2026-12-18", "2026-12-10")).toBe(false);
+    // a saída já aconteceu: conta desde a comunicação
+    expect(feriasCabem("2026-12-08", "2026-12-01", "2026-12-18", "2026-12-29")).toBe(true);
+    expect(feriasCabem(null, "2026-12-01", "2026-12-18", "2026-12-10")).toBe(false);
   });
   it("marca as férias mesmo antes de sair, saltando fins de semana e feriados", () => {
     expect(inicioDasFeriasFinais("2026-12-18", 5)).toBe("2026-12-14");

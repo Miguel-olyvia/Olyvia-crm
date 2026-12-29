@@ -56,15 +56,17 @@ export interface ContratoDaSaida {
 
 /**
  * Os dias de aviso que a lei (e o manual, página 19) pedem. `null` = não há prazo fixo, ou tem de se confirmar.
- * No período experimental quem trabalha sai sem aviso.
+ * No período experimental quem trabalha sai sem aviso. Com `fim` no último dia de um contrato a termo certo, quem trabalha só não o quer
+ * renovar: bastam 8 dias (manual, página 22).
  */
-export function avisoExigido(iniciativa: Iniciativa, c: ContratoDaSaida, comunicacao: string): number | null {
+export function avisoExigido(iniciativa: Iniciativa, c: ContratoDaSaida, comunicacao: string, fim?: string): number | null {
   if (iniciativa === "acordo") return 0;
   const emExperimental = c.experimentalAte !== null && comunicacao <= c.experimentalAte;
   const desde = c.antiguidade ?? c.dataInicio;
   const meses = mesesCompletos(desde, comunicacao);
   if (iniciativa === "pessoa") {
     if (emExperimental) return 0;
+    if (c.tipoContrato === "termo_certo" && c.dataFim !== null && fim === c.dataFim) return 8;
     if (c.tipoContrato === "sem_termo") return meses > 24 ? 60 : 30;
     const duracao = c.tipoContrato === "termo_certo" && c.dataFim ? mesesCompletos(c.dataInicio, somarDias(c.dataFim, 1)) : mesesCompletos(c.dataInicio, comunicacao);
     return duracao >= 6 ? 30 : 15;
@@ -82,6 +84,29 @@ export function avisoExigido(iniciativa: Iniciativa, c: ContratoDaSaida, comunic
   if (meses < 120) return 60;
   return 75;
 }
+
+/** Compensação da lei (artigos 344.º, 345.º e 366.º do Código do Trabalho, com a Lei 13/2023): dias de salário base por ano. */
+const DIAS_FIM_DO_TERMO = 24;
+const DIAS_EXTINCAO = 14;
+/** Desde esta data os 14 dias por ano valem para o contrato todo. Os mais antigos têm regras próprias por partes. */
+const REGRA_NOVA = "2023-05-01";
+
+/** Os dias de compensação por ano, conforme quem decide. Sem `dias`, o valor escreve-se à mão, e `porque` diz a razão. */
+export function diasDeCompensacao(iniciativa: Iniciativa, c: ContratoDaSaida, comunicacao: string, daEmpresa: number | null): { dias: number | null; porque: string } {
+  if (iniciativa === "pessoa") return { dias: null, porque: "Quem decide sair não recebe compensação." };
+  if (iniciativa === "acordo") return { dias: null, porque: "Escreva o valor combinado entre os dois." };
+  if (iniciativa === "termo") {
+    const dias = daEmpresa ?? DIAS_FIM_DO_TERMO;
+    return { dias, porque: `Conta feita com ${String(dias).replace(".", ",")} dias de salário base por ano. Confirme com a contabilidade.` };
+  }
+  if (c.experimentalAte !== null && comunicacao <= c.experimentalAte) return { dias: null, porque: "No período experimental não há compensação." };
+  if ((c.antiguidade ?? c.dataInicio) < REGRA_NOVA) return { dias: null, porque: "O contrato começou antes de maio de 2023 e tem regras próprias. Peça o valor aos advogados." };
+  return { dias: DIAS_EXTINCAO, porque: `Conta para a extinção do posto: ${DIAS_EXTINCAO} dias de salário base por ano. Confirme com os advogados.` };
+}
+
+/** As férias marcadas para o fim cabem entre a comunicação e o último dia? Numa saída que ainda não aconteceu, só contam os dias a partir de hoje. */
+export const feriasCabem = (desde: string | null, comunicada: string, fim: string, hoje: string): boolean =>
+  desde !== null && desde >= (fim >= hoje && hoje > comunicada ? hoje : comunicada);
 
 /** A compensação por fim do contrato: dias de salário base por cada ano, em proporção. `null` sem os dias confirmados ou sem salário. */
 export function compensacao(diasPorAno: number | null, salarioMensal: number | null, desde: string, ate: string): number | null {

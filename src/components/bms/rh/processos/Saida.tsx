@@ -20,7 +20,7 @@ import { lerTudo, useAcoesRh, useConfigRh, useLeitura } from "../dadosRh";
 import { Alerta, AvisoDeLeitura, BOTAO, dizer, Ficheiros, JanelaTexto, Seccao, useFicheirosDaPessoa } from "../pecasRh";
 import { cartaDeNaoRenovacao, imprimir } from "../documentosRh";
 import { dataPorExtenso } from "../regrasAvisos";
-import { avisoExigido, compensacao, diasEntre, inicioDasFeriasFinais, INICIATIVAS, notaDaSaida, somarDias, type Iniciativa } from "../regrasSaida";
+import { avisoExigido, compensacao, diasDeCompensacao, diasEntre, feriasCabem, inicioDasFeriasFinais, INICIATIVAS, notaDaSaida, somarDias, type Iniciativa } from "../regrasSaida";
 import { textoSaidaContabilidade, textoSaidaPessoa, type TextoPronto } from "../textosProntos";
 import { contratoDaSaida, ENTRADA_CAMPO, ESCOLHA, type PessoaProcessos } from "./contexto";
 
@@ -75,7 +75,11 @@ export function Saida({ p, nomeTipoContrato }: { p: PessoaProcessos; nomeTipoCon
   const valor = useLeitura<{ compensacao: number }>(["pessoas_saidas_valores", saida?.id], (o) => lerTudo("pessoas_saidas_valores", "compensacao", (q) => q.eq("organization_id", o).eq("saida_id", saida?.id), false), podeVerValor && Boolean(saida));
   const itens = devolver?.pessoas[0]?.itens.map((i) => i.nome ?? "Equipamento") ?? [];
   const semDevolver = podeEditar && !["ok", "a_carregar"].includes(estadoDevolver);
-  const exigido = r?.iniciativa && contrato && r.comunicada ? avisoExigido(r.iniciativa, contrato, r.comunicada) : null;
+  const exigido = r?.iniciativa && contrato && r.comunicada ? avisoExigido(r.iniciativa, contrato, r.comunicada, r.fim) : null;
+  const daEmpresa = config.compensacao_dias_ano === null ? null : Number(config.compensacao_dias_ano);
+  const diasFerias = r ? decimal(r.ferias) : null;
+  /** Há férias por gozar e não estão marcadas dentro do tempo que falta: o que ficar por gozar tem de ser pago. */
+  const feriasPorPagar = Boolean(r?.comunicada && r.fim) && typeof diasFerias === "number" && diasFerias > 0 && !feriasCabem(r?.feriasDesde || null, r?.comunicada ?? "", r?.fim ?? "", hoje);
   const dado = r?.comunicada && r.fim ? diasEntre(r.comunicada, r.fim) : null;
 
   /** As contas que dependem da data: refazem-se quando se muda quem decide, o dia da comunicação ou o último dia. */
@@ -87,8 +91,8 @@ export function Saida({ p, nomeTipoContrato }: { p: PessoaProcessos; nomeTipoCon
     const conjunto = new Set<string>();
     for (let i = 0; fim && i < 120; i += 1) { const d = somarDias(fim, -i); if (eFeriado(d, feriados)) conjunto.add(d); }
     const desde = typeof dias === "number" && dias > 0 && fim ? inicioDasFeriasFinais(fim, dias, conjunto) : null;
-    const comp = x.iniciativa === "pessoa" || !fim ? null : compensacao(config.compensacao_dias_ano === null ? null : Number(config.compensacao_dias_ano), p.salarioMensal, contrato.antiguidade ?? contrato.dataInicio, fim);
-    return { ...x, fim, feriasDesde: desde ?? "", compensacao: comp === null ? "" : String(comp).replace(".", ",") };
+    const comp = !fim ? null : compensacao(diasDeCompensacao(x.iniciativa, contrato, x.comunicada, daEmpresa).dias, p.salarioMensal, contrato.antiguidade ?? contrato.dataInicio, fim);
+    return { ...x, fim, feriasDesde: feriasCabem(desde, x.comunicada, fim, hoje) ? desde ?? "" : "", compensacao: comp === null ? "" : String(comp).replace(".", ",") };
   };
   const por = (x: Partial<Rascunho>) => setR((y) => (y ? { ...y, ...x } : y));
 
@@ -125,7 +129,7 @@ export function Saida({ p, nomeTipoContrato }: { p: PessoaProcessos; nomeTipoCon
           {semDevolver ? <Alerta>Não foi possível ver o que falta devolver. Confirme antes de enviar o email. <Button type="button" variant="secondary" className={BOTAO} onClick={relerDevolver}>Tentar outra vez</Button></Alerta> : null}
           <div className="flex flex-wrap gap-2">
             <Button type="button" className={BOTAO} onClick={() => setTexto(textoSaidaPessoa(p.quem, { iniciativa: saida.iniciativa, ultimoDia: saida.data_fim, feriasDesde: saida.ferias_desde, ferias: saida.ferias_por_gozar === null ? null : Number(saida.ferias_por_gozar), devolver: itens }))}><Mail className="h-4 w-4" aria-hidden="true" />Email para a pessoa</Button>
-            <Button type="button" variant="secondary" className={BOTAO} onClick={() => setTexto(textoSaidaContabilidade(p.quem, { nota: notaDaSaida(saida), ultimoDia: saida.data_fim, ferias: saida.ferias_por_gozar === null ? null : Number(saida.ferias_por_gozar) }))}><Mail className="h-4 w-4" aria-hidden="true" />Avisar a contabilidade</Button>
+            <Button type="button" variant="secondary" className={BOTAO} onClick={() => setTexto(textoSaidaContabilidade(p.quem, { nota: notaDaSaida(saida), ultimoDia: saida.data_fim, ferias: saida.ferias_por_gozar === null ? null : Number(saida.ferias_por_gozar), feriasDesde: saida.ferias_desde }))}><Mail className="h-4 w-4" aria-hidden="true" />Avisar a contabilidade</Button>
             {saida.iniciativa === "termo" && v ? <Button type="button" variant="secondary" className={BOTAO} onClick={() => imprimir(cartaDeNaoRenovacao(parte, { inicio: v.data_inicio, fim: saida.data_fim }, saida.comunicada_em))}><Printer className="h-4 w-4" aria-hidden="true" />Carta de não renovação</Button> : null}
             {podeEditar && !saida.concluida_em ? <Button type="button" variant="ghost" className={cn(BOTAO, "text-muted-foreground")} onClick={() => { setErro(null); setAnular(""); }}>Anular a saída</Button> : null}
           </div>
@@ -172,9 +176,10 @@ export function Saida({ p, nomeTipoContrato }: { p: PessoaProcessos; nomeTipoCon
             <Campo id="sa-mot" rotulo="Motivo" ajuda="Vai para a contabilidade."><Textarea id="sa-mot" rows={2} maxLength={500} className="rounded-2xl" value={r.motivo} onChange={(e) => por({ motivo: e.target.value })} /></Campo>
             <div className="grid gap-4 sm:grid-cols-2">
               <Campo id="sa-fer" rotulo="Dias de férias por gozar" ajuda={ferias.dados.length ? "É o saldo de hoje. Confirme." : ferias.estado === "erro" ? "Não foi possível ler o saldo. Escreva os dias." : "Sem saldo na Olyvia. Escreva os dias."}><Input id="sa-fer" inputMode="decimal" className={ENTRADA_CAMPO} value={r.ferias} onChange={(e) => setR(refazer({ ...r, ferias: e.target.value }, true))} /></Campo>
-              <Campo id="sa-des" rotulo="Férias a partir de" ajuda="Para acabarem no último dia."><input id="sa-des" type="date" className={ESCOLHA} value={r.feriasDesde} onChange={(e) => por({ feriasDesde: e.target.value })} /></Campo>
+              <Campo id="sa-des" rotulo="Férias a partir de" ajuda="A casa não paga férias na saída: gozam-se antes do último dia."><input id="sa-des" type="date" className={ESCOLHA} value={r.feriasDesde} onChange={(e) => por({ feriasDesde: e.target.value })} /></Campo>
             </div>
-            {r.iniciativa !== "pessoa" && p.pode("hr.pessoas.retribuicao.view") ? <Campo id="sa-comp" rotulo="Compensação em euros" ajuda={config.compensacao_dias_ano === null ? "Peça o valor aos advogados. Para a Olyvia o calcular, escreva os dias por ano em «Configurar»." : `Conta feita com ${Number(config.compensacao_dias_ano).toLocaleString("pt-PT")} dias por ano. Confirme.`}><Input id="sa-comp" inputMode="decimal" className={ENTRADA_CAMPO} value={r.compensacao} onChange={(e) => por({ compensacao: e.target.value })} /></Campo> : null}
+            {feriasPorPagar ? <Alerta>Estes dias de férias não estão marcados antes do último dia. A lei manda pagar os que ficarem por gozar, e o subsídio de férias. Mude o último dia, ou fale com a contabilidade.</Alerta> : null}
+            {r.iniciativa !== "pessoa" && p.pode("hr.pessoas.retribuicao.view") ? <Campo id="sa-comp" rotulo="Compensação em euros" ajuda={`${diasDeCompensacao(r.iniciativa, contrato, r.comunicada || hoje, daEmpresa).porque}${p.salarioMensal === null ? " Falta o salário na ficha." : ""}`}><Input id="sa-comp" inputMode="decimal" className={ENTRADA_CAMPO} value={r.compensacao} onChange={(e) => por({ compensacao: e.target.value })} /></Campo> : null}
             <label className="flex min-h-11 items-center justify-between gap-4 rounded-2xl bg-muted/50 px-4 py-3"><span><span className="block font-semibold">Desligar o acesso à Olyvia</span><span className="block text-sm text-muted-foreground">Acontece sozinho no dia a seguir ao último.</span></span><Switch checked={r.desligar} onCheckedChange={(desligar) => por({ desligar })} /></label>
             {semDevolver ? <Alerta>Não foi possível ver o equipamento por devolver.</Alerta> : null}
             {itens.length ? <Alerta>Tem de devolver: {itens.join(", ")}. O contrato só fecha quando tudo estiver devolvido.</Alerta> : null}

@@ -7,10 +7,10 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { CabecalhoCartaoRh, CartaoRh } from "@/components/rh-exemplo/visual/CartaoRh";
-import { Campo } from "../pecas";
+import { Campo, Pastilhas } from "../pecas";
 import { JanelaForm } from "../contratos/JanelaForm";
 import { ACEITA_FICHEIROS, COLUNAS_FICHEIRO, useConfigRh, useDaPessoa, useFicheirosRh, type AreaFicheiro, type EstadoLeitura, type FicheiroRh, type Leitura } from "./dadosRh";
-import { CONTACTOS, ligacaoEmail, type TextoPronto } from "./textosProntos";
+import { CONTACTOS, ligacaoEmail, ZONAS_MEDICINA, type TextoPronto } from "./textosProntos";
 
 export const BOTAO = "min-h-11 gap-2 rounded-full";
 export const LINHA = "flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl bg-muted/50 px-4 py-3";
@@ -83,6 +83,7 @@ export function JanelaTexto({ texto, emailDaPessoa, fechar, enviado, voltar }: {
       <Campo id="txt-para" rotulo="Para" ajuda={destino || texto.para === "pessoa" || texto.para === "responsavel" ? undefined : "Pode guardar este endereço em «Avisos e prazos», «Configurar»."}>
         <Input id="txt-para" type="email" className="h-11 rounded-2xl" value={destino} onChange={(e) => setPara(e.target.value)} placeholder="email" />
       </Campo>
+      {texto.para === "medicina" && (!destino || ZONAS_MEDICINA.some((z) => z.id === destino.trim().toLowerCase())) ? <Pastilhas rotulo="Zona da consulta" valor={destino.trim().toLowerCase()} opcoes={ZONAS_MEDICINA} aoMudar={setPara} /> : null}
       <p className="break-words text-sm"><span className="font-semibold">Assunto:</span> {texto.assunto}</p>
       <Campo id="txt-corpo" rotulo="Texto"><Textarea id="txt-corpo" rows={14} className="rounded-2xl" value={corpo} onChange={(e) => setCorpo(e.target.value)} /></Campo>
       <div className="flex flex-wrap gap-2">

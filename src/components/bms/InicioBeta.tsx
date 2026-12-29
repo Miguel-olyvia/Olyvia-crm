@@ -12,8 +12,9 @@ import { moduloVisivel, type MapaModulos } from "@/lib/modulosOrg";
 const PERMISSOES_HOJE = ["bmg.comercial.ver", "bmg.edificios.ver", "pessoas.view"];
 
 /** O primeiro ecrã de uma empresa Beta («/home» é o «Hoje» da BMG Services), ou null se a empresa não é Beta (pura, para os testes). */
-export function destinoInicioBeta(modulos: MapaModulos | null | undefined): "/home" | "/bmg/agenda" | null {
-  if (!moduloVisivel("bmg_overview", modulos)) return null;
+export function destinoInicioBeta(modulos: MapaModulos | null | undefined): "/home" | "/bmg/agenda" | "/rh-exemplo/pessoas" | null {
+  // Uma empresa só com o RH (a BMInvest): não tem operação, começa nas pessoas.
+  if (!moduloVisivel("bmg_overview", modulos)) return moduloVisivel("bmg_rh", modulos) ? "/rh-exemplo/pessoas" : null;
   if (moduloVisivel("bmg_crm", modulos)) return "/home";
   if (moduloVisivel("bmg_tecnicos", modulos)) return "/bmg/agenda";
   return null;

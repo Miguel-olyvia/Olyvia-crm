@@ -19,6 +19,9 @@ describe("destinoInicioBeta", () => {
   it("o agrupador BMLar Beta (tudo desligado) fica no «Hoje»", () => {
     expect(destinoInicioBeta({ bmg_overview: false, bmg_crm: false, bmg_tecnicos: false })).toBeNull();
   });
+  it("uma empresa só com o RH (a BMInvest) abre nas pessoas", () => {
+    expect(destinoInicioBeta({ bmg_overview: false, bmg_crm: false, bmg_rh: true })).toBe("/rh-exemplo/pessoas");
+  });
   it("com o Overview ligado mas sem Pedidos nem Agenda, não manda para lado nenhum", () => {
     expect(destinoInicioBeta({ bmg_overview: true })).toBeNull();
   });

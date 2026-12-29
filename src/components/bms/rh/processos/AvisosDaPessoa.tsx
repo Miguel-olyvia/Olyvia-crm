@@ -42,7 +42,7 @@ export function AvisosDaPessoa({ p, nomeTipoContrato, irParaSaida }: { p: Pessoa
       const desde = /(\d{2})\/(\d{2})\/(\d{4})/.exec(a.mensagem);
       return textoMudanca(p.quem, desde ? `${desde[3]}-${desde[2]}-${desde[1]}` : hoje, config.alteracoes_dia);
     }
-    return s ? textoSaidaContabilidade(p.quem, { nota: notaDaSaida(s), ultimoDia: s.data_fim, ferias: s.ferias_por_gozar === null ? null : Number(s.ferias_por_gozar) }) : null;
+    return s ? textoSaidaContabilidade(p.quem, { nota: notaDaSaida(s), ultimoDia: s.data_fim, ferias: s.ferias_por_gozar === null ? null : Number(s.ferias_por_gozar), feriasDesde: s.ferias_desde }) : null;
   };
   return (
     <Seccao titulo="A tratar">

@@ -12,9 +12,15 @@ export const CONTACTOS: readonly { id: Contacto; nome: string; ajuda: string }[]
   { id: "cartao", nome: "Cartão refeição", ajuda: "Recebe os pedidos de cartão e os carregamentos" },
   { id: "relatorio", nome: "Relatório Único", ajuda: "Quem o entrega" },
 ];
+/** A Interprev marca consultas por um email diferente em cada zona (contactos públicos, interprev.pt, 29/12/2026). */
+export const ZONAS_MEDICINA: readonly { id: string; nome: string }[] = [
+  { id: "geral@interprev.pt", nome: "Geral" }, { id: "lisboa@interprev.pt", nome: "Lisboa" }, { id: "alfragide@interprev.pt", nome: "Alfragide" },
+  { id: "alverca@interprev.pt", nome: "Alverca" }, { id: "porto@interprev.pt", nome: "Porto" },
+];
 export interface TextoPronto { para: Contacto | "pessoa" | "responsavel"; assunto: string; corpo: string }
 
 const dia = (iso: string | null | undefined): string => (iso ? dataPorExtenso(iso, true) : "por indicar");
+const virgula = (n: number): string => String(n).replace(".", ",");
 const linhas = (...l: (string | null | false | undefined)[]): string => l.filter((x): x is string => typeof x === "string").join("\n");
 
 export interface QuemE { nome: string; empresa: string; cargo: string | null; local: string | null }
@@ -28,9 +34,9 @@ export const textoMudanca = (p: QuemE, desde: string, dia20: number): TextoPront
   para: "contabilidade", assunto: `${p.empresa}: alteração de ${p.nome}`,
   corpo: linhas("Bom dia,", "", `Houve uma mudança no salário ou na categoria. Vale a partir de ${dia(desde)}.`, "", quem(p), "Novo valor: ", "", `Envio antes do dia ${dia20}, para entrar neste mês.`, "", "Cumprimentos,"),
 });
-export const textoSaidaContabilidade = (p: QuemE, s: { nota: string; ultimoDia: string; ferias: number | null }): TextoPronto => ({
+export const textoSaidaContabilidade = (p: QuemE, s: { nota: string; ultimoDia: string; ferias: number | null; feriasDesde: string | null }): TextoPronto => ({
   para: "contabilidade", assunto: `${p.empresa}: saída de ${p.nome}`,
-  corpo: linhas("Bom dia,", "", "Peço que tratem da saída desta pessoa.", "", quem(p), `Último dia: ${dia(s.ultimoDia)}`, `Motivo: ${s.nota}`, s.ferias !== null && `Férias por gozar no último dia: ${s.ferias} dias`, "", "Cumprimentos,"),
+  corpo: linhas("Bom dia,", "", "Peço que tratem da saída desta pessoa.", "", quem(p), `Último dia: ${dia(s.ultimoDia)}`, `Motivo: ${s.nota}`, s.ferias === null ? null : s.ferias === 0 ? "Férias: não ficam dias por gozar." : s.feriasDesde ? `Férias: ${virgula(s.ferias)} dias, marcados a partir de ${dia(s.feriasDesde)}, para acabarem no último dia.` : `Férias por gozar no último dia: ${virgula(s.ferias)} dias. Digam-me por favor o valor a pagar, com o subsídio.`, "", "Cumprimentos,"),
 });
 export const TIPO_CONSULTA = { admissao: "Admissão", periodica: "Periódica", ocasional: "Ocasional" } as const;
 export const textoConsulta = (p: QuemE, tipo: keyof typeof TIPO_CONSULTA, ate: string | null): TextoPronto => ({
