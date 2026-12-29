@@ -14,6 +14,7 @@ import {
   envioPedeAssinatura, pedidoRhPedeAcaoReal, type EnvioPortal, type usePortalDocumentosPublico,
 } from "@/components/rh-exemplo/hooks/portalDocumentosPublicoReal";
 import { useTranslation } from "@/hooks/useTranslation";
+import { ESTILO_DOCUMENTO } from "@/lib/hr/estiloDocumento";
 import { cn } from "@/lib/utils";
 import { SeloRecebido } from "./aspeto";
 import { PortalAssinaturaSms } from "./PortalAssinaturaSms";
@@ -115,7 +116,7 @@ function ItemRecebido({ envio, docs, telemovel }: { envio: EnvioPortal; docs: Do
       )}
       {aberto && html !== "" && (
         <article
-          aria-label={envio.titulo} className="max-h-96 overflow-y-auto rounded-md border bg-background p-4 text-sm"
+          aria-label={envio.titulo} className={cn(ESTILO_DOCUMENTO, "max-h-[70dvh] overflow-y-auto rounded-2xl bg-white p-4 text-slate-900 shadow-md dark:bg-card dark:text-foreground sm:p-6")}
           dangerouslySetInnerHTML={{ __html: html }}
         />
       )}

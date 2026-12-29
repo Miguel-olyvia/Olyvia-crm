@@ -182,6 +182,11 @@ export function RevisaoDecisoes({ conviteId, estado, nome, aoDecidido }: Revisao
               <MailPlus className="h-4 w-4" aria-hidden="true" />{t("rhPortalReal.decisao.reenviarAviso")}
             </Button>
           )}
+          {podeContrato && (
+            <Button type="button" variant="outline" className={cn("min-h-11 gap-2", FOCO)} onClick={() => setContrato(true)}>
+              <FileSignature className="h-4 w-4" aria-hidden="true" />{t("rhPortalReal.decisao.contratoNovo")}
+            </Button>
+          )}
         </div>
       )}
       {erro && <p role="alert" className="text-sm text-destructive">{erro}</p>}

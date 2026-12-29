@@ -147,6 +147,7 @@ const CHAVE_POR_CODIGO: Readonly<Record<string, string>> = {
   email_invalido: "hr.convite.erroEmailInvalido",
   motivo_invalido: "hr.convite.erro.motivoInvalido",
   estado_invalido: "hr.convite.erro.estadoInvalido",
+  contrato_incompleto: "rhPortalReal.condicoes.erro.incompleto",
   dias_invalidos: "hr.convite.erro.diasInvalidos",
   prazo_excedido: "hr.convite.erro.prazoExcedido",
   limite_excedido: "hr.convite.erro.limiteExcedido",

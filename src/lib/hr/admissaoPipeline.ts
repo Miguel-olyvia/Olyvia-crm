@@ -155,6 +155,7 @@ const CODIGO_POR_SQLSTATE: Readonly<Record<string, string>> = {
   HRA37: "motivo_invalido",
   HRA38: "estado_invalido",
   HRA41: "limite_excedido",
+  HRA92: "contrato_incompleto",
 };
 
 /**

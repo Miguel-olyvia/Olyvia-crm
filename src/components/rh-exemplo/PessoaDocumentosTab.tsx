@@ -81,6 +81,7 @@
  * tao sensivel como o proprio ficheiro enquanto for valido.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ESTILO_DOCUMENTO } from "@/lib/hr/estiloDocumento";
 import DOMPurify from "dompurify";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -722,7 +723,7 @@ export function PessoaDocumentosTab({
             <OlyviaLoader />
           ) : (
             <div
-              className="prose prose-sm max-w-none dark:prose-invert"
+              className={ESTILO_DOCUMENTO}
               // O corpo vem do modelo de outra pessoa da mesma organizacao --
               // sanitizado antes de ir para o DOM, nunca confiado em bruto.
               dangerouslySetInnerHTML={{

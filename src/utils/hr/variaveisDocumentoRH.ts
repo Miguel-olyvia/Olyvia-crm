@@ -83,6 +83,26 @@ export const CATALOGO_VARIAVEIS_RH: readonly VariavelDocumentoRH[] = [
   { token: "ativo_devolucao_data", rotulo: "Data de devolucao", grupo: "ativo" },
   { token: "ativo_devolucao_estado", rotulo: "Estado na devolucao", grupo: "ativo" },
   { token: "termo_momento", rotulo: "Momento do termo (entrega ou devolucao)", grupo: "ativo" },
+  // Contrato de trabalho (20270185000000): textos já por extenso, montados na base.
+  { token: "empresa_designacao", rotulo: "Designacao legal da empresa", grupo: "empresa" },
+  { token: "empresa_identificacao", rotulo: "Identificacao completa da empresa", grupo: "empresa" },
+  { token: "empresa_seguradora", rotulo: "Seguradora", grupo: "empresa" },
+  { token: "empresa_apolice", rotulo: "Apolice de acidentes de trabalho", grupo: "empresa" },
+  { token: "empresa_local_assinatura", rotulo: "Local de assinatura", grupo: "empresa" },
+  { token: "contrato_identificacao", rotulo: "Identificacao completa da pessoa", grupo: "contrato" },
+  { token: "contrato_tarefas", rotulo: "Tarefas do cargo", grupo: "contrato" },
+  { token: "contrato_inicio", rotulo: "Inicio por extenso", grupo: "contrato" },
+  { token: "contrato_fim", rotulo: "Fim por extenso", grupo: "contrato" },
+  { token: "contrato_duracao", rotulo: "Duracao por extenso", grupo: "contrato" },
+  { token: "contrato_experimental", rotulo: "Periodo experimental por extenso", grupo: "contrato" },
+  { token: "contrato_horario", rotulo: "Horario por extenso", grupo: "contrato" },
+  { token: "contrato_descanso", rotulo: "Descanso semanal", grupo: "contrato" },
+  { token: "contrato_local", rotulo: "Local de trabalho com morada", grupo: "contrato" },
+  { token: "contrato_conta", rotulo: "Conta bancaria (ultimos 4 digitos)", grupo: "contrato" },
+  { token: "contrato_data_emissao", rotulo: "Data de emissao por extenso", grupo: "contrato" },
+  { token: "retribuicao_valor_extenso", rotulo: "Retribuicao mensal por extenso", grupo: "retribuicao" },
+  { token: "retribuicao_alimentacao_frase", rotulo: "Frase do subsidio de alimentacao", grupo: "retribuicao" },
+  { token: "retribuicao_duodecimos_frase", rotulo: "Frase dos duodecimos", grupo: "retribuicao" },
 ];
 
 /** Dados de exemplo para a pre-visualizacao no editor de modelo. Propositadamente
@@ -133,6 +153,25 @@ export const DADOS_EXEMPLO_RH: Readonly<Record<string, string>> = {
   ativo_entrega_data: "01/03/2026",
   // ativo_devolucao_data e ativo_devolucao_estado de proposito AUSENTES: no termo de entrega nao ha devolucao.
   termo_momento: "Entrega",
+  empresa_designacao: "Empresa Exemplo, Lda.",
+  empresa_identificacao: "Empresa Exemplo, Lda., com sede na Rua das Flores, 1, 1000-100 Lisboa",
+  empresa_seguradora: "Seguradora Exemplo",
+  empresa_apolice: "AT 0000",
+  empresa_local_assinatura: "Lisboa",
+  contrato_identificacao: "nascido(a) a 15 de julho de 1994, solteiro(a), de nacionalidade portuguesa",
+  contrato_tarefas: "a) Atender clientes;",
+  contrato_inicio: "1 de março de 2026",
+  contrato_fim: "31 de agosto de 2026",
+  contrato_duracao: "6 (seis) meses",
+  contrato_experimental: "30 (trinta) dias",
+  contrato_horario: "tempo completo, num total de 40 (quarenta) horas semanais",
+  contrato_descanso: "O Trabalhador terá direito a dois dias de descanso semanal.",
+  contrato_local: "Sede, Lisboa",
+  contrato_conta: " com o IBAN terminado em 1234",
+  contrato_data_emissao: "18 de setembro de 2026",
+  retribuicao_valor_extenso: "1200,00 € (mil e duzentos euros)",
+  retribuicao_alimentacao_frase: " Acresce um subsídio de alimentação.",
+  retribuicao_duodecimos_frase: "pagos nas datas legalmente previstas",
 };
 
 const PADRAO_TOKEN = /\{\{\s*([a-z0-9_]+)\s*\}\}/gi;

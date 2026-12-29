@@ -9,6 +9,8 @@ export type BusinessFlow =
   // Os processos do RH (entrada, saída, medicina, formação) e os ficheiros deles.
   | "rh-processos"
   | "rh-ficheiro-subir"
+  // As condições do contrato de uma admissão e a pré-visualização (janela «Enviar contrato»).
+  | "hr-contrato-admissao"
   | "proposal-workflow"
   // The proposal's stored value silently drifting out of date after a
   // rejection/reopen. Kept apart from `proposal-workflow` because the symptom

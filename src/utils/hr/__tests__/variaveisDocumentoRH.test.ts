@@ -39,6 +39,11 @@ const TOKENS_CATALOGO_SQL = [
   // 20270130300000_ativos_termos.sql: o grupo «ativo» do termo de entrega e de devolucao (8 tokens, 45 no total).
   "ativo_codigo", "ativo_nome", "ativo_tipo", "ativo_num_serie", "ativo_entrega_data", "ativo_devolucao_data",
   "ativo_devolucao_estado", "termo_momento",
+  // 20270185000000_bmg_beta_contrato_de_trabalho.sql: o contrato por extenso (19 tokens).
+  "empresa_designacao", "empresa_identificacao", "empresa_seguradora", "empresa_apolice", "empresa_local_assinatura",
+  "contrato_identificacao", "contrato_tarefas", "contrato_inicio", "contrato_fim", "contrato_duracao",
+  "contrato_experimental", "contrato_horario", "contrato_descanso", "contrato_local", "contrato_conta",
+  "contrato_data_emissao", "retribuicao_valor_extenso", "retribuicao_alimentacao_frase", "retribuicao_duodecimos_frase",
 ].sort();
 
 describe("CATALOGO_VARIAVEIS_RH — paridade com o catalogo SQL", () => {
