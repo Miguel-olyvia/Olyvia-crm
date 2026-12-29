@@ -128,4 +128,3 @@ export class Ovelha {
   }
   largar() { this.raiz.removeFromParent(); this.lixo.forEach((x) => x.dispose()); this.lixo = []; }
 }
-export const CORES = { CARA, LA, ROSA };
