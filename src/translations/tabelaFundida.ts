@@ -60,6 +60,7 @@ import { ativosCamposTranslations } from "@/translations/ativosCampos";
 import { ativosViaturasTranslations } from "@/translations/ativosViaturas";
 import { ativosAlertasTranslations } from "@/translations/ativosAlertas";
 import { ativosMinhaAreaTranslations } from "@/translations/ativosMinhaArea";
+import { entradaTranslations } from "@/translations/entrada";
 
 // Merge bundle and priceContexts translations
 export const tabelaFundida: Record<string, Record<string, string>> = { ...translations } as any;
@@ -322,4 +323,8 @@ Object.keys(ativosMinhaAreaTranslations).forEach((lang) => {
 // BMG-Services (menu e guarda das rotas por empresa): ficheiro à parte, mesmo padrão.
 Object.keys(bmgNavTranslations).forEach((lang) => {
   tabelaFundida[lang] = { ...tabelaFundida[lang], ...bmgNavTranslations[lang as keyof typeof bmgNavTranslations] };
+});
+// A entrada pública, o login e a família dele (`entrada.*`): ficheiro à parte, mesmo padrão.
+Object.keys(entradaTranslations).forEach((lang) => {
+  tabelaFundida[lang] = { ...tabelaFundida[lang], ...entradaTranslations[lang as keyof typeof entradaTranslations] };
 });

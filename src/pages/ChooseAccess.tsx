@@ -7,7 +7,8 @@ import {
   type ClientSupplierSurface,
   type SessionContext,
 } from "@/hooks/useClientRole";
-import { OlyviaLoader } from "@/components/ui/olyvia-loader";
+import { useTranslation } from "@/hooks/useTranslation";
+import { EsperaCasa, PaginaCasa, Porta } from "@/components/entrada/Pecas";
 
 /**
  * Context picker (Option 2). Shown only to a hybrid account — one that holds
@@ -21,6 +22,7 @@ import { OlyviaLoader } from "@/components/ui/olyvia-loader";
  */
 export default function ChooseAccess() {
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const {
     accessKind,
     loading,
@@ -69,120 +71,25 @@ export default function ChooseAccess() {
 
   if (needsSupplierChoice && !loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background p-4">
-        <div className="w-full max-w-lg space-y-8">
-          <div className="text-center space-y-2">
-            <h1 className="text-2xl font-semibold text-foreground">Como quer entrar?</h1>
-            <p className="text-sm text-muted-foreground">
-              A sua conta tem acesso ao portal do cliente e ao portal do fornecedor. Escolha onde
-              entrar agora — pode mudar a qualquer momento no menu do portal.
-            </p>
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <button
-              type="button"
-              onClick={() => pickSupplierSurface("portal")}
-              className="group flex flex-col items-start gap-3 rounded-xl border border-border bg-card p-6 text-left transition-colors hover:border-primary hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <span className="flex h-11 w-11 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                <UserRound className="h-5 w-5" aria-hidden="true" />
-              </span>
-              <span className="space-y-1">
-                <span className="block font-semibold text-foreground">Portal do Cliente</span>
-                <span className="block text-sm text-muted-foreground">
-                  Propostas, contratos e documentos.
-                </span>
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => pickSupplierSurface("supplier")}
-              className="group flex flex-col items-start gap-3 rounded-xl border border-border bg-card p-6 text-left transition-colors hover:border-primary hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <span className="flex h-11 w-11 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                <Truck className="h-5 w-5" aria-hidden="true" />
-              </span>
-              <span className="space-y-1">
-                <span className="block font-semibold text-foreground">Portal do Fornecedor</span>
-                <span className="block text-sm text-muted-foreground">
-                  Catálogo de artigos e empresas clientes.
-                </span>
-              </span>
-            </button>
-          </div>
+      <PaginaCasa larga titulo={t("entrada.escolher.titulo")} texto={t("entrada.escolher.textoPortais")}>
+        <div className="ent-portas">
+          <Porta icone={<UserRound aria-hidden="true" />} nome={t("entrada.escolher.cliente")} texto={t("entrada.escolher.clienteTexto")} onClick={() => pickSupplierSurface("portal")} />
+          <Porta icone={<Truck aria-hidden="true" />} nome={t("entrada.escolher.fornecedor")} texto={t("entrada.escolher.fornecedorTexto")} onClick={() => pickSupplierSurface("supplier")} />
         </div>
-      </div>
+      </PaginaCasa>
     );
   }
 
-  if (loading || (!needsContextChoice && accessKind !== "no_profile")) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <OlyviaLoader size={40} />
-      </div>
-    );
-  }
+  if (loading || (!needsContextChoice && accessKind !== "no_profile")) return <EsperaCasa />;
 
-  if (accessKind === "no_profile") {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <div className="text-center space-y-3 max-w-sm mx-4">
-          <p className="text-lg font-semibold text-foreground">Perfil não encontrado</p>
-          <p className="text-sm text-muted-foreground">
-            A sua conta ainda não foi configurada. Contacte o administrador.
-          </p>
-        </div>
-      </div>
-    );
-  }
+  if (accessKind === "no_profile") return <PaginaCasa titulo={t("entrada.escolher.semPerfil")} texto={t("entrada.escolher.semPerfilTexto")} />;
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background p-4">
-      <div className="w-full max-w-lg space-y-8">
-        <div className="text-center space-y-2">
-          <h1 className="text-2xl font-semibold text-foreground">Como quer entrar?</h1>
-          <p className="text-sm text-muted-foreground">
-            A sua conta tem acesso de equipa e de cliente. Escolha onde entrar agora — pode
-            trocar mais tarde saindo e voltando a entrar.
-          </p>
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <button
-            type="button"
-            onClick={() => pick("crm")}
-            className="group flex flex-col items-start gap-3 rounded-xl border border-border bg-card p-6 text-left transition-colors hover:border-primary hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <span className="flex h-11 w-11 items-center justify-center rounded-lg bg-primary/10 text-primary">
-              <Building2 className="h-5 w-5" />
-            </span>
-            <span className="space-y-1">
-              <span className="block font-semibold text-foreground">Equipa</span>
-              <span className="block text-sm text-muted-foreground">
-                Entrar na plataforma da empresa (CRM).
-              </span>
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => pick("portal")}
-            className="group flex flex-col items-start gap-3 rounded-xl border border-border bg-card p-6 text-left transition-colors hover:border-primary hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <span className="flex h-11 w-11 items-center justify-center rounded-lg bg-primary/10 text-primary">
-              <UserRound className="h-5 w-5" />
-            </span>
-            <span className="space-y-1">
-              <span className="block font-semibold text-foreground">Cliente</span>
-              <span className="block text-sm text-muted-foreground">
-                Entrar no portal do cliente.
-              </span>
-            </span>
-          </button>
-        </div>
+    <PaginaCasa larga titulo={t("entrada.escolher.titulo")} texto={t("entrada.escolher.textoEquipa")}>
+      <div className="ent-portas">
+        <Porta icone={<Building2 aria-hidden="true" />} nome={t("entrada.escolher.equipa")} texto={t("entrada.escolher.equipaTexto")} onClick={() => pick("crm")} />
+        <Porta icone={<UserRound aria-hidden="true" />} nome={t("entrada.escolher.cliente")} texto={t("entrada.escolher.clienteTexto")} onClick={() => pick("portal")} />
       </div>
-    </div>
+    </PaginaCasa>
   );
 }

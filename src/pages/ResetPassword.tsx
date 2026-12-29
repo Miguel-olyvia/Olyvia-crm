@@ -1,17 +1,14 @@
 import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
-import { Eye, EyeOff } from "lucide-react";
-import olyviaIcon from "@/assets/olyvia-icon.png";
+import { useTranslation } from "@/hooks/useTranslation";
+import { BotaoEntrada, CampoPassword, EsperaCasa, PaginaCasa } from "@/components/entrada/Pecas";
+import { useGestoDoLogin, type CampoComFoco } from "@/components/entrada/gestos";
+import { palco } from "@/components/entrada/palco";
 import { passwordResetSchema } from "@/lib/validations";
 import { fetchAccessKind } from "@/hooks/useClientRole";
 import { spMarkPasswordChanged } from "@/lib/supplierPortal/spRpc";
-import { OlyviaLoader } from "@/components/ui/olyvia-loader";
 
 const MIN_PASSWORD_LENGTH = 8;
 
@@ -54,6 +51,14 @@ const ResetPassword = () => {
   const [sessionConflict, setSessionConflict] = useState<{ tokenHash: string; email: string } | null>(null);
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { t } = useTranslation();
+  const [erro, setErro] = useState<{ vez: number; texto: string } | null>(null);
+  const [campo, setCampo] = useState<CampoComFoco>(null);
+  useGestoDoLogin({ aEnviar: loading, campo, aMostrar: showPassword, recuperar: false });
+  const mostrarErro = (texto: string) => {
+    setErro((e) => ({ vez: (e?.vez ?? 0) + 1, texto }));
+    palco.reagir("erro");
+  };
 
   const runTokenVerification = useCallback((tokenHash: string, isCancelled: () => boolean) => {
     void verifyTokenHashOnce(tokenHash).then((ok) => {
@@ -93,7 +98,7 @@ const ResetPassword = () => {
         void supabase.auth.getSession().then(({ data: { session } }) => {
           if (cancelled) return;
           if (session?.user) {
-            setSessionConflict({ tokenHash, email: session.user.email ?? "outra conta" });
+            setSessionConflict({ tokenHash, email: session.user.email ?? "" });
             setVerifyingToken(false);
             return;
           }
@@ -128,24 +133,23 @@ const ResetPassword = () => {
 
     const validation = passwordResetSchema.safeParse({ password, confirmPassword });
     if (!validation.success) {
-      toast({
-        title: "Erro",
-        description: validation.error.issues[0]?.message || "Dados inválidos.",
-        variant: "destructive",
-      });
+      const campoMau = validation.error.issues[0]?.path[0];
+      mostrarErro(campoMau === "confirmPassword" ? t("entrada.nova.diferentes") : campoMau === "password" ? t("entrada.nova.curta", { n: MIN_PASSWORD_LENGTH }) : t("entrada.aviso.inesperado"));
       return;
     }
 
     setLoading(true);
+    setErro(null);
 
     try {
       const { data: updated, error } = await supabase.auth.updateUser({ password });
 
       if (error) throw error;
+      palco.reagir("certo");
 
       toast({
-        title: "Password atualizada!",
-        description: "A sua password foi alterada com sucesso.",
+        title: t("entrada.nova.feito"),
+        description: t("entrada.nova.feitoTexto"),
       });
 
       // Encaminhar pelo tipo de conta (contrato F3.1, 1.2 passo 4). Se a
@@ -175,11 +179,7 @@ const ResetPassword = () => {
 
       navigate("/home");
     } catch (error: any) {
-      toast({
-        title: "Erro",
-        description: error.message,
-        variant: "destructive",
-      });
+      mostrarErro(error.message);
     } finally {
       setLoading(false);
     }
@@ -187,121 +187,35 @@ const ResetPassword = () => {
 
   if (sessionConflict) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-primary/10 via-background to-accent/10">
-        <Card className="w-full max-w-md mx-4">
-          <CardHeader className="flex flex-col items-center">
-            <img src={olyviaIcon} alt="Olyvia" className="h-16 w-16 mb-4" />
-            <CardTitle className="text-xl font-bold text-center">Terminar a sessão atual?</CardTitle>
-            <CardDescription className="text-center break-words">
-              Este link vai terminar a sessão de <span className="font-medium text-foreground">{sessionConflict.email}</span> neste
-              browser. Continuar?
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-2">
-            <Button className="w-full h-11" onClick={() => void handleConfirmSessionSwitch()}>
-              Continuar
-            </Button>
-            <Button className="w-full h-11" variant="outline" onClick={handleCancelSessionSwitch}>
-              Cancelar
-            </Button>
-          </CardContent>
-        </Card>
-      </div>
+      <PaginaCasa titulo={t("entrada.nova.sessao")} texto={t("entrada.nova.sessaoTexto", { email: sessionConflict.email || t("entrada.nova.outraConta") })}>
+        <div className="ent-form">
+          <BotaoEntrada onClick={() => void handleConfirmSessionSwitch()}>{t("entrada.nova.continuar")}</BotaoEntrada>
+          <button type="button" className="ent-ligacao" onClick={handleCancelSessionSwitch}>{t("entrada.nova.cancelar")}</button>
+        </div>
+      </PaginaCasa>
     );
   }
 
-  if (!isRecovery && verifyingToken) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-primary/10 via-background to-accent/10">
-        <div className="flex flex-col items-center gap-3" role="status" aria-live="polite">
-          <OlyviaLoader size={40} />
-          <p className="text-sm text-muted-foreground">A validar o link…</p>
-        </div>
-      </div>
-    );
-  }
+  if (!isRecovery && verifyingToken) return <EsperaCasa texto={t("entrada.nova.aValidar")} />;
 
   if (!isRecovery) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-primary/10 via-background to-accent/10">
-        <Card className="w-full max-w-md mx-4">
-          <CardHeader className="flex flex-col items-center">
-            <img src={olyviaIcon} alt="Olyvia" className="h-16 w-16 mb-4" />
-            <CardTitle className="text-2xl font-bold text-center">
-              Link inválido
-            </CardTitle>
-            <CardDescription className="text-center">
-              Este link de recuperação é inválido ou já expirou.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Button className="w-full" onClick={() => navigate("/auth")}>
-              Voltar ao Login
-            </Button>
-          </CardContent>
-        </Card>
-      </div>
+      <PaginaCasa titulo={t("entrada.nova.invalido")} texto={t("entrada.nova.invalidoTexto")}>
+        <div className="ent-form"><BotaoEntrada onClick={() => navigate("/auth")}>{t("entrada.recuperar.voltar")}</BotaoEntrada></div>
+      </PaginaCasa>
     );
   }
 
+  const comum = { autoComplete: "new-password", required: true, minLength: MIN_PASSWORD_LENGTH, mostrar: showPassword, aoFocar: (dentro: boolean) => setCampo(dentro ? "password" : null) };
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-primary/10 via-background to-accent/10">
-      <Card className="w-full max-w-md mx-4">
-        <CardHeader className="flex flex-col items-center">
-          <img src={olyviaIcon} alt="Olyvia" className="h-16 w-16 mb-4" />
-          <CardTitle className="text-2xl font-bold text-center">
-            Nova Password
-          </CardTitle>
-          <CardDescription className="text-center">
-            Introduza a sua nova password
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="password">Nova Password</Label>
-              <div className="relative">
-                <Input
-                  id="password"
-                  type={showPassword ? "text" : "password"}
-                  placeholder="••••••••"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                  minLength={MIN_PASSWORD_LENGTH}
-                  className="pr-10"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
-                >
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                Mínimo {MIN_PASSWORD_LENGTH} caracteres
-              </p>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="confirmPassword">Confirmar Password</Label>
-              <Input
-                id="confirmPassword"
-                type={showPassword ? "text" : "password"}
-                placeholder="••••••••"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                required
-                minLength={MIN_PASSWORD_LENGTH}
-              />
-            </div>
-            <Button type="submit" className="w-full" disabled={loading}>
-              {loading ? "A atualizar..." : "Atualizar Password"}
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
-    </div>
+    <PaginaCasa titulo={t("entrada.nova.titulo")} texto={t("entrada.nova.texto")} abana={erro?.vez}>
+      <form onSubmit={handleSubmit} className="ent-form">
+        <CampoPassword id="password" rotulo={t("entrada.nova.titulo")} nota={t("entrada.registo.minimo", { n: MIN_PASSWORD_LENGTH })} aoMostrar={setShowPassword} value={password} onChange={(e) => setPassword(e.target.value)} {...comum} />
+        <CampoPassword id="confirmPassword" rotulo={t("entrada.nova.confirmar")} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} {...comum} />
+        {erro && <p key={erro.vez} role="alert" className="ent-erro"><strong>{t("entrada.aviso.erro")}</strong>{erro.texto}</p>}
+        <BotaoEntrada type="submit" disabled={loading}>{t(loading ? "entrada.nova.aGuardar" : "entrada.nova.guardar")}</BotaoEntrada>
+      </form>
+    </PaginaCasa>
   );
 };
 

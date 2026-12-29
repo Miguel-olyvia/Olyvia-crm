@@ -6,6 +6,7 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import type { ClientAccessKind } from "@/hooks/useClientRole";
 import { prepararRadixNoJsdom } from "@/test/radixJsdomTeste";
+import { LanguageProvider } from "@/contexts/LanguageContext";
 import Auth from "./Auth";
 
 const estado = vi.hoisted(() => ({ kind: "crm_user" as string, bmg: { acesso: false } as unknown, rpc: vi.fn() }));
@@ -33,7 +34,7 @@ function Onde() {
 const entrar = () => render(
   <MemoryRouter initialEntries={["/auth"]}>
     <Routes>
-      <Route path="/auth" element={<Auth />} />
+      <Route path="/auth" element={<LanguageProvider><Auth /></LanguageProvider>} />
       <Route path="*" element={<Onde />} />
     </Routes>
   </MemoryRouter>,

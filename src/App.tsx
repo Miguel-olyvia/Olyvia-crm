@@ -39,6 +39,8 @@ import { OlyviaComandoLazy } from "@/emylia/OlyviaComandoLazy";
 import { ForaDasPaginasPublicas } from "@/components/bms/ForaDasPaginasPublicas";
 // 15/12 (RH «wow», ponto 7): o Assistente do RH, só nas páginas de gestão do RH; decide pela rota antes de carregar (AssistenteRhMontagem.tsx)
 import { AssistenteRhMontagem } from "@/components/rh-exemplo/assistente/AssistenteRhMontagem";
+// 29/12: o mundo 3D por trás da entrada, do login, da nova palavra-passe e da escolha do acesso; o three só se pede depois de a página pintar
+import PalcoEntrada from "@/components/entrada/PalcoEntrada";
 import Auth from "./pages/Auth";
 import ChooseAccess from "./pages/ChooseAccess";
 // 10/12 (desempenho): à parte (trazia os dicionários do portal, ~225 KB, para o arranque de todas as páginas)
@@ -292,12 +294,14 @@ const App = () => (
                 <SoColaborador>
                 <Routes>
                   {/* Public routes */}
-                  <Route path="/" element={<Index />} />
-                  <Route path="/auth" element={<Auth />} />
+                  <Route element={<PalcoEntrada />}>
+                    <Route path="/" element={<Index />} />
+                    <Route path="/auth" element={<Auth />} />
+                    <Route path="/reset-password" element={<ResetPassword />} />
+                    <Route path="/escolher-acesso" element={<ChooseAccess />} />
+                  </Route>
                   {/* os emails de acesso apontam para /login */}
                   <Route path="/login" element={<Navigate to="/auth" replace />} />
-                  <Route path="/reset-password" element={<ResetPassword />} />
-                  <Route path="/escolher-acesso" element={<ChooseAccess />} />
                   <Route path="/form" element={<PublicLeadForm />} />
                   <Route path="/form/:formId" element={<PublicLeadForm />} />
                   <Route path="/lead-form/:formId" element={<PublicLeadForm />} />

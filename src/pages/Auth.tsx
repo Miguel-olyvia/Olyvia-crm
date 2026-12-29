@@ -6,14 +6,12 @@ import { clientSupplierHome, fetchAccessKind, getClientSupplierSurface } from "@
 import { getSessionContext } from "@/lib/auth/sessionContext";
 import { destinoDoLogin } from "@/lib/auth/destinoLogin";
 import { temAcessoPortalBmg } from "@/lib/auth/portalBmg";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
-import { ArrowLeft, Eye, EyeOff } from "lucide-react";
-import olyviaIcon from "@/assets/olyvia-icon.png";
+import { useTranslation } from "@/hooks/useTranslation";
+import { BotaoEntrada, Campo, CampoPassword, PaginaCasa } from "@/components/entrada/Pecas";
+import { olharParaOCampo, useGestoDoLogin, type CampoComFoco } from "@/components/entrada/gestos";
+import { palco } from "@/components/entrada/palco";
 import { authLoginSchema, authSignupSchema } from "@/lib/validations";
 
 type AuthMode = "login" | "register" | "forgot-password";
@@ -56,6 +54,16 @@ const Auth = () => {
   const [lockoutCountdown, setLockoutCountdown] = useState(0);
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { t } = useTranslation();
+  // A apresentação: o erro no cartão (`vez` muda a cada erro, para o cartão abanar outra vez), o campo em uso e o «já entrou».
+  const [erro, setErro] = useState<{ vez: number; titulo: string; texto: string } | null>(null);
+  const [campo, setCampo] = useState<CampoComFoco>(null);
+  const [entrou, setEntrou] = useState(false);
+  useGestoDoLogin({ aEnviar: loading, campo, aMostrar: showPassword, recuperar: mode === "forgot-password" });
+  const mostrarErro = (texto: string, titulo = t("entrada.aviso.erro")) => {
+    setErro((e) => ({ vez: (e?.vez ?? 0) + 1, titulo, texto }));
+    palco.reagir("erro");
+  };
 
   // Lockout countdown timer
   useEffect(() => {
@@ -118,12 +126,14 @@ const Auth = () => {
   const validateForm = (): string | null => {
     if (mode === "register") {
       const result = authSignupSchema.safeParse({ fullName, email: trimmedEmail, password });
-      return result.success ? null : result.error.issues[0]?.message ?? "Dados inválidos.";
+      return result.success ? null : result.error.issues[0]?.message ?? t("entrada.aviso.inesperado");
     }
 
     if (mode === "login") {
       const result = authLoginSchema.safeParse({ email: trimmedEmail, password });
-      return result.success ? null : result.error.issues[0]?.message ?? "Dados inválidos.";
+      if (result.success) return null;
+      if (result.error.issues[0]?.path[0] === "password") return t("entrada.aviso.semPassword");
+      return t(trimmedEmail ? "entrada.aviso.emailMau" : "entrada.aviso.semEmail");
     }
 
     return null;
@@ -140,7 +150,7 @@ const Auth = () => {
     ]);
   };
 
-  const getErrorMessage = (error: unknown, fallbackAction: string) => {
+  const getErrorMessage = (error: unknown) => {
     const rawMessage = error instanceof Error ? error.message : "";
     const message = rawMessage.toLowerCase();
 
@@ -152,19 +162,20 @@ const Auth = () => {
       message.includes("failed to send a request") ||
       message.includes("edge function")
     ) {
-      return `${fallbackAction} indisponível de momento. O servidor está lento. Tente novamente dentro de instantes.`;
+      return t("entrada.aviso.lento");
     }
 
-    return rawMessage || "Ocorreu um erro inesperado.";
+    return rawMessage || t("entrada.aviso.inesperado");
   };
 
   const handleForgotPassword = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!trimmedEmail) {
-      toast({ title: "Erro", description: "Introduza o seu email.", variant: "destructive" });
+      mostrarErro(t("entrada.aviso.semEmail"));
       return;
     }
     setLoading(true);
+    setErro(null);
 
     try {
       const { error } = await withAuthTimeout(
@@ -177,16 +188,12 @@ const Auth = () => {
       if (error) throw error;
 
       toast({
-        title: "Email enviado!",
-        description: "Verifique a sua caixa de correio para redefinir a password.",
+        title: t("entrada.aviso.enviado"),
+        description: t("entrada.aviso.enviadoTexto"),
       });
       setMode("login");
     } catch (error: unknown) {
-      toast({
-        title: "Erro",
-        description: getErrorMessage(error, "Recuperação de password"),
-        variant: "destructive",
-      });
+      mostrarErro(getErrorMessage(error));
     } finally {
       setLoading(false);
     }
@@ -197,7 +204,7 @@ const Auth = () => {
 
     const validationError = validateForm();
     if (validationError) {
-      toast({ title: "Erro", description: validationError, variant: "destructive" });
+      mostrarErro(validationError);
       return;
     }
 
@@ -206,6 +213,8 @@ const Auth = () => {
     // servidor pode ja ter libertado. Tenta-se sempre.
 
     setLoading(true);
+    setErro(null);
+    setEntrou(false);
 
     try {
       if (mode === "login") {
@@ -268,6 +277,9 @@ const Auth = () => {
         if (sessionError) throw sessionError;
         // 14/12: a monitorização marca a primeira página como «entrou com a palavra-passe»
         marcarLogin();
+        // a Olyvia abre a porta; quem muda de página continua a ser o SIGNED_IN, sem esperar por ela
+        setEntrou(true);
+        palco.reagir("certo");
 
         // Reset lockout UX state on success
         setLockout(null);
@@ -286,8 +298,8 @@ const Auth = () => {
         localStorage.removeItem("savedEmail");
 
         toast({
-          title: "Login efetuado!",
-          description: "Bem-vindo de volta.",
+          title: t("entrada.aviso.entrou"),
+          description: t("entrada.aviso.entrouTexto"),
         });
       } else if (mode === "register") {
         sessionStorage.setItem("showWelcomeOrg", "true");
@@ -322,8 +334,8 @@ const Auth = () => {
         }
 
         toast({
-          title: "Conta criada com sucesso!",
-          description: "Bem-vindo à Olyvia.",
+          title: t("entrada.aviso.criada"),
+          description: t("entrada.aviso.criadaTexto"),
         });
       }
     } catch (error: unknown) {
@@ -334,197 +346,64 @@ const Auth = () => {
       // O bloqueio (429 do portal-login) ja registou a contagem acima
       // and surfaces its own message via the thrown Error below.
       if (mode === "login" && lockout && Date.now() < lockout.until) {
-        toast({
-          title: "Conta temporariamente bloqueada",
-          description: getErrorMessage(error, "Login"),
-          variant: "destructive",
-        });
+        mostrarErro(getErrorMessage(error), t("entrada.aviso.bloqueada"));
         return;
       }
 
-      toast({
-        title: "Erro",
-        description: getErrorMessage(error, mode === "login" ? "Login" : "Registo"),
-        variant: "destructive",
-      });
+      mostrarErro(getErrorMessage(error));
     } finally {
       setLoading(false);
     }
   };
 
-  const getTitle = () => {
-    switch (mode) {
-      case "login": return "Login";
-      case "register": return "Criar Conta";
-      case "forgot-password": return "Recuperar Password";
-    }
-  };
-
-  const getDescription = () => {
-    switch (mode) {
-      case "login": return "Introduza as suas credenciais para aceder à Olyvia";
-      case "register": return "Crie a sua conta e comece a utilizar a Olyvia";
-      case "forgot-password": return "Introduza o seu email para receber instruções de recuperação";
-    }
-  };
+  const escrever = { onFocus: () => setCampo("email"), onBlur: () => { setCampo(null); palco.definir({ olhar: null }); }, ...olharParaOCampo };
+  const campoEmail = (
+    <Campo id="email" type="email" rotulo={t("entrada.login.email")} placeholder={t("entrada.login.emailExemplo")} autoComplete="username" inputMode="email" autoCapitalize="none" spellCheck={false} value={email} onChange={(e) => setEmail(e.target.value)} required {...escrever} />
+  );
+  const bloqueado = mode === "login" && !!lockout && lockout.email === trimmedEmail && Date.now() < lockout.until;
+  // bloqueada, a contagem já explica porquê: o erro só aparece também se for outro (o servidor não respondeu)
+  const mensagemErro = erro && (!bloqueado || erro.texto === t("entrada.aviso.lento")) && <p key={erro.vez} role="alert" className="ent-erro"><strong>{erro.titulo}</strong>{erro.texto}</p>;
+  const mudarModo = (m: AuthMode) => { setErro(null); setMode(m); };
+  const familia = mode === "register" ? "registo" : mode === "forgot-password" ? "recuperar" : "login";
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-primary/10 via-background to-accent/10 relative">
-      <Button
-        variant="ghost"
-        className="absolute top-4 left-4 gap-2"
-        onClick={() => navigate("/")}
-      >
-        <ArrowLeft className="w-4 h-4" />
-        Voltar
-      </Button>
-
-      <Card className="w-full max-w-md mx-4">
-        <CardHeader className="space-y-1 flex flex-col items-center">
-          <div className="mb-4 cursor-pointer" onClick={() => navigate("/")}>
-            <img
-              src={olyviaIcon}
-              alt="Olyvia"
-              className="h-16 w-16 hover:scale-105 transition-transform"
-            />
-          </div>
-          <CardTitle className="text-2xl font-bold text-center">
-            {getTitle()}
-          </CardTitle>
-          <CardDescription className="text-center">
-            {getDescription()}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {mode === "forgot-password" ? (
-            <form onSubmit={handleForgotPassword} className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="email">Email</Label>
-                <Input
-                  id="email"
-                  type="email"
-                  placeholder="seu@email.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                />
-              </div>
-              <Button type="submit" className="w-full" disabled={loading}>
-                {loading ? "A enviar..." : "Enviar Email de Recuperação"}
-              </Button>
-            </form>
-          ) : (
-            <form onSubmit={handleSubmit} className="space-y-4">
-              {mode === "register" && (
-                <div className="space-y-2">
-                  <Label htmlFor="fullName">Nome Completo</Label>
-                  <Input
-                    id="fullName"
-                    type="text"
-                    placeholder="O seu nome completo"
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    required
-                  />
-                </div>
-              )}
-              <div className="space-y-2">
-                <Label htmlFor="email">Email</Label>
-                <Input
-                  id="email"
-                  type="email"
-                  placeholder="seu@email.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="password">Password</Label>
-                <div className="relative">
-                  <Input
-                    id="password"
-                    type={showPassword ? "text" : "password"}
-                    placeholder="••••••••"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    required
-                    minLength={mode === "register" ? MIN_PASSWORD_LENGTH : undefined}
-                    className="pr-10"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
-                  >
-                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </button>
-                </div>
-                {mode === "register" && (
-                  <p className="text-xs text-muted-foreground">
-                    Mínimo {MIN_PASSWORD_LENGTH} caracteres
-                  </p>
-                )}
-              </div>
-              {mode === "login" && (
-                <div className="flex items-center space-x-2">
-                  <Checkbox
-                    id="rememberMe"
-                    checked={rememberMe}
-                    onCheckedChange={(checked) => setRememberMe(checked === true)}
-                  />
-                  <Label
-                    htmlFor="rememberMe"
-                    className="text-sm font-normal cursor-pointer"
-                  >
-                    Lembrar-me
-                  </Label>
-                </div>
-              )}
-              {lockout && lockout.email === email.trim().toLowerCase() && Date.now() < lockout.until && (
-                <p className="text-sm text-destructive text-center">
-                  Demasiadas tentativas nesta conta. O servidor deve voltar a aceitar
-                  em {lockoutCountdown}s — podes tentar na mesma.
-                </p>
-              )}
-              <Button type="submit" className="w-full" disabled={loading}>
-                {loading ? "A processar..." : mode === "login" ? "Entrar" : "Criar Conta"}
-              </Button>
-            </form>
+    <PaginaCasa titulo={t(`entrada.${familia}.titulo`)} texto={t(`entrada.${familia}.texto`)} abana={erro?.vez}>
+      {mode === "forgot-password" ? (
+        <form onSubmit={handleForgotPassword} className="ent-form">
+          {campoEmail}
+          {mensagemErro}
+          <BotaoEntrada type="submit" disabled={loading}>{t(loading ? "entrada.recuperar.aEnviar" : "entrada.recuperar.enviar")}</BotaoEntrada>
+          <button type="button" className="ent-ligacao" onClick={() => mudarModo("login")}>{t("entrada.recuperar.voltar")}</button>
+        </form>
+      ) : (
+        <form onSubmit={handleSubmit} className="ent-form">
+          {mode === "register" && (
+            <Campo id="fullName" type="text" rotulo={t("entrada.registo.nome")} autoComplete="name" value={fullName} onChange={(e) => setFullName(e.target.value)} required {...escrever} />
           )}
-          <div className="mt-4 text-center text-sm space-y-2">
-            {mode === "login" && (
-              <button
-                type="button"
-                onClick={() => setMode("forgot-password")}
-                className="text-muted-foreground hover:text-primary hover:underline block w-full"
-              >
-                Esqueceu a password?
-              </button>
-            )}
-            {mode === "forgot-password" ? (
-              <button
-                type="button"
-                onClick={() => setMode("login")}
-                className="text-primary hover:underline block w-full"
-              >
-                Voltar ao Login
-              </button>
-            ) : mode === "register" ? (
-              // O registo aberto foi retirado do ecra: no login nao ha ja
-              // ligacao para criar conta, por isso este modo nao e alcancavel.
-              <button
-                type="button"
-                onClick={() => setMode("login")}
-                className="text-primary hover:underline block w-full"
-              >
-                Já tem conta? Faça login
-              </button>
-            ) : null}
-          </div>
-        </CardContent>
-      </Card>
-    </div>
+          {campoEmail}
+          <CampoPassword
+            id="password" rotulo={t("entrada.login.password")} autoComplete={mode === "register" ? "new-password" : "current-password"}
+            mostrar={showPassword} aoMostrar={setShowPassword} aoFocar={(dentro) => setCampo(dentro ? "password" : null)}
+            value={password} onChange={(e) => setPassword(e.target.value)} required minLength={mode === "register" ? MIN_PASSWORD_LENGTH : undefined}
+            nota={mode === "register" ? t("entrada.registo.minimo", { n: MIN_PASSWORD_LENGTH }) : undefined}
+          />
+          {mode === "login" && (
+            <label htmlFor="rememberMe" className="ent-lembrar">
+              <Checkbox id="rememberMe" checked={rememberMe} onCheckedChange={(checked) => setRememberMe(checked === true)} />
+              {t("entrada.login.lembrar")}
+            </label>
+          )}
+          {mensagemErro}
+          {bloqueado && <p className="ent-erro"><strong role="alert">{t("entrada.aviso.bloqueada")}</strong>{t("entrada.login.bloqueio", { s: lockoutCountdown })}</p>}
+          <BotaoEntrada type="submit" disabled={loading}>
+            {mode === "register" ? t("entrada.registo.criar") : t(entrou ? "entrada.login.aAbrir" : loading ? "entrada.login.aEntrar" : "entrada.login.entrar")}
+          </BotaoEntrada>
+          {mode === "login" && <button type="button" className="ent-ligacao" onClick={() => mudarModo("forgot-password")}>{t("entrada.login.esqueceu")}</button>}
+          {/* O registo aberto foi retirado do ecra: no login nao ha ja ligacao para criar conta, por isso este modo nao e alcancavel. */}
+          {mode === "register" && <button type="button" className="ent-ligacao" onClick={() => mudarModo("login")}>{t("entrada.registo.jaTem")}</button>}
+        </form>
+      )}
+    </PaginaCasa>
   );
 };
 
