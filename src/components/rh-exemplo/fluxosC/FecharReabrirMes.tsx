@@ -10,6 +10,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Button } from "@/components/ui/button";
 import { useTranslation } from "@/hooks/useTranslation";
 import { toast } from "@/lib/toast";
+import { PendentesDoMes } from "@/components/bms/rh/avisos/PendentesDoMes";
 import { nomeDoMes } from "./formatosC";
 
 interface Props {
@@ -24,11 +25,15 @@ interface Props {
   aoFechar: () => Promise<string | null>;
   /** Porque nao se pode fechar agora (texto ja traduzido); `null`/ausente = pode. O botao fica desactivado e o motivo escrito. */
   motivoBloqueio?: string | null;
+  /** O periodo da folha: com ele, a confirmacao mostra o que ainda falta decidir e so fecha com o visto. */
+  intervalo?: { de: string; ate: string };
 }
 
-export function FecharReabrirMes({ mes, periodo, podeGerir, aGravar, aoAbrir, aoFechar, motivoBloqueio = null }: Props) {
+export function FecharReabrirMes({ mes, periodo, podeGerir, aGravar, aoAbrir, aoFechar, motivoBloqueio = null, intervalo }: Props) {
   const { t } = useTranslation();
   const [confirmarFecho, setConfirmarFecho] = useState(false);
+  const [pendentes, setPendentes] = useState({ visto: false, preciso: true });
+  const faltaOVisto = intervalo !== undefined && pendentes.preciso && !pendentes.visto;
 
   if (!podeGerir || periodo?.estado === "fechado") return null;
 
@@ -60,7 +65,7 @@ export function FecharReabrirMes({ mes, periodo, podeGerir, aGravar, aoAbrir, ao
       {/* aria-disabled (e nao `disabled`): o botao continua focavel e o leitor de ecra le o motivo ligado por aria-describedby. */}
       <Button
         type="button" className="min-h-11 aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
-        onClick={() => { if (!impedido) setConfirmarFecho(true); }}
+        onClick={() => { if (!impedido) { setPendentes({ visto: false, preciso: true }); setConfirmarFecho(true); } }}
         aria-disabled={impedido}
         aria-busy={aGravar}
         aria-describedby={motivoBloqueio ? "fecho-bloqueio" : undefined}
@@ -77,9 +82,10 @@ export function FecharReabrirMes({ mes, periodo, podeGerir, aGravar, aoAbrir, ao
             <AlertDialogTitle>{t("rhFluxosC.proc.fecho.confirmarTitulo", { mes: nomeDoMes(mes) })}</AlertDialogTitle>
             <AlertDialogDescription>{t("rhProcReal.fecho.confirmarDescricao")}</AlertDialogDescription>
           </AlertDialogHeader>
+          {intervalo && confirmarFecho ? <PendentesDoMes {...intervalo} visto={pendentes.visto} aoVer={(visto, preciso) => setPendentes({ visto, preciso })} /> : null}
           <AlertDialogFooter>
             <AlertDialogCancel className="min-h-11">{t("rhFluxosC.comum.cancelar")}</AlertDialogCancel>
-            <AlertDialogAction className="min-h-11" onClick={fechar}>{t("rhFluxosC.proc.fecho.fechar")}</AlertDialogAction>
+            <AlertDialogAction className="min-h-11" disabled={faltaOVisto} onClick={fechar}>{t("rhFluxosC.proc.fecho.fechar")}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

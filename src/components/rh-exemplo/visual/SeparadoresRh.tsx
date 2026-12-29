@@ -96,7 +96,7 @@ interface SeparadorRhProps extends Omit<ComponentPropsWithoutRef<typeof TabsTrig
 
 /** As classes de um separador em pílula (para quem precisa de um `TabsTrigger` com conteúdo próprio). */
 export const CLASSE_SEPARADOR_RH = cn(
-  "group min-h-[42px] shrink-0 gap-2 rounded-xl px-[18px] py-2 text-sm font-semibold text-foreground/75 shadow-none",
+  "group min-h-11 shrink-0 gap-2 rounded-xl px-[18px] py-2 text-sm font-semibold text-foreground/75 shadow-none",
   "transition-all duration-200 hover:bg-muted hover:text-foreground motion-reduce:transition-none",
   "focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-transparent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
   "data-[state=active]:bg-[image:var(--gradient-primary)]",

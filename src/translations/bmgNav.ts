@@ -34,6 +34,7 @@ export const bmgNavTranslations: Record<string, Record<string, string>> = {
     'sidebar.bmgEquipas': 'Teams and subcontractors',
     'sidebar.bmgHorariosAusencias': 'Schedules and absences',
     'sidebar.bmgCustosHora': 'Cost per hour',
+    'sidebar.bmgRhAvisos': 'Alerts and deadlines',
   },
   pt: {
     'bmg.moduloInexistente': '«{modulo}» não existe em {empresa}',
@@ -68,5 +69,6 @@ export const bmgNavTranslations: Record<string, Record<string, string>> = {
     'sidebar.bmgEquipas': 'Equipas e subcontratados',
     'sidebar.bmgHorariosAusencias': 'Horários e ausências',
     'sidebar.bmgCustosHora': 'Custo por hora',
+    'sidebar.bmgRhAvisos': 'Avisos e prazos',
   },
 };

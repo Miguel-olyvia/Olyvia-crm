@@ -531,6 +531,8 @@ export interface PessoaVinculo {
   formacao_fim: string | null;
   /** A antiguidade deste contrato (`<= data_inicio`); `null` = conta o inicio da cadeia de contratos. */
   data_antiguidade: string | null;
+  /** Já se decidiu que este contrato acaba na `data_fim`. */
+  fim_decisao?: "terminar" | null;
 }
 
 /**

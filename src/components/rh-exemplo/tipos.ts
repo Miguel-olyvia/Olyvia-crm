@@ -537,6 +537,8 @@ export interface PessoaVinculo {
    * para nao a apagar sem a ter lido.
    */
   data_antiguidade?: string | null;
+  /** Já se decidiu que este contrato acaba na `data_fim`. */
+  fim_decisao?: "terminar" | null;
 }
 
 /**

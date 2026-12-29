@@ -108,9 +108,10 @@ describe("problemasDaNova: o contrato é opcional, mas a meio não", () => {
 
   it("num contrato a termo certo o fim é obrigatório e não pode ser antes do início", () => {
     const termo = comPatch(comContratoECargo(), "contrato", { tipo_contrato: "termo_certo", data_inicio: "2026-10-01" });
-    expect(ids(termo)).toEqual(["hr-novo-data-fim"]);
-    expect(ids(comPatch(termo, "contrato", { data_fim: "2026-09-01" }))).toEqual(["hr-novo-data-fim"]);
-    expect(ids(comPatch(termo, "contrato", { data_fim: "2027-04-01" }))).toEqual([]);
+    expect(ids(termo)).toEqual(["hr-novo-data-fim", "hr-novo-motivo-termo"]);
+    expect(ids(comPatch(comPatch(termo, "extra", { motivo_termo: "Substituição de colega" }), "contrato", { data_fim: "2026-09-01" }))).toEqual(["hr-novo-data-fim"]);
+    expect(ids(comPatch(comPatch(termo, "extra", { motivo_termo: "Substituição de colega" }), "contrato", { data_fim: "2027-04-01" }))).toEqual([]);
+    expect(ids(comPatch(termo, "contrato", { data_fim: "2027-04-01" }))).toEqual(["hr-novo-motivo-termo"]);
   });
 });
 

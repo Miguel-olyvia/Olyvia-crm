@@ -162,3 +162,6 @@ verify_jwt = false
 
 [functions.erp-verificar-pagamentos]
 verify_jwt = false
+
+[functions.hr-avisos-email]
+verify_jwt = false

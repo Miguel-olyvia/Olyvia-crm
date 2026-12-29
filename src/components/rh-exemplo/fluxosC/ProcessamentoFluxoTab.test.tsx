@@ -32,6 +32,11 @@ const estado = vi.hoisted(() => ({
 
 // As regras do periodo da folha: sem regra (a base ainda sem as RPCs) o periodo e o mes de calendario.
 const SEM_REGRAS_PERIODO: never[] = [];
+// O que falta decidir no período tem os seus testes (FecharReabrirMes.test.tsx): aqui não há nada pendente.
+vi.mock("@/components/bms/rh/avisos/PendentesDoMes", async () => {
+  const { useEffect } = await import("react");
+  return { PendentesDoMes: ({ aoVer }: { aoVer: (visto: boolean, preciso: boolean) => void }) => { useEffect(() => aoVer(false, false), []); return null; } }; // eslint-disable-line react-hooks/exhaustive-deps
+});
 vi.mock("@/hooks/usePeriodoFolhaRegras", () => ({ usePeriodoFolhaRegras: () => ({ regras: SEM_REGRAS_PERIODO, estado: "ok", isLoading: false }) }));
 vi.mock("@/lib/toast", () => ({ toast: { success: fn.sucesso, error: fn.erro } }));
 // A preparacao do fecho (detetar desvios e ler as assinaturas) entra simulada: aqui nao ha base.

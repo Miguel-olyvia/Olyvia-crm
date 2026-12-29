@@ -172,6 +172,8 @@ interface PessoaContratoTabProps {
   onRetribuicaoMudou?: () => void;
   /** Depois de renovar, terminar ou mudar a excepcao de fim de contrato: o pai recarrega a ficha. */
   onContratoMudou?: () => void;
+  /** «Terminar» abre o registo da saída (só nas empresas que o têm). */
+  aoTerminar?: () => void;
   /**
    * `hr.pessoas.vinculos.horas.corrigir`: CORRIGIR uma versao ja decorrida de
    * `pessoas_vinculos_horas` e permissao a parte, mais perigosa que ALTERAR
@@ -220,6 +222,7 @@ export function PessoaContratoTab({
   periodosError,
   onRetribuicaoMudou,
   onContratoMudou,
+  aoTerminar,
   podeCorrigirHoras,
   podeAnexarContratoAssinado,
   vinculosOpcoesDocumento,
@@ -591,6 +594,7 @@ export function PessoaContratoTab({
         vinculo={activo}
         podeEditar={podeEditar}
         onMudou={onContratoMudou}
+        aoTerminar={aoTerminar}
       />
 
       <ContratosAnterioresCard historico={historico} />

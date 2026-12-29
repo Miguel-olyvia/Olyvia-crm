@@ -510,6 +510,20 @@ function calcularLinhasAutomaticas(
     // "manual" nunca gera linha automatica.
   }
 
+  // O código diz SE se paga e a regra diz QUANTO: um feriado ou um descanso sem código próprio paga-se pelo código das horas extra, com
+  // a percentagem da regra para esse dia. Antes ficava a 0 €.
+  const geral = codigos.find((c) => c.activo && c.origem_automatica === "horas_extra" && c.modo_calculo === "percentagem_hora_normal");
+  for (const origem of ["feriado_trabalhado", "descanso_trabalhado"] as const) {
+    const minutos = Number(totais[MINUTOS_POR_ORIGEM[origem]]);
+    const pct = regra ? percentagemDaRegra(origem, regra) : null;
+    if (!geral || pct === null || minutos <= 0 || linhas.some((l) => l.origem === origem)) continue;
+    linhas.push({
+      codigoId: geral.id, codigo: geral.codigo, nome: geral.nome, origem, horas: minutos / 60,
+      valor: valorHoraReal === null ? 0 : arredondarAoCentimo((minutos / 60) * valorHoraReal * (1 + pct / 100)),
+      ...(totais.horasExtraFonte && totais.horasExtraFonte !== "bruto" ? { fonteHorasExtra: totais.horasExtraFonte, minutos } : {}),
+    });
+  }
+
   const semCodigo = (["horas_extra", "feriado_trabalhado", "descanso_trabalhado"] as const).some(
     (origem) => Number(totais[MINUTOS_POR_ORIGEM[origem]]) > 0 && !linhas.some((linha) => linha.origem === origem),
   );

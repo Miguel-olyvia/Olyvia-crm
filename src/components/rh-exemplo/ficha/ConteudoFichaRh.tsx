@@ -1,6 +1,6 @@
 // O que vai dentro do painel da ficha de RH: o cabeçalho com as ações, as abas fixas e, na parte que rola, o convite, o que
 // falta da admissão e o conteúdo da aba. Cada pessoa monta isto de raiz (a chave é o id). Os dados vêm da ficha real (usePessoa).
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { OlyviaLoader } from "@/components/ui/olyvia-loader";
 import { SheetClose, SheetDescription, SheetTitle } from "@/components/ui/sheet";
@@ -41,6 +41,8 @@ import { ListaAbasFicha } from "./ListaAbasFicha";
 import { PassoAcessoAdmissao } from "./PassoAcessoAdmissao";
 import type { TeclaNavegacao, Vizinhas } from "./navegacao";
 import { useContextoFicha, type ContextoFicha } from "./useContextoFicha";
+
+const AbaProcessos = lazy(() => import("@/components/bms/rh/processos/AbaProcessos"));
 
 export interface ConteudoFichaRhProps {
   id: string;
@@ -344,17 +346,24 @@ function FichaCompleta({ vizinhas, aoIr, aba, aoMudarAba, ficha, pessoa, aoPront
 const PAINEL = cn("mt-0", ENTRADA);
 
 function ConteudoAba(p: AbaProps & { aoMudarAba: (aba: string) => void; aoMudarCargo: () => void; resumoConvite: ResumoConvite | null }) {
+  // «Registar a saída», nos Contratos, abre os Processos já nessa parte.
+  const [naSaida, setNaSaida] = useState(false);
+  const abrirSaida = () => {
+    setNaSaida(true);
+    p.aoMudarAba("processos");
+  };
   return (
     <>
       <TabsContent value="visaoGeral" className={PAINEL}><AbaVisaoGeral {...p} aoAbrirAba={p.aoMudarAba} resumoConvite={p.resumoConvite} /></TabsContent>
       <TabsContent value="laborais" className={PAINEL}><AbaLaborais {...p} aoMudarCargo={p.aoMudarCargo} aoAbrirContratos={() => p.aoMudarAba("contratos")} /></TabsContent>
       <TabsContent value="pessoais" className={PAINEL}><AbaPessoais {...p} /></TabsContent>
-      <TabsContent value="contratos" className={PAINEL}><AbaContratos {...p} /></TabsContent>
+      <TabsContent value="contratos" className={PAINEL}><AbaContratos {...p} aoAbrirSaida={abrirSaida} /></TabsContent>
       <TabsContent value="planeamento" className={PAINEL}><AbaPlaneamento {...p} /></TabsContent>
       <TabsContent value="ausencias" className={PAINEL}><AbaAusencias {...p} /></TabsContent>
       <TabsContent value="documentos" className={PAINEL}><AbaDocumentos {...p} /></TabsContent>
       <TabsContent value="custo" className={PAINEL}><AbaCusto {...p} /></TabsContent>
       <TabsContent value="carreira" className={PAINEL}><AbaCarreira {...p} /></TabsContent>
+      <TabsContent value="processos" className={PAINEL}><Suspense fallback={<OlyviaLoader />}><AbaProcessos {...p} naSaida={naSaida} /></Suspense></TabsContent>
     </>
   );
 }

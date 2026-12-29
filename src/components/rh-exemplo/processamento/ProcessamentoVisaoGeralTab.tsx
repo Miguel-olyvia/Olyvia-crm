@@ -766,7 +766,7 @@ export function ProcessamentoVisaoGeralTab() {
                           ) : resultadoPessoa && resultadoPessoa.resultado.linhasAutomaticas.length + resultadoPessoa.resultado.linhasRegra.length > 0 ? (
                             <ul className="space-y-0.5 text-xs">
                               {resultadoPessoa.resultado.linhasAutomaticas.map((linha) => (
-                                <li key={linha.codigoId} className="tabular-nums">
+                                <li key={`${linha.codigoId}-${linha.origem}`} className="tabular-nums">
                                   {formatarLinhaCodigo(linha)}
                                 </li>
                               ))}
@@ -1064,7 +1064,7 @@ export function ProcessamentoVisaoGeralTab() {
                         {resultado.linhasAutomaticas.length + resultado.linhasRegra.length > 0 ? (
                           <ul className="space-y-0.5">
                             {resultado.linhasAutomaticas.map((linha) => (
-                              <li key={linha.codigoId} className="tabular-nums">
+                              <li key={`${linha.codigoId}-${linha.origem}`} className="tabular-nums">
                                 {formatarLinhaCodigo(linha)}
                               </li>
                             ))}

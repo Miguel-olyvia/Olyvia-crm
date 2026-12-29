@@ -276,7 +276,7 @@ export function ProcessamentoFluxoTab() {
           fecho={{
             mes, periodo, podeGerir: podeGerirPeriodo, aGravar: periodoHook.saving,
             aoAbrir: depoisDeGravar(periodoHook.abrir), aoFechar: depoisDeGravar(fecharComResultados),
-            motivoBloqueio: textoBloqueio,
+            motivoBloqueio: textoBloqueio, intervalo: { de: calculo.intervalo.de, ate: calculo.intervalo.ate },
           }}
           entrada={{
             argsBloqueio,

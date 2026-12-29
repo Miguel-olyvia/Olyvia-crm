@@ -242,6 +242,9 @@ export function PedirAusenciaSheet({
     return t("hr.ausencias.pedir.semAprovacao");
   }, [tipo, aprovadorChefiaNome, aprovoOPassoDeRh, t]);
 
+  /** Sem chefia no caminho, e com o passo do RH dispensado ou decidido por quem pede: a base aprova logo. */
+  const jaFicaMarcada = Boolean(tipo) && !(tipo?.exige_aprovacao_chefia && aprovadorChefiaNome) && (tipo?.exige_aprovacao_rh ? Boolean(aprovoOPassoDeRh) : !tipo?.exige_aprovacao_chefia);
+
   const submeter = async () => {
     setMostrarTodos(true);
     if (problemas.length > 0) {
@@ -262,7 +265,7 @@ export function PedirAusenciaSheet({
       toast.error(erro);
       return;
     }
-    toast.success(t("hr.ausencias.pedir.enviado"));
+    toast.success(t(jaFicaMarcada ? "rhJust.pedir.jaMarcada" : "hr.ausencias.pedir.enviado"));
     onFechar();
   };
 

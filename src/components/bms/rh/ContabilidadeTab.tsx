@@ -23,6 +23,7 @@ import { PilulaRh } from "@/components/rh-exemplo/visual/PilulaRh";
 import { BOTAO_GRADIENTE } from "@/components/rh-exemplo/visual/estilos";
 import { comContratoNoPeriodo, passaRecibosVerdes, pessoaDoMapa } from "./mapaDoCalculo";
 import { useNotasDeSaida } from "./useNotasDeSaida";
+import { HorasPorCliente, RegistoDePresencas, TicketInfancia, useTicketsInfancia } from "./avisos/MesDaFolha";
 
 const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 const euros = (n: number) => n.toLocaleString("pt-PT", { style: "currency", currency: "EUR" });
@@ -54,6 +55,8 @@ export function ContabilidadeTab() {
   const fechado = periodo?.estado === "fechado";
   const gravados = useProcessamentoResultados(periodo?.id, fechado);
   const { notas: notasDeSaida, falhou: semNotasDeSaida } = useNotasDeSaida(activeCompany?.id);
+  const mesDaFolha = `${ano}-${String(mes).padStart(2, "0")}-01`;
+  const tickets = useTicketsInfancia(mesDaFolha);
   const ficheiro = useRef<HTMLInputElement>(null);
   const [aPreencher, setAPreencher] = useState(false);
 
@@ -61,6 +64,7 @@ export function ContabilidadeTab() {
   const semSalarios = calculo.retribuicoesHook.recusado;
 
   const { linhas, recibosVerdes, cartao, diferentes } = useMemo(() => {
+    const infancia = new Map(tickets.dados.map((x) => [x.pessoa_id, Number(x.valor)]));
     const nomes = new Map(calculo.codigosActivos.map((c) => [c.id, c.nome]));
     const linhasDoMes: ReturnType<typeof linhaDoMapa>[] = [];
     const verdes: { id: string; nome: string; valor: number | null }[] = [];
@@ -96,6 +100,7 @@ export function ContabilidadeTab() {
         percentagens: { base: regra?.he_pct_dia_util ?? null, seguintes: regra?.he_pct_dia_util_seguintes ?? regra?.he_pct_dia_util ?? null, feriado: regra?.he_pct_feriado ?? null },
         mudouDeSalario: r.mudouAMeioDoMes,
         notaDaSaida: notasDeSaida.get(pessoa.id) ?? null,
+        ticketInfancia: infancia.get(pessoa.id) ?? null,
       }, { de, ate })));
       const detalhe = r.resultado.subsidioDetalhe;
       refeicao.push({
@@ -107,11 +112,11 @@ export function ContabilidadeTab() {
       });
     }
     return { linhas: linhasDoMes, recibosVerdes: verdes, cartao: linhasDoCartao(refeicao), diferentes: mudaram };
-  }, [calculo, de, ate, fechado, gravados.porPessoa, notasDeSaida]);
+  }, [calculo, de, ate, fechado, gravados.porPessoa, notasDeSaida, tickets.dados]);
 
   if (!podeVer) return <SemAcessoCard className="m-0" />;
 
-  const aCarregar = calculo.aCarregar || calculo.pessoasACarregar || calculo.pendentes > 0;
+  const aCarregar = calculo.aCarregar || calculo.pessoasACarregar || calculo.pendentes > 0 || tickets.estado === "a_carregar";
   const problemas = calculo.incompletas + calculo.semDesvios + calculo.semHorasExtra;
   const pronto = !aCarregar && !semSalarios && problemas === 0 && linhas.length > 0;
   const prazo = prazoDoMapa(ano, mes);
@@ -170,6 +175,7 @@ export function ContabilidadeTab() {
           ) : (
             <>
               {problemas > 0 && <Nota>Parte da assiduidade não se conseguiu ler. O mapa só se descarrega quando estiver completo: volte a abrir esta página.</Nota>}
+              {tickets.estado === "erro" && <Nota>Não consegui ler o Ticket Infância. Confirme as observações antes de enviar.</Nota>}
               {semNotasDeSaida && <Nota>Não consegui ler o motivo das saídas. Confirme as observações de quem saiu.</Nota>}
               {diferentes.length > 0 && <Nota>Este mês já está fechado e houve alterações depois do fecho em: {diferentes.join(", ")}. Confirme antes de enviar.</Nota>}
               {!fechado && linhas.length > 0 && <p className="text-sm text-muted-foreground">O mês ainda não está fechado: os números podem mudar até lá.</p>}
@@ -278,6 +284,9 @@ export function ContabilidadeTab() {
           </CartaoRh>
         </div>
       )}
+      <HorasPorCliente de={de} ate={ate} />
+      <RegistoDePresencas de={de} ate={ate} />
+      <TicketInfancia mes={mesDaFolha} />
     </div>
   );
 }

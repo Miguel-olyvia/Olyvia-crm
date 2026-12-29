@@ -133,7 +133,7 @@ export function ProcessamentoDetalheDialog({ pessoa, calculo, lancamentos, retri
               ) : (
                 resultado.linhasAutomaticas.map((l) => (
                   <Passo
-                    key={l.codigoId}
+                    key={`${l.codigoId}-${l.origem}`}
                     titulo={`${l.codigo} · ${l.nome}`}
                     conta={l.horas === null ? undefined : `${num(Math.round(l.horas * 100) / 100)} h`}
                     valor={euros(l.valor)}

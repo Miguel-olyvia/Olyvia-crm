@@ -104,7 +104,7 @@ const COLUNAS_VINCULO =
   // Documentos e periodo experimental sugerido, 20261123040000.
   "categoria_funcao, periodo_experimental_origem, " +
   // Admissao, 20261124080000.
-  "categoria_profissional, renovavel, isencao_horario, formacao_inicio, formacao_fim, " +
+  "categoria_profissional, renovavel, isencao_horario, formacao_inicio, formacao_fim, fim_decisao, " +
   // Regime contratual (individual | coletivo). A migration que cria a coluna
   // tem de entrar JUNTO com este codigo: pedir uma coluna que ainda nao existe
   // faz falhar TODAS as leituras de pessoas_vinculos.

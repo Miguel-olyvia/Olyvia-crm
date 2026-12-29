@@ -96,6 +96,7 @@ function DuracaoEFim() {
         g="extra" k="renovavel" id="hr-novo-renovavel" rotulo={t("hr.contrato.renovavel")} opcoes={opcoes(t, "rhNova.simNao", SIM_NAO)}
         vazio={t("rhNova.porDecidir")}
       />
+      <CampoT g="extra" k="motivo_termo" id="hr-novo-motivo-termo" largo rotulo={t("hr.contrato.campo.motivo_termo")} ajuda={t("rhNova.h.motivoTermo")} />
     </>
   );
 }

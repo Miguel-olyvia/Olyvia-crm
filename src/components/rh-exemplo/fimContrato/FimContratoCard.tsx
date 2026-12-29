@@ -45,6 +45,8 @@ interface FimContratoCardProps {
   podeEditar: boolean;
   /** Depois de renovar, terminar ou mudar a excepcao: o pai recarrega a ficha. */
   onMudou?: () => void;
+  /** Quando existe, «Terminar» abre o registo da saída em vez da janela simples. */
+  aoTerminar?: () => void;
 }
 
 function Linha({ rotulo, children }: { rotulo: string; children: ReactNode }) {
@@ -56,7 +58,7 @@ function Linha({ rotulo, children }: { rotulo: string; children: ReactNode }) {
   );
 }
 
-export function FimContratoCard({ organizationId, vinculo, podeEditar, onMudou }: FimContratoCardProps) {
+export function FimContratoCard({ organizationId, vinculo, podeEditar, onMudou, aoTerminar }: FimContratoCardProps) {
   const { t } = useTranslation();
   const fim = usePessoaContratoFim(vinculo?.id ?? null, organizationId, onMudou);
   const [aRenovar, setARenovar] = useState(false);
@@ -124,12 +126,12 @@ export function FimContratoCard({ organizationId, vinculo, podeEditar, onMudou }
 
         <IndicacaoDoResponsavelReal vinculoId={vinculo.id} dataFim={vinculo.data_fim} indicacoes={fim.indicacoes} />
 
-        {podeEditar && (
+        {podeEditar && vinculo.fim_decisao !== "terminar" && (
           <div className="flex flex-wrap gap-2">
             <Button size="sm" onClick={() => setARenovar(true)} disabled={fim.saving}>
               {t("hr.fimContrato.renovar.botao")}
             </Button>
-            <Button size="sm" variant="outline" onClick={() => setATerminar(true)} disabled={fim.saving}>
+            <Button size="sm" variant="outline" onClick={() => (aoTerminar ? aoTerminar() : setATerminar(true))} disabled={fim.saving}>
               {t("hr.fimContrato.terminar.botao")}
             </Button>
           </div>

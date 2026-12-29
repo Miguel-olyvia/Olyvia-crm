@@ -9,6 +9,11 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { LanguageProvider } from "@/contexts/LanguageContext";
 
 const SEM_REGRAS_PERIODO: never[] = [];
+// O que falta decidir no período tem os seus testes (FecharReabrirMes.test.tsx): aqui não há nada pendente.
+vi.mock("@/components/bms/rh/avisos/PendentesDoMes", async () => {
+  const { useEffect } = await import("react");
+  return { PendentesDoMes: ({ aoVer }: { aoVer: (visto: boolean, preciso: boolean) => void }) => { useEffect(() => aoVer(false, false), []); return null; } }; // eslint-disable-line react-hooks/exhaustive-deps
+});
 vi.mock("@/hooks/usePeriodoFolhaRegras", () => ({ usePeriodoFolhaRegras: () => ({ regras: SEM_REGRAS_PERIODO, estado: "ok", isLoading: false }) }));
 
 const m = vi.hoisted(() => ({

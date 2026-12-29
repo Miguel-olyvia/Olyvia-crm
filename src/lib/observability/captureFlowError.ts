@@ -6,6 +6,9 @@ import * as Sentry from "@sentry/react";
  * Sentry so an alert can fire per flow instead of drowning in generic noise.
  */
 export type BusinessFlow =
+  // Os processos do RH (entrada, saída, medicina, formação) e os ficheiros deles.
+  | "rh-processos"
+  | "rh-ficheiro-subir"
   | "proposal-workflow"
   // The proposal's stored value silently drifting out of date after a
   // rejection/reopen. Kept apart from `proposal-workflow` because the symptom

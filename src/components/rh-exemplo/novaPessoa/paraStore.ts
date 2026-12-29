@@ -124,11 +124,10 @@ function sindicalizacao(v: ValoresNovaPessoa): ExtrasNovaPessoa["sindicalizacao"
   };
 }
 
+const comTermo = (v: ValoresNovaPessoa): boolean => v.contrato.tipo_contrato !== "" && v.contrato.tipo_contrato !== "sem_termo";
+
 /** O fim só existe num contrato com termo. */
-function dataFimDe(v: ValoresNovaPessoa): string | null {
-  const tipo = v.contrato.tipo_contrato;
-  return tipo === "" || tipo === "sem_termo" ? null : texto(v.contrato.data_fim);
-}
+const dataFimDe = (v: ValoresNovaPessoa): string | null => (comTermo(v) ? texto(v.contrato.data_fim) : null);
 
 function vinculo(v: ValoresNovaPessoa): ExtrasNovaPessoa["vinculo"] {
   const c = v.contrato;
@@ -141,7 +140,7 @@ function vinculo(v: ValoresNovaPessoa): ExtrasNovaPessoa["vinculo"] {
     regime_contratual: c.regime_contratual,
     data_fim: dataFimDe(v),
     data_antiguidade: texto(c.data_antiguidade),
-    motivo_termo: null,
+    motivo_termo: comTermo(v) ? texto(e.motivo_termo) : null,
     periodo_experimental_dias: dias,
     periodo_experimental_ate: dias === null || inicio === null ? null : dataDoPeriodoExperimental(inicio, dias),
     periodo_experimental_origem: dias === null ? null : "manual",

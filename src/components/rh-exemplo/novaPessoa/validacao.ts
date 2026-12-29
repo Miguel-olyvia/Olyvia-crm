@@ -136,6 +136,9 @@ function problemasDasDatasDoContrato(v: ValoresNovaPessoa, hoje: string): Proble
   return lista;
 }
 
+/** Um contrato a termo (certo ou incerto) sem o motivo escrito vale como contrato sem termo. */
+const aTermo = (v: ValoresNovaPessoa): boolean => v.contrato.tipo_contrato.startsWith("termo_");
+
 /**
  * Os campos só do RH: data de contratação, tipo de contrato e duodécimos. Nunca vão para o convite. Todos opcionais: o tipo e a
  * data de início exigem-se juntos se algum campo do contrato for escrito; os duodécimos só se houver cargo E contrato (só então
@@ -148,6 +151,7 @@ function problemasDoRh(v: ValoresNovaPessoa, hoje: string): ProblemaNova[] {
   if (v.contrato.tipo_contrato === "termo_certo" && v.contrato.data_fim.trim() === "") {
     acrescentar(lista, "hr-novo-data-fim", OBRIGATORIO);
   }
+  if (aTermo(v) && v.extra.motivo_termo.trim() === "") acrescentar(lista, "hr-novo-motivo-termo", OBRIGATORIO);
   return lista;
 }
 
@@ -249,5 +253,6 @@ export function idsObrigatorios(v: ValoresNovaPessoa, o: OpcoesValidacao): Reado
   }
   if (retribuicaoADefinir(v)) ids.add("hr-novo-duodecimos");
   if (v.contrato.tipo_contrato === "termo_certo") ids.add("hr-novo-data-fim");
+  if (aTermo(v)) ids.add("hr-novo-motivo-termo");
   return ids;
 }

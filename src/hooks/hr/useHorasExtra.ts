@@ -339,6 +339,27 @@ export function useHorasExtraAcoes() {
     [organizationId, refazer, comGuarda],
   );
 
+  /** As horas passam a folga: não se pagam, e os dias ficam no contador de folgas da pessoa. */
+  const trocarPorFolga = useCallback(
+    async (id: string): Promise<ResultadoHE & { dias?: number }> => {
+      if (!organizationId) return recusa("pedido_invalido");
+      return comGuarda(async () => {
+        try {
+          const { data, error } = await rpc("rpc_hr_hora_extra_por_folga", { p_id: id, p_organization_id: organizationId });
+          if (error) {
+            if (CODIGOS_QUE_DESACTUALIZAM.has(codigoDeErroHorasExtra(error) ?? "")) await refazer();
+            return falha(error, "hr-hora-extra-decidir");
+          }
+          await refazer();
+          return { ...SUCESSO_HE, dias: Number(data) };
+        } catch (e) {
+          return falha(e, "hr-hora-extra-decidir");
+        }
+      }, () => recusa("pedido_em_curso"));
+    },
+    [organizationId, refazer, comGuarda],
+  );
+
   const registar = useCallback(
     async (p: PedidoRegistoHoraExtra): Promise<ResultadoRegisto> => {
       const semResposta = (r: ResultadoHE): ResultadoRegisto => ({ ...r, acimaDoLimite: false, semAutorizacao: false });
@@ -417,7 +438,7 @@ export function useHorasExtraAcoes() {
     [organizationId, refazer, comGuarda],
   );
 
-  return { decidir, registar, detetar, aExecutar };
+  return { decidir, trocarPorFolga, registar, detetar, aExecutar };
 }
 
 export type { LimitesHE, ResumoDeteccao, SaldoHE, ResultadoHE };

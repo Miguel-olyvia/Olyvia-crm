@@ -139,6 +139,7 @@ const RhOrganizacao = lazyPagina(() => import("./pages/rh-exemplo/RhOrganizacao"
 const RhModelosDocumentos = lazyPagina(() => import("./pages/rh-exemplo/RhModelosDocumentos"));
 const RhProcessamentoSalarial = lazyPagina(() => import("./pages/rh-exemplo/RhProcessamentoSalarial"));
 const RhConfiguracaoAdmissao = lazyPagina(() => import("./pages/rh-exemplo/RhConfiguracaoAdmissao"));
+const RhAvisos = lazyPagina(() => import("./pages/rh-exemplo/RhAvisos"));
 const RhCustos = lazyPagina(() => import("./pages/rh-exemplo/RhCustos"));
 const RhRegrasFimContrato = lazyPagina(() => import("./pages/rh-exemplo/RhRegrasFimContrato"));
 const RhConviteAdmissao = lazyPagina(() => import("./pages/rh-exemplo/RhConviteAdmissao"));
@@ -411,6 +412,7 @@ const App = () => (
                       {/* Link antigo: as horas extra da pessoa passaram a ser uma aba de «O meu ponto». */}
                       <Route path="/rh-exemplo/minhas-horas-extra" element={<Navigate to="/rh-exemplo/assiduidade?aba=horas-extra" replace />} />
                       <Route path="/rh-exemplo/custos" element={<ProtectedRoute permission="hr.pessoas.retribuicao.view"><RhCustos /></ProtectedRoute>} />
+                      <Route path="/rh-exemplo/avisos" element={<ProtectedRoute permission="hr.pessoas.vinculos.edit"><RhAvisos /></ProtectedRoute>} />
                       <Route path="/rh-exemplo/admissao" element={<ProtectedRoute permissions={["hr.pessoas.convite.enviar", "hr.onboarding.approve"]}><RhAdmissaoIndice /></ProtectedRoute>} />
                       <Route path="/rh-exemplo/admissao/configuracao" element={<ProtectedRoute permission="hr.admissao.obrigatorios.gerir"><RhConfiguracaoAdmissao /></ProtectedRoute>} />
                       <Route path="/rh-exemplo/contratos/configuracao" element={<ProtectedRoute permission="hr.contratos.regras.gerir"><RhRegrasFimContrato /></ProtectedRoute>} />

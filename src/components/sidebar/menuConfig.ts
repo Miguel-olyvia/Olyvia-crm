@@ -59,6 +59,7 @@ import {
   Eye,
   Briefcase,
   Inbox,
+  BellRing,
 } from "lucide-react";
 import type { InventoryCounterKey } from "@/hooks/useInventoryToday";
 import { BASE_NOVO, INVENTARIO_NOVO_ATIVO } from "@/pages/inventario-novo/separadores";
@@ -378,11 +379,12 @@ export const menuSections: MenuSection[] = [
     // lista de Pessoas: ficam em `paths` para esses botões não levarem ao início.
     paths: [
       "/rh-exemplo/pessoas", "/rh-exemplo/assiduidade-e-ausencias", "/rh-exemplo/custos", "/equipas-obra", "/rh-exemplo/centros", "/rh-exemplo/organizacao",
-      "/rh-exemplo/documentos/modelos", "/rh-exemplo/processamento-salarial", "/rh-exemplo/admissao", "/rh-exemplo/contratos", "/rh-exemplo/denuncias",
+      "/rh-exemplo/documentos/modelos", "/rh-exemplo/processamento-salarial", "/rh-exemplo/admissao", "/rh-exemplo/contratos", "/rh-exemplo/denuncias", "/rh-exemplo/avisos",
     ],
     permissions: [],
     items: [
       { to: "/rh-exemplo/pessoas", icon: Users, labelKey: "sidebar.rhExemploPessoas", permissions: PERMISSOES_RH.pessoas },
+      { to: "/rh-exemplo/avisos", icon: BellRing, labelKey: "sidebar.bmgRhAvisos", permissions: ["hr.pessoas.vinculos.edit"] },
       { to: "/rh-exemplo/organizacao", icon: Network, labelKey: "sidebar.rhExemploOrganizacao", permissions: PERMISSOES_RH.organizacao },
       { to: "/equipas-obra", icon: UsersRound, labelKey: "sidebar.bmgEquipas", permissions: ["negocios.obra.planear", "users.create"] },
       { to: "/rh-exemplo/assiduidade-e-ausencias", icon: CalendarRange, labelKey: "sidebar.bmgHorariosAusencias", permissions: PERMISSOES_RH.assiduidadeEAusencias },

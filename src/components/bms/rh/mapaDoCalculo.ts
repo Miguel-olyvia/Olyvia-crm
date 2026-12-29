@@ -30,6 +30,8 @@ export interface EntradaDaPessoa {
   mudouDeSalario: boolean;
   /** O que o registo de saída diz (motivo, iniciativa e aviso prévio), quando existe. */
   notaDaSaida?: string | null;
+  /** O Ticket Infância do mês: o modelo não tem coluna, vai nas observações. */
+  ticketInfancia?: number | null;
 }
 
 const dataPt = (iso: string): string => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
@@ -95,6 +97,7 @@ export function pessoaDoMapa(e: EntradaDaPessoa, periodo: { de: string; ate: str
       ...(entrada ? [`Entrou a ${dataPt(entrada)}`] : []),
       ...(saida ? [e.notaDaSaida ? `Saiu a ${dataPt(saida)} (${e.notaDaSaida})` : `Saiu a ${dataPt(saida)}`] : []),
       ...(e.mudouDeSalario ? ["O salário mudou a meio do mês"] : []),
+      ...(e.ticketInfancia ? [`Ticket Infância: ${e.ticketInfancia.toLocaleString("pt-PT", { minimumFractionDigits: 2, useGrouping: false })} €`] : []),
     ],
   };
 }

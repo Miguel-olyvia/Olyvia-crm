@@ -6,14 +6,19 @@ import { PessoaContratoTab } from "@/components/rh-exemplo/PessoaContratoTab";
 import { PessoaDocumentosTab } from "@/components/rh-exemplo/PessoaDocumentosTab";
 import { PessoaHorarioTab } from "@/components/rh-exemplo/PessoaHorarioTab";
 import { PortalColaboradorRhReal } from "@/components/rh-exemplo/portal/PortalColaboradorRhReal";
+import { FaixaSaida, useRegistoDeSaidas } from "@/components/bms/rh/processos/FaixaSaida";
 import { SemAcesso, type AbaProps } from "./AbasPessoa";
 
-export function AbaContratos({ ficha, pessoa, ctx }: AbaProps) {
+export function AbaContratos({ ficha, pessoa, ctx, aoAbrirSaida }: AbaProps & { aoAbrirSaida?: () => void }) {
   const w = ctx.trabalho;
+  const comRegisto = useRegistoDeSaidas();
   if (!w.podeVerVinculos) return <SemAcesso />;
   const recarregar = () => void ficha.refresh();
   return (
+    <div className="space-y-4">
+    <FaixaSaida vinculos={ficha.vinculos} aoAbrir={comRegisto ? aoAbrirSaida : undefined} />
     <PessoaContratoTab
+      aoTerminar={comRegisto ? aoAbrirSaida : undefined}
       pessoaId={pessoa.id} organizationId={pessoa.organization_id} vinculos={ficha.vinculos} retribuicao={ficha.retribuicao}
       podeEditar={w.podeEditarVinculos} podeVerRetribuicao={w.podeVerRetribuicao} podeEditarRetribuicao={w.podeEditarRetribuicao}
       podeCorrigirRetribuicao={w.podeCorrigirRetribuicao} cargo={ctx.cargos.find((c) => c.id === pessoa.cargo_id) ?? null}
@@ -22,6 +27,7 @@ export function AbaContratos({ ficha, pessoa, ctx }: AbaProps) {
       podeAnexarContratoAssinado={ctx.permissoesDocumentos.emitir} vinculosOpcoesDocumento={ctx.vinculosOpcoesDocumento}
       dataAdmissaoProvisoria={pessoa.data_admissao} dataSaidaGravada={pessoa.data_saida} dataAntiguidadeGravada={pessoa.data_antiguidade} carregando={ficha.loading === true} saving={ficha.saving} onGuardarVinculo={ficha.saveVinculo}
     />
+    </div>
   );
 }
 

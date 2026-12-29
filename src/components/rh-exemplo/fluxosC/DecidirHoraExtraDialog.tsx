@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useHorasExtraAcoes } from "@/components/rh-exemplo/hooks/horasExtraReal";
+import { usePermissions } from "@/components/rh-exemplo/hooks/usePermissions";
 import { useTranslation } from "@/hooks/useTranslation";
 import { toast } from "@/lib/toast";
 import { minutosEmHoras, dataCurta } from "./formatosC";
@@ -38,7 +39,8 @@ function DecidirConteudo({ pedido, aoFechar }: { pedido: PedidoDecisao; aoFechar
   const [motivo, setMotivo] = useState("");
   const [tentou, setTentou] = useState(false);
   const [erroBase, setErroBase] = useState<string | null>(null);
-  const { decidir, aExecutar } = useHorasExtraAcoes();
+  const { decidir, trocarPorFolga, aExecutar } = useHorasExtraAcoes();
+  const { hasPermission } = usePermissions();
 
   const { hora, decisao, pessoaNome } = pedido;
   const exigeMotivo = decisao === "rejeitar" || confirmaExigeMotivo(hora);
@@ -56,6 +58,17 @@ function DecidirConteudo({ pedido, aoFechar }: { pedido: PedidoDecisao; aoFechar
       return;
     }
     toast.success(t(decisao === "confirmar" ? "rhFluxosC.he.decisao.confirmadaOk" : "rhFluxosC.he.decisao.rejeitadaOk"));
+    aoFechar();
+  };
+
+  const porFolga = async () => {
+    setErroBase(null);
+    const r = await trocarPorFolga(hora.id);
+    if (!r.ok) {
+      setErroBase(r.erro);
+      return;
+    }
+    toast.success(t("rhHeReal.folga.ok", { dias: (r.dias ?? 0).toLocaleString("pt-PT") }));
     aoFechar();
   };
 
@@ -101,6 +114,12 @@ function DecidirConteudo({ pedido, aoFechar }: { pedido: PedidoDecisao; aoFechar
           )}
         </div>
         {erroBase && <p role="alert" className="text-sm text-destructive">{erroBase}</p>}
+        {decisao === "confirmar" && hasPermission("hr.ausencias.ajustar") && (
+          <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-muted/50 px-4 py-3">
+            <p className="min-w-0 flex-1 basis-48 text-sm">{t("rhHeReal.folga.texto")}</p>
+            <Button type="button" variant="secondary" className="min-h-11 rounded-full" disabled={aExecutar} onClick={() => void porFolga()}>{t("rhHeReal.folga.botao")}</Button>
+          </div>
+        )}
         <DialogFooter className="gap-2 sm:gap-2">
           <Button type="button" variant="outline" className="min-h-11" onClick={aoFechar}>
             {t("rhFluxosC.comum.cancelar")}

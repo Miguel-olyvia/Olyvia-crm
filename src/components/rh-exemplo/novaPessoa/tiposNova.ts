@@ -17,6 +17,8 @@ export interface ExtrasForm {
   categoria_funcao: CategoriaFuncao | "";
   categoria_profissional: string;
   renovavel: SimNao;
+  /** Porque é que o contrato é a termo. A lei pede-o por escrito. */
+  motivo_termo: string;
   isencao_horario: boolean;
   conta_agencia: string;
   emergencia_telefone_alt: string;
@@ -46,6 +48,7 @@ export const EXTRAS_VAZIOS: Readonly<ExtrasForm> = {
   categoria_funcao: "",
   categoria_profissional: "",
   renovavel: "",
+  motivo_termo: "",
   isencao_horario: false,
   conta_agencia: "",
   emergencia_telefone_alt: "",
