@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { classificacao, deuCerto, faltaNaIndicacao, formDasRegras, nivel, oQueFalta, pagoEm, porDecidir, porPagar, premioDoCliente, regrasDoForm, situacao, somas, textoClienteRegra, textoLinha, type IndicacaoGerida, type LinhaPremio, type NovaIndicacao } from "./regrasPremios";
+import { exemploPremios, somaMeses } from "./exemploPremios";
 
 const linha = (x: Partial<LinhaPremio>): LinhaPremio => ({ marco: "entrada", numero: 1, quando: null, valor: 25, estado: "previsto", pago_em: null, ...x });
 const ind = (x: Partial<IndicacaoGerida>): IndicacaoGerida => ({
@@ -61,4 +62,16 @@ describe("o painel", () => {
     expect(regrasDoForm({ ...f, cliente_pct: "" })).toEqual({ regras: { ...r, cliente_pct: null } });
     for (const x of [{ pessoa_entrada: "" }, { pessoa_6m: "-1" }, { cliente_pct: "0" }, { cliente_pct: "101" }, { cliente_meses: "0" }, { cliente_meses: "1,5" }]) expect(regrasDoForm({ ...f, ...x })).toHaveProperty("erro");
   });
+});
+
+describe("o exemplo", () => {
+  const r = { ativo: false, pessoa_entrada: 25, pessoa_6m: 50, pessoa_12m: 25, cliente_pct: 10, cliente_meses: 3 };
+  it("usa as regras da casa e bate certo em qualquer dia", () => {
+    for (const hoje of ["2026-12-29", "2027-03-31", "2028-02-29"]) {
+      const d = exemploPremios(r, hoje), s = somas(d.indicacoes);
+      expect(d.regras.ativo).toBe(true); expect(s.ganho).toBe(240 + 50 + 25); expect(s.pago).toBe(185 * 3 + 25 + 100); expect(nivel(d.indicacoes)).toMatchObject({ nome: "Prata", certas: 5, faltam: 1 });
+    }
+  });
+  it("sem percentagem definida usa uma de exemplo", () => expect(exemploPremios({ ...r, cliente_pct: null }, "2026-12-29").regras.cliente_pct).toBe(20));
+  it("somar meses não salta de mês", () => { expect(somaMeses("2027-03-31", -1)).toBe("2027-02-28"); expect(somaMeses("2026-08-31", 6)).toBe("2027-02-28"); expect(somaMeses("2026-12-15", 1)).toBe("2027-01-15"); });
 });

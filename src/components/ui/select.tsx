@@ -83,6 +83,7 @@ const SelectContent = React.forwardRef<
         )}
         style={{
           scrollbarWidth: 'thin',
+          scrollbarColor: 'hsl(var(--muted-foreground) / 0.4) transparent',
         }}
       >
         {children}

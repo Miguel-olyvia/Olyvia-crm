@@ -297,3 +297,30 @@ html.tema-bmg-site :is(.bms-janela, .bms-painel) .bg-card :is(input:not([type="c
   .bms-corre { animation: bms-corre 1.1s linear infinite; }
   .bms-salta { animation: bms-salta 0.5s var(--bms-mola, ease) backwards; animation-delay: calc(min(var(--i, 0), 30) * 25ms + 150ms); }
 }
+
+/* ---------- As barras de rolar (29/12/2026): uma pastilha azul, sem calha nem setas ----------
+   Só com rato: no telemóvel fica a do sistema, que aparece por cima e não rouba espaço. O :where mantém a força no mínimo, para quem
+   esconde a barra de propósito continuar a poder fazê-lo. */
+@media (hover: hover) and (pointer: fine) and (forced-colors: none) {
+  html.tema-bmg-site { --rolar: 230 78% 72%; --rolar-forte: 230 100% 63%; }
+  :where(html.tema-bmg-site)::-webkit-scrollbar,
+  :where(html.tema-bmg-site) ::-webkit-scrollbar { width: 12px; height: 12px; }
+  :where(html.tema-bmg-site)::-webkit-scrollbar-track,
+  :where(html.tema-bmg-site) ::-webkit-scrollbar-track,
+  :where(html.tema-bmg-site) ::-webkit-scrollbar-corner { background: transparent; }
+  :where(html.tema-bmg-site)::-webkit-scrollbar-thumb,
+  :where(html.tema-bmg-site) ::-webkit-scrollbar-thumb { min-height: 48px; min-width: 48px; border: 3px solid transparent; border-radius: 999px; background: hsl(var(--rolar)) content-box; }
+  :where(html.tema-bmg-site)::-webkit-scrollbar-thumb:hover,
+  :where(html.tema-bmg-site) ::-webkit-scrollbar-thumb:hover,
+  :where(html.tema-bmg-site)::-webkit-scrollbar-thumb:active,
+  :where(html.tema-bmg-site) ::-webkit-scrollbar-thumb:active { border-width: 2px; background-color: hsl(var(--rolar-forte)); }
+  /* no menu escuro: mais fina e mais apagada, e acende quando se passa por ele */
+  html.tema-bmg-site .scrollbar-thin::-webkit-scrollbar { width: 10px; height: 10px; }
+  html.tema-bmg-site .scrollbar-thin::-webkit-scrollbar-track { margin-block: 8px; background: transparent; }
+  html.tema-bmg-site .scrollbar-thin::-webkit-scrollbar-thumb { border: 3px solid transparent; background: hsl(230 60% 62% / 0.55) content-box; }
+  html.tema-bmg-site .scrollbar-thin:hover::-webkit-scrollbar-thumb { background-color: hsl(231 100% 74%); }
+  html.tema-bmg-site .scrollbar-thin::-webkit-scrollbar-thumb:hover { border-width: 2px; background-color: hsl(231 100% 77%); }
+  @supports not selector(::-webkit-scrollbar) {
+    html.tema-bmg-site { scrollbar-color: hsl(var(--rolar)) transparent; }
+  }
+}

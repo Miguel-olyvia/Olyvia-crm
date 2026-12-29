@@ -6,7 +6,7 @@ import { Festa, useFesta } from "../jogo/Festa";
 import { CARTAO, Pastilhas, TOM, Vazio, ordem } from "../pecas";
 import { JanelaIndicar } from "./JanelaIndicar";
 import { CartaoIndicacao, Contador, Moedas } from "./pecasPremios";
-import { NIVEIS, dinheiro, nivel, premioDoCliente, somas, textoClienteRegra, totalPessoa, type MeusPremios, type RegrasPremios } from "./regrasPremios";
+import { NIVEIS, dinheiro, nivel, premioDoCliente, somas, textoClienteRegra, totalPessoa, type MeusPremios, type NovaIndicacao, type RegrasPremios } from "./regrasPremios";
 
 type Filtro = "todas" | "pessoa" | "cliente";
 
@@ -23,7 +23,8 @@ function Simulador({ regras }: { regras: RegrasPremios }) {
   );
 }
 
-export function Carteira({ dados: d }: { dados: MeusPremios }) {
+/** `experimentar`: no exemplo de quem gere, o que se indica fica só no ecrã. */
+export function Carteira({ dados: d, experimentar }: { dados: MeusPremios; experimentar?: (n: NovaIndicacao) => void }) {
   const [janela, setJanela] = useState<"pessoa" | "cliente" | null>(null), [filtro, setFiltro] = useState<Filtro>("todas"), { quando, festejar } = useFesta();
   const s = somas(d.indicacoes), n = nivel(d.indicacoes), r = d.regras, lista = d.indicacoes.filter((i) => filtro === "todas" || i.tipo === filtro), conta = (t: Filtro) => d.indicacoes.filter((i) => t === "todas" || i.tipo === t).length;
   if (!d.pessoa) return <Vazio titulo="A tua conta ainda não tem carteira" texto="Falta ligar a tua conta à tua ficha de colaborador. Fala com os recursos humanos." />;
@@ -77,7 +78,7 @@ export function Carteira({ dados: d }: { dados: MeusPremios }) {
         {lista.length ? <ul className="space-y-4">{lista.map((i, k) => <CartaoIndicacao key={i.id} i={i} ordem={k} />)}</ul>
           : <Vazio titulo={d.indicacoes.length ? "Ainda nenhuma deste tipo" : "Ainda não indicaste ninguém"} texto={r.ativo ? `Conheces alguém que quer trabalhar connosco, ou um prédio que precisa de ajuda? Por uma pessoa, recebes logo ${dinheiro(Number(r.pessoa_entrada))} quando ela assinar.` : undefined} />}
       </section>
-      {janela ? <JanelaIndicar tipo={janela} regras={r} fechar={() => setJanela(null)} feito={() => { setJanela(null); setFiltro("todas"); festejar(); }} /> : null}
+      {janela ? <JanelaIndicar tipo={janela} regras={r} experimentar={experimentar} fechar={() => setJanela(null)} feito={() => { setJanela(null); setFiltro("todas"); festejar(); }} /> : null}
     </div>
   );
 }

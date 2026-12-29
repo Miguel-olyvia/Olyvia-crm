@@ -28,5 +28,13 @@ describe("prémios", () => {
     fireEvent.click(screen.getByRole("button", { name: "Voltar" })); fireEvent.click(screen.getAllByRole("button", { name: "Fechar" })[0]!);
     fireEvent.click(screen.getByRole("button", { name: "Pagar" })); await act(async () => { fireEvent.click(screen.getByRole("button", { name: /Já paguei/ })); }); expect(m.pagar.mock.calls[0]![0]).toMatchObject({ quem: "q", total: 200 });
   });
+  it("quem gere vê o exemplo de um técnico, e o que experimenta não se grava", () => {
+    m.meus = { ...eu, gere: true, regras: { ...regras, cliente_pct: null } }; abrir(); fireEvent.click(screen.getByRole("button", { name: "Exemplo" }));
+    expect(screen.getByRole("note")).toHaveTextContent(/nada fica gravado.*20 %/); expect(screen.getByRole("heading", { name: "Clínica do Jardim" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Indicar uma pessoa/ })); const j = within(screen.getByRole("dialog"));
+    fireEvent.change(j.getByLabelText("Nome"), { target: { value: "Rita Nova" } }); fireEvent.change(j.getByLabelText("Telefone"), { target: { value: "912345678" } }); fireEvent.click(j.getByRole("checkbox")); fireEvent.click(j.getByRole("button", { name: "Indicar" }));
+    expect(m.indicar).not.toHaveBeenCalled(); expect(screen.getByRole("heading", { name: "Rita Nova" })).toBeInTheDocument();
+  });
+  it("um colaborador não chega ao exemplo pelo endereço", () => { abrir("?v=exemplo"); expect(screen.queryByRole("note")).toBeNull(); expect(screen.queryByRole("button", { name: "Exemplo" })).toBeNull(); });
   it("sem o SQL diz qual falta", () => { m.meus = null; abrir(); expect(screen.getByText(/BMG 55/)).toBeInTheDocument(); });
 });

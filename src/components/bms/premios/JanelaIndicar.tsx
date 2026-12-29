@@ -11,7 +11,7 @@ import { JanelaForm } from "../contratos/JanelaForm";
 import { ASPETO_SERVICO, Campo, EscolhaCartoes, TOM } from "../pecas";
 import { dinheiro, faltaNaIndicacao, textoClienteRegra, totalPessoa, type NovaIndicacao, type RegrasPremios } from "./regrasPremios";
 
-export function JanelaIndicar({ tipo, regras, fechar, feito }: { tipo: "pessoa" | "cliente"; regras: RegrasPremios; fechar: () => void; feito: () => void }) {
+export function JanelaIndicar({ tipo, regras, experimentar, fechar, feito }: { tipo: "pessoa" | "cliente"; regras: RegrasPremios; experimentar?: (d: NovaIndicacao) => void; fechar: () => void; feito: () => void }) {
   const id = useId(), indicar = useIndicar(), pessoa = tipo === "pessoa";
   const [d, setD] = useState<NovaIndicacao>({ tipo, nome: "", empresa: "", telefone: "", email: "", servicos: [], nota: "", autorizou: false }), [tentou, setTentou] = useState(false);
   const mudar = (x: Partial<NovaIndicacao>) => setD((a) => ({ ...a, ...x })), falta = faltaNaIndicacao(d);
@@ -20,7 +20,7 @@ export function JanelaIndicar({ tipo, regras, fechar, feito }: { tipo: "pessoa" 
       titulo={pessoa ? "Indicar uma pessoa" : "Indicar um cliente"} fechar={fechar} aGravar={indicar.isPending} erro={tentou ? falta : null} gravarRotulo="Indicar"
       descricao={pessoa ? `Se entrar e ficar um ano, ganhas ${dinheiro(totalPessoa(regras))}.` : regras.cliente_pct == null ? "Ganhas uma parte da mensalidade quando o serviço começar." : `Ganhas ${textoClienteRegra(regras)} quando o serviço começar.`}
       figura={<span className={cn("grid h-14 w-14 shrink-0 place-items-center rounded-full", pessoa ? TOM.lilas : TOM.azul)}>{pessoa ? <UserRound className="h-7 w-7" aria-hidden="true" /> : <Building2 className="h-7 w-7" aria-hidden="true" />}</span>}
-      aoSubmeter={() => { setTentou(true); if (!falta) return indicar.mutateAsync(d).then(feito, () => undefined); }}
+      aoSubmeter={() => { setTentou(true); if (falta) return; if (experimentar) { experimentar(d); feito(); return; } return indicar.mutateAsync(d).then(feito, () => undefined); }}
     >
       {pessoa ? null : (
         <>
