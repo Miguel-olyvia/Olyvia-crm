@@ -32,6 +32,8 @@ $guardas$;
 CREATE FUNCTION pg_temp.trocar(p_fn text, p_antes text, p_depois text) RETURNS void LANGUAGE plpgsql AS $f$
 DECLARE v_def text;
 BEGIN
+  -- Colado no Windows, o texto pode trazer CRLF: compara-se sempre sem ele.
+  p_antes := replace(p_antes, E'\r', ''); p_depois := replace(p_depois, E'\r', '');
   v_def := replace(pg_get_functiondef(p_fn::regprocedure), E'\r', '');
   IF (length(v_def) - length(replace(v_def, p_antes, ''))) / length(p_antes) <> 1 THEN
     RAISE EXCEPTION 'T1: a função % mudou e não sei onde mexer (%). Nada foi alterado.', p_fn, left(p_antes, 60);

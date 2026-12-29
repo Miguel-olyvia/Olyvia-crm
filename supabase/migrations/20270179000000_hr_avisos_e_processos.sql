@@ -688,6 +688,8 @@ END $f$;
 CREATE FUNCTION pg_temp.trocar(p_funcao regprocedure, p_antes text, p_depois text) RETURNS void LANGUAGE plpgsql AS $f$
 DECLARE d text := replace(pg_get_functiondef(p_funcao), E'\r', '');
 BEGIN
+  -- Colado no Windows, o texto pode trazer CRLF: compara-se sempre sem ele.
+  p_antes := replace(p_antes, E'\r', ''); p_depois := replace(p_depois, E'\r', '');
   IF (length(d) - length(replace(d, p_antes, ''))) / length(p_antes) <> 1 THEN RAISE EXCEPTION 'Texto não encontrado uma só vez em %', p_funcao; END IF;
   EXECUTE replace(d, p_antes, p_depois);
 END $f$;
