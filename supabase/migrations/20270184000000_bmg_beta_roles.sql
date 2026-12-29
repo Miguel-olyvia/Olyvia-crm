@@ -26,7 +26,7 @@ CREATE TEMP TABLE t_roles_bmg (ordem integer, code text, name text, description 
 
 DO $roles$
 DECLARE
-  k_mae constant uuid := '00000000-0000-4000-9000-000000000001';
+  k_mae uuid;
   k_eu  constant text[] := ARRAY['hr.pessoas.view.own', 'hr.pessoas.documentos.view.own', 'hr.ausencias.view.own', 'hr.ausencias.pedir', 'hr.assiduidade.view.own', 'hr.assiduidade.picar'];
   k_ver constant text[] := ARRAY['bmg.edificios.ver', 'bmg.ocorrencias.ver', 'bmg.manutencao.ver', 'bmg.limpeza.ver', 'bmg.concierge.ver', 'bmg.fm.ver', 'bmg.contratos.ver', 'bmg.relatorio.ver'];
   k_tec  constant text[] := ARRAY['bmg.edificios.ver', 'bmg.ocorrencias.ver', 'bmg.ocorrencias.criar', 'bmg.manutencao.ver', 'bmg.limpeza.ver', 'bmg.limpeza.registar', 'bmg.concierge.ver', 'bmg.concierge.registar'];
@@ -35,10 +35,9 @@ DECLARE
   v_id  uuid;
   v_n   integer;
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM public.org_perfil p JOIN public.anew_organizations o ON o.id = p.organization_id AND o.deleted_at IS NULL
-                  WHERE p.organization_id = k_mae AND p.tipo_negocio = 'gestao_fm') THEN
-    RAISE EXCEPTION 'G1: não encontro a BMG Services Beta nesta base.';
-  END IF;
+  SELECT count(*), (array_agg(o.id))[1] INTO v_n, k_mae FROM public.anew_organizations o
+   WHERE o.name = 'BMG Services Beta' AND o.deleted_at IS NULL AND o.metadata ->> 'beta' = 'true';
+  IF v_n <> 1 THEN RAISE EXCEPTION 'G1: esperava uma empresa «BMG Services Beta» e encontrei %.', v_n; END IF;
   INSERT INTO t_roles_bmg VALUES
     (1, 'administrador_bmg', 'Administrador', 'Vê e muda tudo na empresa: comercial, operação, RH com salários, gestão e utilizadores.',
      ARRAY(SELECT p.code FROM public.anew_permissions p
@@ -89,9 +88,11 @@ END;
 $roles$;
 
 -- o resultado que se vê no editor (a tabela temporária desaparece no COMMIT, por isso lê-se para outra da sessão)
+DROP TABLE IF EXISTS pg_temp.roles_bmg_feitas;
 CREATE TEMP TABLE roles_bmg_feitas AS
 SELECT t.ordem, t.name AS role, (SELECT count(*) FROM public.anew_role_permissions rp JOIN public.anew_roles x ON x.id = rp.role_id
-                                  WHERE x.organization_id = '00000000-0000-4000-9000-000000000001' AND x.code = t.code AND x.deleted_at IS NULL) AS permissoes,
+                                  WHERE x.organization_id = (SELECT o.id FROM public.anew_organizations o WHERE o.name = 'BMG Services Beta' AND o.deleted_at IS NULL AND o.metadata ->> 'beta' = 'true')
+                                    AND x.code = t.code AND x.deleted_at IS NULL) AS permissoes,
        (SELECT string_agg(DISTINCT c, ', ') FROM unnest(t.perms) c WHERE NOT EXISTS (SELECT 1 FROM public.anew_permissions p WHERE p.code = c)) AS em_falta
   FROM t_roles_bmg t;
 COMMIT;
