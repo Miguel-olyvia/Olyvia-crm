@@ -320,6 +320,8 @@ export interface TotaisRelatorioMensal {
    * `minutosExtraNormal + minutosFeriadoTrabalhado + minutosDescansoTrabalhado === horasExtraMinutos`
    */
   minutosExtraNormal: number;
+  /** Dos `minutosExtraNormal`, os que passam da primeira hora extra de cada dia (pagam-se pela percentagem das horas seguintes). */
+  minutosExtraNormalSeguintes?: number;
   /**
    * Minutos PLANEADOS cobertos por uma ausencia aprovada de dia inteiro E
    * remunerada (tipicamente ferias). Continuam a contar em `planeadoMinutos`
@@ -349,6 +351,8 @@ export interface FaixaNoturnaDoRelatorio {
 }
 
 const SEM_FAIXAS: readonly FaixaNoturnaDoRelatorio[] = [];
+/** A primeira hora extra de cada dia tem percentagem propria. */
+const MINUTOS_DA_PRIMEIRA_HORA = 60;
 
 interface Satelite<T> {
   linhas: T[];
@@ -1122,6 +1126,18 @@ export function useRelatorioAssiduidadeMensal(
           acumulado.minutosDescansoTrabalhado,
       );
 
+      // A primeira hora extra de cada dia paga-se por uma percentagem e as seguintes por outra (artigo 268.o): so os dias normais.
+      const minutosExtraNormalSeguintes = dias.reduce((soma, dia) => {
+        if (dia.estado === "ausencia") return soma;
+        const deFeriadoOuDescanso =
+          dia.modoExtra === "aprovadas"
+            ? (dia.extraPorOrigem ?? EXTRA_POR_ORIGEM_VAZIO).feriado + (dia.extraPorOrigem ?? EXTRA_POR_ORIGEM_VAZIO).descanso
+            : dia.estado === "feriado" || dia.estado === "descanso"
+              ? dia.realizadoMinutos
+              : 0;
+        return soma + Math.max(0, dia.horasExtraMinutos - deFeriadoOuDescanso - MINUTOS_DA_PRIMEIRA_HORA);
+      }, 0);
+
       // Minutos noturnos por faixa da regra: so os dias que contam (a mesma exclusao das ausencias).
       const noturnosPorFaixa = faixasNoturnas.map((_, i) =>
         dias.reduce(
@@ -1161,6 +1177,7 @@ export function useRelatorioAssiduidadeMensal(
         limiteFaltaPorDia,
         faltasChave: chaveDeAssiduidade({ faltas: faltas.linhas, realizado: realizado.linhas, ausencias: ausenciasDias.linhas }),
         minutosExtraNormal,
+        ...(minutosExtraNormalSeguintes > 0 ? { minutosExtraNormalSeguintes } : {}),
         margemConfigurada: temMargemLigada(desviosDoPeriodo.versoes),
         desviosNaoLidos: desviosDoPeriodo.naoLidos,
         margemRecusada: desviosDoPeriodo.margemRecusada,

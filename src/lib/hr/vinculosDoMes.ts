@@ -57,6 +57,51 @@ export function vinculoDoMes(vinculos: readonly VinculoLido[] | undefined, mes: 
   return escolhido;
 }
 
+/** O contrato da pessoa num periodo da folha: as horas por semana e os dias pagos, em 30 avos. */
+export interface ContratoNoPeriodo {
+  /** `null` = sem contrato no periodo ou contrato sem horas por semana. */
+  horasSemanais: number | null;
+  /** 30 = o periodo todo. Ausente = a pessoa nao tem contrato nenhum registado (nao se tira nada ao ordenado por isso). */
+  dias?: number;
+}
+
+const DIAS_DO_MES = 30;
+
+/**
+ * O que os contratos dizem sobre o periodo `[de, ate]`: as horas por semana (as do contrato que comecou mais tarde, se houver mais do que
+ * um) e os dias com contrato, em 30 avos: quem entra a 16 de um mes ganha 15, quem sai a 20 ganha 20, seja o mes de 28, 30 ou 31 dias.
+ * Contratos seguidos (uma renovacao) contam como um so; dias sem contrato no meio tiram-se.
+ */
+export function contratoNoPeriodo(vinculos: readonly VinculoLido[] | undefined, de: string, ate: string): ContratoNoPeriodo {
+  if (!vinculos || vinculos.length === 0) return { horasSemanais: null };
+  const primeiro = diaNumero(de);
+  const ultimo = diaNumero(ate);
+  const noPeriodo = vinculos
+    .map((v) => ({ v, ini: diaNumero(v.dataInicio), fim: v.dataFim === null ? Number.POSITIVE_INFINITY : diaNumero(v.dataFim) }))
+    .filter((x) => x.ini <= ultimo && x.fim >= primeiro)
+    .sort((a, b) => a.ini - b.ini);
+  if (noPeriodo.length === 0) return { horasSemanais: null, dias: 0 };
+  const horasSemanais = noPeriodo[noPeriodo.length - 1].v.horasSemanais;
+
+  let entrada = 0;
+  let saida = 0;
+  let semContrato = 0;
+  for (let dia = primeiro; dia <= ultimo; dia++) {
+    const posicao = dia - primeiro + 1;
+    if (!noPeriodo.some((x) => x.ini <= dia && dia <= x.fim)) {
+      semContrato += 1;
+      continue;
+    }
+    if (entrada === 0) entrada = posicao;
+    saida = posicao;
+  }
+  const antes = entrada - 1;
+  const depois = ultimo - primeiro + 1 - saida;
+  const noMeio = semContrato - antes - depois;
+  const ate30 = depois === 0 ? DIAS_DO_MES : Math.min(saida, DIAS_DO_MES);
+  return { horasSemanais, dias: Math.max(1, ate30 - antes - noMeio) };
+}
+
 const MS_DIA = 86_400_000;
 
 /** Dias desde 1970 de uma data `AAAA-MM-DD` (ou com hora: so os 10 primeiros caracteres contam). */

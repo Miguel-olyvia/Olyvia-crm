@@ -201,8 +201,9 @@ export function PedirAusenciaSheet({
         motivo,
         calculo,
         hoje,
+        registadaPeloRh: aprovoOPassoDeRh,
       }),
-    [tipo, dataInicio, dataFim, meioDiaInicio, meioDiaFim, motivo, calculo, hoje],
+    [tipo, dataInicio, dataFim, meioDiaInicio, meioDiaFim, motivo, calculo, hoje, aprovoOPassoDeRh],
   );
 
   const erroDe = (campo: "tipo" | "dataInicio" | "dataFim" | "motivo", campoId: string) => {

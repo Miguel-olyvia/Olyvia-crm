@@ -4,8 +4,8 @@
  */
 import { usePessoasVinculosVigentes as usePessoasVinculosVigentesReal } from "@/hooks/usePessoasVinculosVigentes";
 
-export { vinculoDoMes, vinculoContinuoDoPeriodo } from "@/hooks/usePessoasVinculosVigentes";
-export type { VinculoLido } from "@/hooks/usePessoasVinculosVigentes";
+export { contratoNoPeriodo, vinculoDoMes, vinculoContinuoDoPeriodo } from "@/hooks/usePessoasVinculosVigentes";
+export type { ContratoNoPeriodo, VinculoLido } from "@/hooks/usePessoasVinculosVigentes";
 
 /** `enabled` falso (omissao: ligado) nao le nada; `carregado` diz que a leitura terminou. */
 export function usePessoasVinculosVigentes(enabled = true) {

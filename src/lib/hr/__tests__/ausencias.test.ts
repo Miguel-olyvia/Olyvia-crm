@@ -9,6 +9,7 @@
 import { describe, expect, it } from "vitest";
 import {
   MINIMO_LEGAL_DIAS,
+  aceitaDataPassada,
   accoesDoPedido,
   avaliarAjuste,
   calcularPedido,
@@ -197,6 +198,18 @@ describe("problemasDoPedido e antecedencia", () => {
     expect(problemas.map((p) => p.mensagemKey)).toContain("hr.ausencias.erro.semAntecedencia");
   });
 
+  it("uma baixa que ja comecou regista-se; umas ferias passadas so o RH as regista", () => {
+    const datas = { dataInicio: "2026-09-10", dataFim: "2026-09-11", hoje: "2026-09-14" };
+    const chaves = (tipo: AusenciaTipo, registadaPeloRh: boolean) =>
+      problemasDoPedido({ ...base, ...datas, tipo, registadaPeloRh, calculo: calcularPedido({ ...datas, tipo }) }).map((p) => p.mensagemKey);
+    const baixa = { ...TIPO_FERIAS, categoria: "doenca" as const, antecedencia_minima_dias: null };
+    const ferias = { ...TIPO_FERIAS, antecedencia_minima_dias: null };
+    expect(chaves(baixa, false)).not.toContain("hr.ausencias.erro.semAntecedencia");
+    expect(chaves(ferias, false)).toContain("hr.ausencias.erro.semAntecedencia");
+    expect(chaves(ferias, true)).not.toContain("hr.ausencias.erro.semAntecedencia");
+    expect(aceitaDataPassada({ categoria: "doenca", antecedencia_minima_dias: 5 }, true)).toBe(false);
+  });
+
   it("recusa meio dia num tipo que nao o permite", () => {
     const tipo = { ...TIPO_FERIAS, permite_meio_dia: false };
     const calculo = calcularPedido({ ...base, tipo });
@@ -274,6 +287,12 @@ describe("avaliarAjuste e o minimo legal", () => {
     });
     expect(avaliacao.gozavelDepois).toBe(18.5);
     expect(avaliacao.violaMinimoLegal).toBe(true);
+  });
+
+  it("acrescentar dias nunca viola o minimo: quem entrou a meio do ano tem menos de 20", () => {
+    const avaliacao = avaliarAjuste({ sentido: "acrescentar", diasAbsolutos: 6, saldo: saldo({ adquiridos: 0 }), contaMinimoLegal: true });
+    expect(avaliacao.gozavelDepois).toBe(6);
+    expect(avaliacao.violaMinimoLegal).toBe(false);
   });
 
   it("ignora o minimo legal num tipo que nao conta para ele", () => {

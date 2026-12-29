@@ -15,17 +15,18 @@ import { useCallback, useMemo } from "react";
 import { periodoPagaSubsidios, decidirSubsidios, type SubsidiosConfig } from "@/components/rh-exemplo/hooks/subsidiosReal";
 import { useSubsidiosAssinatura } from "@/components/rh-exemplo/hooks/useSubsidiosAssinatura";
 import { useSubsidiosConfig } from "@/components/rh-exemplo/hooks/useSubsidiosConfig";
-import { usePessoasVinculosVigentes, vinculoContinuoDoPeriodo } from "@/components/rh-exemplo/hooks/usePessoasVinculosVigentes";
+import { contratoNoPeriodo, usePessoasVinculosVigentes, vinculoContinuoDoPeriodo, type ContratoNoPeriodo } from "@/components/rh-exemplo/hooks/usePessoasVinculosVigentes";
 import type { EstadoLeitura } from "@/components/rh-exemplo/hooks/useProcessamentoResultados";
 import type { SubsidiosExtraEntrada } from "@/components/rh-exemplo/lib/processamentoTotais";
 import type { EntradaCalculoReal } from "./calculoReal";
 
 /**
  * @param mes o mes (1-12) do periodo: o do ULTIMO dia, nunca o do primeiro.
+ * @param primeiroDia o inicio do periodo (`AAAA-MM-DD`): com o fim, diz que dias de contrato o periodo tem.
  * @param ultimoDia o fim do periodo (`AAAA-MM-DD`).
  * @param periodoId o periodo na base; sem ele (por abrir) decide-se pela configuracao e nao ha assinatura.
  */
-export function useSubsidiosDoPeriodo(mes: number, ultimoDia: string, periodoId?: string | null) {
+export function useSubsidiosDoPeriodo(mes: number, primeiroDia: string, ultimoDia: string, periodoId?: string | null) {
   const temPeriodo = Boolean(periodoId);
   const assinaturaHook = useSubsidiosAssinatura(periodoId);
   // So se le a configuracao a parte quando nao ha periodo: com periodo a fonte e uma so.
@@ -44,7 +45,7 @@ export function useSubsidiosDoPeriodo(mes: number, ultimoDia: string, periodoId?
   const pagaFerias = leitura?.pagaFerias ?? false;
   const pagaNatal = leitura?.pagaNatal ?? false;
   const decisao = useMemo(() => (temPeriodo ? { pagaFerias, pagaNatal } : undefined), [temPeriodo, pagaFerias, pagaNatal]);
-  const vinculosHook = usePessoasVinculosVigentes(pagaSubsidios);
+  const vinculosHook = usePessoasVinculosVigentes();
 
   const leituraBase: EstadoLeitura = temPeriodo ? assinaturaHook.estado : configHook.estado;
   const subsidiosLeitura: EstadoLeitura =
@@ -83,8 +84,19 @@ export function useSubsidiosDoPeriodo(mes: number, ultimoDia: string, periodoId?
     [subsidiosDaPessoa, config, mes, ultimoDia],
   );
 
+  /**
+   * As horas por semana e os dias de contrato da pessoa no periodo: o valor da hora e quem entra ou sai a meio dependem deles.
+   * Contratos por ler (recusa ou erro): as horas ficam `null` e o calculo di-lo num aviso; o fecho ja bloqueia sem eles.
+   */
+  const contratosLidos = vinculosHook.carregado && !vinculosHook.recusado && !vinculosHook.error;
+  const contratoDaPessoa = useCallback(
+    (pessoaId: string): ContratoNoPeriodo =>
+      contratosLidos ? contratoNoPeriodo(vinculosHook.vinculos.get(pessoaId), primeiroDia, ultimoDia) : { horasSemanais: null },
+    [contratosLidos, vinculosHook.vinculos, primeiroDia, ultimoDia],
+  );
+
   /** A releitura da assinatura decorre (depois de um fecho recusado): o fecho espera, senao reenviava a assinatura velha. */
   const subsidiosAReler = temPeriodo && assinaturaHook.aReler === true;
 
-  return { subsidiosLeitura, subsidiosDaPessoa, subsidiosExtraDaPessoa, pagaSubsidios, subsidiosAssinatura, subsidiosAReler, relerSubsidios: assinaturaHook.reler };
+  return { contratoDaPessoa, contratosACarregar: vinculosHook.loading, subsidiosLeitura, subsidiosDaPessoa, subsidiosExtraDaPessoa, pagaSubsidios, subsidiosAssinatura, subsidiosAReler, relerSubsidios: assinaturaHook.reler };
 }

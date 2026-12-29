@@ -147,10 +147,9 @@ export function avisoContratadasMin(minutosSemana: number, horasContratadasSeman
   return minutosSemana !== Math.round(horasContratadasSemanais * 60);
 }
 
-/** A configuracao inicial de uma versao real: padrao, sem pausa (a base nao a guarda). */
+/** A configuracao inicial de uma versao real: das 9 as 18, de segunda a sexta, com uma hora de almoco. */
 export function configInicialReal(): ConfigHorario {
-  const base = configInicial("padrao");
-  return { ...base, padrao: base.padrao.map((d) => ({ ...d, pausaMin: 0 })) };
+  return configInicial("padrao");
 }
 
 function intervalosPorDia(versao: VersaoReal): IntervaloHora[][] {
@@ -188,22 +187,61 @@ export function linhasEditaveis(planeado: readonly HorarioPlaneado[], hoje: stri
   return planeado.filter((l) => !linhaPlaneadaDecorrida(l, hoje));
 }
 
+/**
+ * As linhas de UMA versao para o editor semanal (juntar a que esta em vigor com a que ja esta marcada dava intervalos repetidos), com
+ * todas as excepcoes. `desde`: quem ainda nao comecou guarda no dia marcado, nao hoje. `seguinte`: a versao que ja esta marcada a seguir.
+ */
+export function versaoDoEditor(editaveis: readonly HorarioPlaneado[], hoje: string = hojeIsoServidor()): { linhas: HorarioPlaneado[]; desde?: string; seguinte: string | null } {
+  const recorrentes = editaveis.filter(ehRecorrente);
+  const excecoes = editaveis.filter((l) => !ehRecorrente(l));
+  const futuras = [...new Set(recorrentes.flatMap((l) => (l.valido_de !== null && l.valido_de > hoje ? [l.valido_de] : [])))].sort();
+  const emCurso = recorrentes.filter((l) => l.valido_de === null || l.valido_de <= hoje);
+  if (emCurso.length > 0 || futuras.length === 0) return { linhas: [...emCurso, ...excecoes], seguinte: futuras[0] ?? null };
+  return { linhas: [...recorrentes.filter((l) => l.valido_de === futuras[0]), ...excecoes], desde: futuras[0], seguinte: futuras[1] ?? null };
+}
+
+const horaDeMinutos = (total: number): string => `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+
+/** A hora a que comeca a pausa: 13:00 quando cabe com trabalho dos dois lados, senao a meio do dia (de 5 em 5 minutos). */
+const HORA_DE_ALMOCO = 13 * 60;
+
+/** Um dia com pausa grava-se como dois intervalos: a base guarda intervalos, nao minutos de pausa. */
+export function intervalosDoDia(dia: DiaPadrao): IntervaloHora[] {
+  if (!dia.trabalha) return [];
+  const entrada = minutosDe(dia.entrada);
+  const saida = minutosDe(dia.saida);
+  const pausa = Math.round(dia.pausaMin);
+  if (entrada === null || saida === null || !(pausa > 0) || saida - entrada - pausa < 10) return [{ inicio: dia.entrada, fim: dia.saida }];
+  const cabeAoAlmoco = HORA_DE_ALMOCO > entrada && HORA_DE_ALMOCO + pausa < saida;
+  const aMeio = entrada + Math.max(5, Math.floor((saida - entrada - pausa) / 2 / 5) * 5);
+  const inicioDaPausa = cabeAoAlmoco ? HORA_DE_ALMOCO : aMeio;
+  return [
+    { inicio: dia.entrada, fim: horaDeMinutos(inicioDaPausa) },
+    { inicio: horaDeMinutos(inicioDaPausa + pausa), fim: dia.saida },
+  ];
+}
+
+/** O primeiro dia em que uma versao nova pode comecar: hoje, ou a admissao de quem ainda nao tem horario nenhum para tras. */
+export function primeiroInicioPossivel(planeado: readonly HorarioPlaneado[], dataAdmissao: string | null, hoje: string = hojeIsoServidor()): string {
+  const cobreOPassado = emVigor([...planeado], LEITOR_PLANEADO).some((l) => ehRecorrente(l) && (l.valido_de === null || l.valido_de < hoje));
+  return !cobreOPassado && dataAdmissao !== null && dataAdmissao < hoje ? dataAdmissao : hoje;
+}
+
 function intervalosDaConfig(config: ConfigHorario, dia: number): IntervaloHora[] {
   if (config.tipo === "repartido") {
     const r = config.repartido;
     return r.dias.includes(dia) ? [{ inicio: r.p1Inicio, fim: r.p1Fim }, { inicio: r.p2Inicio, fim: r.p2Fim }] : [];
   }
   const d = config.padrao[dia];
-  return d?.trabalha ? [{ inicio: d.entrada, fim: d.saida }] : [];
+  return d ? intervalosDoDia(d) : [];
 }
 
 /**
- * As linhas a gravar para uma NOVA VERSAO (ALTERAR: vale a partir de hoje). Mantem as excepcoes futuras que ja
+ * As linhas a gravar para uma NOVA VERSAO (ALTERAR: vale a partir de hoje ou da data escolhida). Mantem as excepcoes futuras que ja
  * existiam, porque `savePlaneado` substitui tudo o que ainda se pode alterar, e o local de cada intervalo que ja o tinha.
  */
 export function linhasParaNovaVersao(editaveis: readonly HorarioPlaneado[], config: ConfigHorario): Resultado<LinhaPlaneadoParaGravar[]> {
   if (!(TIPOS_REAIS as readonly string[]).includes(config.tipo)) return { ok: false, erro: "rhExemplo.hor.real.tipoSemColuna" };
-  if (config.tipo === "padrao" && config.padrao.some((d) => d.trabalha && d.pausaMin > 0)) return { ok: false, erro: "rhExemplo.hor.real.pausaSemColuna" };
   const problema = problemasDaConfig(config)[0];
   if (problema) return { ok: false, erro: problema };
   const actual = rascunhoDeLinhas([...editaveis]);
@@ -243,9 +281,9 @@ export function linhasComExcecao(
   const saida = minutosDe(dados.dia.saida);
   if (dados.dia.trabalha && (entrada === null || saida === null || saida <= entrada)) return { ok: false, erro: "rhExemplo.hor.erro.fimAntesInicio" };
   const actual = rascunhoDeLinhas([...editaveis]);
-  const intervalos: IntervaloRascunho[] = dados.dia.trabalha
-    ? [{ chave: novaChave(), hora_inicio: dados.dia.entrada, hora_fim: dados.dia.saida, local_id: null }]
-    : [];
+  const intervalos: IntervaloRascunho[] = intervalosDoDia(dados.dia).map((i) => ({
+    chave: novaChave(), hora_inicio: i.inicio, hora_fim: i.fim, local_id: null,
+  }));
   const excepcoes = [...actual.excepcoes, { chave: novaChave("exc"), data: dados.data, nao_trabalha: !dados.dia.trabalha, intervalos }];
   return { ok: true, valor: linhasParaGravar({ dias: actual.dias, excepcoes }) };
 }

@@ -19,6 +19,7 @@ import {
   type ResultadoProcessamentoPessoa,
 } from "@/components/rh-exemplo/lib/processamentoTotais";
 import type { HrCodigoProcessamento, HrProcessamentoLancamento } from "@/components/rh-exemplo/tipos";
+import type { ContratoNoPeriodo } from "@/components/rh-exemplo/hooks/usePessoasVinculosVigentes";
 import { decidirSubsidios, type DecisaoDoPeriodo, type SubsidiosConfig, type VinculoParaSubsidios } from "@/components/rh-exemplo/hooks/subsidiosReal";
 
 export interface EntradaCalculoReal {
@@ -35,6 +36,8 @@ export interface EntradaCalculoReal {
   regra: RegraParaCalculo | null;
   /** A pessoa tem direito a IHT (os direitos a km e ajudas ja se verificaram ao lancar). */
   direitoIht: boolean;
+  /** As horas por semana e os dias de contrato no periodo (ver `contratoNoPeriodo`). Ausente = nao se leram contratos. */
+  contrato?: ContratoNoPeriodo;
   /**
    * Os subsidios de ferias e de Natal: a configuracao da organizacao (`null` = por ler, indisponivel ou desligada), o mes do periodo
    * (1-12; o do ultimo dia, nunca o do primeiro) e o vinculo que cobre o periodo. Ausente = nenhum subsidio, como sempre.
@@ -72,6 +75,7 @@ export function calcularResultadoReal(entrada: EntradaCalculoReal): ResultadoCal
       // Horas extra aprovadas: os minutos por origem ja vem nos totais; a fonte so fica registada nas linhas gravadas.
       horasExtraFonte: totais.horasExtraFonte,
       minutosExtraNormal: totais.minutosExtraNormal,
+      minutosExtraNormalSeguintes: totais.minutosExtraNormalSeguintes,
       minutosFeriadoTrabalhado: totais.minutosFeriadoTrabalhado,
       minutosDescansoTrabalhado: totais.minutosDescansoTrabalhado,
       horasExtraNoturnasMinutos: totais.horasExtraNoturnasMinutos,
@@ -93,6 +97,7 @@ export function calcularResultadoReal(entrada: EntradaCalculoReal): ResultadoCal
           duodecimosPct: retribuicao.duodecimos_pct,
         }
       : null,
+    ...(entrada.contrato ? { horasSemanais: entrada.contrato.horasSemanais, diasDeContrato: entrada.contrato.dias } : {}),
     codigos: entrada.codigosActivos,
     lancamentos: entrada.lancamentos,
     subsidiosExtra: entrada.subsidios

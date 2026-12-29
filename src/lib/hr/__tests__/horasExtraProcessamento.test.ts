@@ -37,7 +37,7 @@ const erroDaBase = (code: string, message: string): Error => Object.assign(new E
 
 const REGRA: RegraParaCalculo = {
   subsidio_limite_min: 300, subsidio_valor_hora: 0, subsidio_valor_dia: 0,
-  he_pct_dia_util: 150, he_pct_feriado: 200, he_pct_descanso: 250, iht_pct: 0, noturnas: [],
+  he_pct_dia_util: 50, he_pct_feriado: 100, he_pct_descanso: 150, iht_pct: 0, noturnas: [],
 };
 
 const codigo = (id: string, origem: HrCodigoProcessamento["origem_automatica"]): HrCodigoProcessamento => ({
@@ -96,7 +96,7 @@ describe("os minutos confirmados por origem entram nos escaloes da regra", () =>
     expect(totais.minutosExtraNormal).toBe(120);
     const r = calcularProcessamentoPessoa(entrada({ ...totais, horasExtraFonte: "aprovadas" }));
     const valor = (cod: string) => r.linhasAutomaticas.find((l) => l.codigo === cod)?.valor;
-    // 2 h a 150 % (dia util), 2 h a 200 % (feriado), 3 h a 250 % (descanso), sobre o valor da hora real.
+    // A hora mais a percentagem: 2 h a +50 % (dia util), 2 h a +100 % (feriado), 3 h a +150 % (descanso), sobre o valor da hora real.
     const vh = r.valorHoraReal as number;
     expect(vh).toBeGreaterThan(0);
     expect(valor("he")).toBe(cent(2 * vh * 1.5));

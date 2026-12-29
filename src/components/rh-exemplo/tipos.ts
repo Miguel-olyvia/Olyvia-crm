@@ -729,6 +729,8 @@ export interface RegraSalarial {
   subsidio_valor_hora: number | null;
   subsidio_valor_dia: number | null;
   he_pct_dia_util: number | null;
+  /** Da 2.a hora extra do dia em diante; ausente (base antiga) ou `null` = igual a da 1.a hora. */
+  he_pct_dia_util_seguintes?: number | null;
   he_pct_feriado: number | null;
   he_pct_descanso: number | null;
   he_limite_anual_min: number | null;

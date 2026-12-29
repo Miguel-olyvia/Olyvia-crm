@@ -35,6 +35,8 @@ const AVISOS_CONHECIDOS: ReadonlySet<string> = new Set<AvisoProcessamento | Avis
   "duodecimos_por_decidir",
   "sem_regra_salarial",
   "sem_horas_planeadas_no_mes",
+  "sem_horas_de_contrato",
+  "horas_extra_sem_codigo",
   "faltas_provisorias",
   "dias_sem_picagem_descontados",
   "iht_sem_percentagem",

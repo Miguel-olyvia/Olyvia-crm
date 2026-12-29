@@ -77,7 +77,8 @@ export type RegraParaCalculo = Pick<
   | "he_pct_feriado"
   | "he_pct_descanso"
   | "iht_pct"
-> & { noturnas: ReadonlyArray<Pick<FaixaNoturna, "percentagem" | "preco_hora">> };
+> &
+  Partial<Pick<RegraSalarial, "he_pct_dia_util_seguintes">> & { noturnas: ReadonlyArray<Pick<FaixaNoturna, "percentagem" | "preco_hora">> };
 
 export type OrigemAutomaticaCodigo = HrCodigoProcessamentoOrigemAutomatica;
 
@@ -99,6 +100,11 @@ export interface EntradaProcessamentoPessoa {
      */
     horasExtraFonte?: FonteHorasExtra;
     minutosExtraNormal: number;
+    /**
+     * Dos `minutosExtraNormal`, os que passam da PRIMEIRA HORA do seu dia (`minutosExtraSeguintes`): pagam-se pela percentagem das
+     * horas seguintes, quando a regra a define. Ausente = nenhum.
+     */
+    minutosExtraNormalSeguintes?: number;
     minutosFeriadoTrabalhado: number;
     minutosDescansoTrabalhado: number;
     /**
@@ -147,6 +153,18 @@ export interface EntradaProcessamentoPessoa {
   /** A pessoa tem direito a IHT (`pessoas_direitos_salariais.iht`). */
   direitoIht: boolean;
   retribuicao: RetribuicaoParaCalculo | null;
+  /**
+   * As horas por semana do contrato que cobre o periodo. Com elas o valor da hora e o do Codigo do Trabalho (artigo 271.o):
+   * R x 12 / (52 x horas por semana), que nao muda com os dias uteis do mes, nem com horarios por preencher, nem com os duodecimos.
+   * `null` = lido, mas sem contrato ou sem horas: fica a conta antiga (base / horas planeadas) COM o aviso `sem_horas_de_contrato`.
+   * Ausente = quem chama nao le contratos (o ecra antigo): a conta antiga, sem aviso.
+   */
+  horasSemanais?: number | null;
+  /**
+   * Os dias de contrato no periodo, em 30 avos (1 a 30): quem entra ou sai a meio so ganha esses dias. Ausente ou 30 = o periodo inteiro.
+   * Nao se aplica a quem ganha a hora (as horas planeadas ja so contam os dias de contrato).
+   */
+  diasDeContrato?: number;
   /** So os codigos ACTIVOS da organizacao. */
   codigos: readonly HrCodigoProcessamento[];
   /** Os lancamentos do periodo, da pessoa. */
@@ -161,11 +179,14 @@ export type AvisoProcessamento =
   | "duodecimos_por_decidir"
   | "sem_regra_salarial"
   | "sem_horas_planeadas_no_mes"
+  | "sem_horas_de_contrato"
   | "faltas_provisorias"
   | "dias_sem_picagem_descontados"
   // Regra em vigor com valores por definir (`null`): nunca se inventa um zero calado, diz-se o que ficou por pagar.
   | "iht_sem_percentagem"
   | "horas_extra_sem_percentagem"
+  /** Ha horas extra, feriado ou descanso trabalhados e nenhum codigo activo que os pague: ficam a 0 e diz-se. */
+  | "horas_extra_sem_codigo"
   | "subsidio_sem_valor_dia"
   | "subsidio_sem_valor_hora";
 
@@ -220,6 +241,8 @@ export interface DetalheFaltas {
   minutosDescontados: number;
   valorHoraReal: number;
   valor: number;
+  /** O valor nao e «horas x valor da hora»: faltou o periodo todo (desconta a retribuicao toda) ou chegou a esse maximo. */
+  limitado?: boolean;
 }
 
 /** De onde vem o subsidio de ferias e de Natal: a retribuicao `R`, os duodecimos, a proporcao e os valores. So quando algum se paga. */
@@ -237,6 +260,10 @@ export interface ResultadoProcessamentoPessoa {
   valorHoraReal: number | null;
   baseMes: number | null;
   divisorDuodecimos: number | null;
+  /** So quando o valor da hora vem do contrato: as horas por semana usadas. NAO se grava no fecho. */
+  horasSemanaisUsadas?: number;
+  /** So em quem entrou ou saiu a meio: os dias pagos, em 30 avos. NAO se grava no fecho. */
+  diasDeContrato?: number;
   linhasAutomaticas: readonly LinhaCodigoAplicado[];
   totalCodigosAutomaticos: number;
   /** Noturnas por faixa, IHT, km e ajudas. */
@@ -333,8 +360,14 @@ function calcularRetribuicaoMensal(
   }
 }
 
+const SEMANAS_POR_ANO = 52;
+/** Um mes de contrato conta sempre 30 dias. */
+const DIAS_DO_MES = 30;
+/** A partir desta parte das horas de contrato de um mes, faltar a tudo o que estava planeado e faltar ao mes inteiro. */
+const PARTE_DE_MES_COMPLETO = 0.8;
+
 /**
- * Valor da hora REAL -- baseado nas horas efectivamente planeadas do mes a
+ * Valor da hora -- com as horas do contrato, o do Codigo do Trabalho (ver `horasSemanais` na entrada); sem elas, baseado nas horas efectivamente planeadas do mes a
  * processar, nao numa media anual. `null` se `baseMes` for `null` ou se nao
  * houver horas planeadas positivas neste mes (`planeadoMinutos <= 0`), caso
  * em que emite o aviso `sem_horas_planeadas_no_mes` -- sem esta guarda,
@@ -344,8 +377,17 @@ function calcularValorHoraReal(
   baseMes: number | null,
   planeadoMinutos: number,
   avisos: AvisoProcessamento[],
+  contrato?: { horasSemanais: number | null; retribuicao: RetribuicaoParaCalculo | null; retribuicaoMensal: number | null },
 ): number | null {
   if (baseMes === null) return null;
+  if (contrato && contrato.retribuicaoMensal !== null) {
+    // Quem ganha a hora ja tem o valor da hora escrito na retribuicao.
+    if (contrato.retribuicao?.periodicidade === "hora") return contrato.retribuicao.valorBase;
+    if (contrato.horasSemanais !== null && contrato.horasSemanais > 0) {
+      return (contrato.retribuicaoMensal * 12) / (SEMANAS_POR_ANO * contrato.horasSemanais);
+    }
+    avisos.push("sem_horas_de_contrato");
+  }
   if (planeadoMinutos <= 0) {
     avisos.push("sem_horas_planeadas_no_mes");
     return null;
@@ -426,8 +468,12 @@ function calcularLinhasAutomaticas(
       if (regra && daRegra === null && Number(minutos) > 0 && !avisos.includes("horas_extra_sem_percentagem")) {
         avisos.push("horas_extra_sem_percentagem");
       }
-      const percentagem = daRegra ?? 0;
-      const valor = valorHoraReal === null ? 0 : arredondarAoCentimo(horas * valorHoraReal * (percentagem / 100));
+      // Uma hora extra vale a hora MAIS a percentagem da regra (o ecra di-lo: «+50 %»). Percentagem por definir: 0, com aviso.
+      const paga = (min: number, pct: number | null): number =>
+        valorHoraReal === null || pct === null ? 0 : (min / 60) * valorHoraReal * (1 + pct / 100);
+      const pctSeguintes = origem === "horas_extra" ? (regra?.he_pct_dia_util_seguintes ?? daRegra) : daRegra;
+      const seguintes = origem === "horas_extra" ? Math.min(totais.minutosExtraNormalSeguintes ?? 0, Number(minutos)) : 0;
+      const valor = arredondarAoCentimo(paga(Number(minutos) - seguintes, daRegra) + paga(seguintes, daRegra === null ? null : pctSeguintes));
       linhas.push({
         codigoId: codigo.id,
         codigo: codigo.codigo,
@@ -461,6 +507,11 @@ function calcularLinhasAutomaticas(
     }
     // "manual" nunca gera linha automatica.
   }
+
+  const semCodigo = (["horas_extra", "feriado_trabalhado", "descanso_trabalhado"] as const).some(
+    (origem) => Number(totais[MINUTOS_POR_ORIGEM[origem]]) > 0 && !linhas.some((linha) => linha.origem === origem),
+  );
+  if (semCodigo) avisos.push("horas_extra_sem_codigo");
 
   return linhas;
 }
@@ -655,14 +706,25 @@ function calcularDescontoFaltas(
   totais: EntradaProcessamentoPessoa["totais"],
   valorHoraReal: number | null,
   avisos: AvisoProcessamento[],
+  contrato?: { retribuicaoDoPeriodo: number; horasSemanais: number | null; parteDoMes: number },
 ): { valor: number; detalhe: DetalheFaltas | null } {
   if (valorHoraReal === null) return { valor: 0, detalhe: null };
   const faltas = totais.faltas ?? [];
-  const { valor, provisorio, minutosDescontados, dias } = detalheDasFaltas(faltas, valorHoraReal, totais.limiteFaltaPorDia);
+  const { valor: porHoras, provisorio, minutosDescontados, dias } = detalheDasFaltas(faltas, valorHoraReal, totais.limiteFaltaPorDia);
+  let valor = porHoras;
+  if (contrato && minutosDescontados > 0) {
+    const maximo = arredondarAoCentimo(contrato.retribuicaoDoPeriodo);
+    // O valor da hora e uma media do ano: num mes de 21 dias uteis, faltar a tudo descontava menos do que o ordenado (e num de 23,
+    // mais). Quem falta ao periodo inteiro perde a retribuicao do periodo, nem mais nem menos.
+    const minutosDeUmMes = contrato.horasSemanais === null ? null : ((contrato.horasSemanais * SEMANAS_POR_ANO) / 12) * 60 * contrato.parteDoMes;
+    const faltouATudo = minutosDescontados >= totais.planeadoMinutos;
+    const mesCompleto = minutosDeUmMes === null || totais.planeadoMinutos >= minutosDeUmMes * PARTE_DE_MES_COMPLETO;
+    valor = faltouATudo && mesCompleto ? maximo : Math.min(porHoras, maximo);
+  }
   if (provisorio) avisos.push("faltas_provisorias");
   const semPicagem = faltas.some((f) => f.semRegisto === true && f.minutos > 0);
   if (semPicagem) avisos.push("dias_sem_picagem_descontados");
-  return { valor, detalhe: { dias, minutosDescontados, valorHoraReal, valor } };
+  return { valor, detalhe: { dias, minutosDescontados, valorHoraReal, valor, ...(valor !== porHoras ? { limitado: true } : {}) } };
 }
 
 interface SubsidiosFeriasNatalCalculados {
@@ -733,20 +795,39 @@ export function calcularProcessamentoPessoa(
   );
   const divisorDuodecimos =
     retribuicaoMensal === null ? null : calcularDivisorDuodecimos(entrada.retribuicao?.duodecimosPct ?? null, avisos);
+  // Entrada ou saida a meio: so os dias de contrato, em 30 avos.
+  const incompleto = entrada.diasDeContrato !== undefined && entrada.diasDeContrato < DIAS_DO_MES && entrada.retribuicao?.periodicidade !== "hora";
+  const parteDoMes = incompleto ? Math.max(entrada.diasDeContrato ?? 0, 0) / DIAS_DO_MES : 1;
+  const retribuicaoDoPeriodo = retribuicaoMensal === null ? null : retribuicaoMensal * parteDoMes;
   const baseMes =
-    retribuicaoMensal === null || divisorDuodecimos === null
+    retribuicaoDoPeriodo === null || divisorDuodecimos === null
       ? null
-      : (retribuicaoMensal * 14) / divisorDuodecimos;
+      : (retribuicaoDoPeriodo * 14) / divisorDuodecimos;
 
-  const valorHoraReal = calcularValorHoraReal(baseMes, entrada.totais.planeadoMinutos, avisos);
+  const { horasSemanais } = entrada;
+  const valorHoraReal = calcularValorHoraReal(
+    baseMes,
+    entrada.totais.planeadoMinutos,
+    avisos,
+    horasSemanais === undefined ? undefined : { horasSemanais, retribuicao: entrada.retribuicao, retribuicaoMensal },
+  );
+  const pelaHoraDoContrato =
+    valorHoraReal !== null && typeof horasSemanais === "number" && horasSemanais > 0 && entrada.retribuicao?.periodicidade !== "hora";
 
   const linhasAutomaticas = calcularLinhasAutomaticas(entrada.codigos, entrada.totais, valorHoraReal, entrada.regra, avisos);
   const totalCodigosAutomaticos = arredondarAoCentimo(linhasAutomaticas.reduce((soma, linha) => soma + linha.valor, 0));
 
-  const linhasRegra = calcularLinhasRegra(entrada, retribuicaoMensal, valorHoraReal, avisos);
+  const linhasRegra = calcularLinhasRegra(entrada, retribuicaoDoPeriodo, valorHoraReal, avisos);
   const totalRegras = arredondarAoCentimo(linhasRegra.reduce((soma, linha) => soma + linha.valor, 0));
 
-  const { valor: descontoFaltas, detalhe: faltasDetalhe } = calcularDescontoFaltas(entrada.totais, valorHoraReal, avisos);
+  const { valor: descontoFaltas, detalhe: faltasDetalhe } = calcularDescontoFaltas(
+    entrada.totais,
+    valorHoraReal,
+    avisos,
+    horasSemanais === undefined || retribuicaoDoPeriodo === null
+      ? undefined
+      : { retribuicaoDoPeriodo, horasSemanais: pelaHoraDoContrato ? horasSemanais : null, parteDoMes },
+  );
 
   const diasDoSubsidio: readonly DiaComMinutos[] =
     entrada.diasComData?.map((dia) => ({ data: dia.iso, minutos: dia.minutos })) ?? entrada.minutosPorDia.map((minutos) => ({ data: null, minutos }));
@@ -777,6 +858,8 @@ export function calcularProcessamentoPessoa(
     valorHoraReal,
     baseMes,
     divisorDuodecimos,
+    ...(pelaHoraDoContrato ? { horasSemanaisUsadas: horasSemanais } : {}),
+    ...(incompleto ? { diasDeContrato: entrada.diasDeContrato } : {}),
     linhasAutomaticas,
     totalCodigosAutomaticos,
     linhasRegra,

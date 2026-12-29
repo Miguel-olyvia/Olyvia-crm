@@ -13,6 +13,8 @@ export interface PayloadRegraSalarial {
   subsidio_valor_hora: number | null;
   subsidio_valor_dia: number | null;
   he_pct_dia_util: number | null;
+  /** So segue quando preenchida: a base sem a coluna recusa a chave. Em falta = igual a da 1.a hora. */
+  he_pct_dia_util_seguintes?: number;
   he_pct_feriado: number | null;
   he_pct_descanso: number | null;
   he_limite_anual_min: number | null;
@@ -39,6 +41,7 @@ export interface FormRegraSalarial {
   valorHora: string;
   valorDia: string;
   hePctDiaUtil: string;
+  hePctSeguintes: string;
   hePctFeriado: string;
   hePctDescanso: string;
   heLimiteHoras: string;
@@ -128,6 +131,7 @@ export function formDeRegra(regra: RegraSalarial | null, hoje: string): FormRegr
       valorHora: "",
       valorDia: "",
       hePctDiaUtil: "",
+      hePctSeguintes: "",
       hePctFeriado: "",
       hePctDescanso: "",
       heLimiteHoras: "",
@@ -145,6 +149,7 @@ export function formDeRegra(regra: RegraSalarial | null, hoje: string): FormRegr
     valorHora: decimalParaTexto(regra.subsidio_valor_hora),
     valorDia: decimalParaTexto(regra.subsidio_valor_dia),
     hePctDiaUtil: decimalParaTexto(regra.he_pct_dia_util),
+    hePctSeguintes: decimalParaTexto(regra.he_pct_dia_util_seguintes ?? null),
     hePctFeriado: decimalParaTexto(regra.he_pct_feriado),
     hePctDescanso: decimalParaTexto(regra.he_pct_descanso),
     heLimiteHoras: horasDe(regra.he_limite_anual_min),
@@ -206,6 +211,7 @@ export function validarRegraSalarial(form: FormRegraSalarial): ResultadoValidaca
   const valorHora = dinheiro("valorHora", form.valorHora, INTERVALOS.valorHora, "hr.regrasSalariais.erro.valorHoraInvalido");
   const valorDia = dinheiro("valorDia", form.valorDia, INTERVALOS.valorDia, "hr.regrasSalariais.erro.valorDiaInvalido");
   const hePctDiaUtil = dinheiro("hePctDiaUtil", form.hePctDiaUtil, INTERVALOS.pct, "hr.regrasSalariais.erro.percentagemInvalida");
+  const hePctSeguintes = dinheiro("hePctSeguintes", form.hePctSeguintes, INTERVALOS.pct, "hr.regrasSalariais.erro.percentagemInvalida");
   const hePctFeriado = dinheiro("hePctFeriado", form.hePctFeriado, INTERVALOS.pct, "hr.regrasSalariais.erro.percentagemInvalida");
   const hePctDescanso = dinheiro("hePctDescanso", form.hePctDescanso, INTERVALOS.pct, "hr.regrasSalariais.erro.percentagemInvalida");
   const ihtPct = dinheiro("ihtPct", form.ihtPct, INTERVALOS.ihtPct, "hr.regrasSalariais.erro.ihtInvalido");
@@ -268,6 +274,7 @@ export function validarRegraSalarial(form: FormRegraSalarial): ResultadoValidaca
       subsidio_valor_hora: valorHora,
       subsidio_valor_dia: valorDia,
       he_pct_dia_util: hePctDiaUtil,
+      ...(hePctSeguintes !== null ? { he_pct_dia_util_seguintes: hePctSeguintes } : {}),
       he_pct_feriado: hePctFeriado,
       he_pct_descanso: hePctDescanso,
       he_limite_anual_min: heMin,
@@ -283,7 +290,8 @@ export type CampoDaRegra = Exclude<keyof PayloadRegraSalarial, "noturnas">;
 
 /** Os campos que ficam por definir (`null`) no payload, pela ordem em que se mostram. */
 export function camposPorDefinir(payload: PayloadRegraSalarial): CampoDaRegra[] {
-  return CAMPOS_DA_REGRA.filter((campo) => payload[campo] === null || payload[campo] === undefined);
+  // As horas extra seguintes em branco nao ficam por definir: valem o mesmo que a primeira.
+  return CAMPOS_DA_REGRA.filter((campo) => campo !== "he_pct_dia_util_seguintes").filter((campo) => payload[campo] === null || payload[campo] === undefined);
 }
 
 /** Os campos numericos da regra, pela ordem em que se mostram. */
@@ -292,6 +300,7 @@ export const CAMPOS_DA_REGRA: readonly CampoDaRegra[] = [
   "subsidio_valor_hora",
   "subsidio_valor_dia",
   "he_pct_dia_util",
+  "he_pct_dia_util_seguintes",
   "he_pct_feriado",
   "he_pct_descanso",
   "he_limite_anual_min",

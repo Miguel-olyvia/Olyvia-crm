@@ -21,8 +21,8 @@ import { getFriendlyErrorMessage } from "@/utils/friendlyError";
 import { hrFrom, isPermissionError } from "@/lib/hr/hrDb";
 import { vinculosPorPessoa, type LinhaVinculo, type VinculoLido } from "@/lib/hr/vinculosDoMes";
 
-export { vinculoDoMes, vinculoContinuoDoPeriodo, vinculosPorPessoa } from "@/lib/hr/vinculosDoMes";
-export type { VinculoLido } from "@/lib/hr/vinculosDoMes";
+export { contratoNoPeriodo, vinculoDoMes, vinculoContinuoDoPeriodo, vinculosPorPessoa } from "@/lib/hr/vinculosDoMes";
+export type { ContratoNoPeriodo, VinculoLido } from "@/lib/hr/vinculosDoMes";
 
 const PAGINA = 1000;
 

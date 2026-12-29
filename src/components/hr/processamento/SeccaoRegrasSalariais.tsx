@@ -65,6 +65,7 @@ const CAMPOS: ReadonlyArray<{ campo: string; id: string; rotulo: string; seccao?
   { campo: "valorHora", id: "regras-valorHora", rotulo: "hr.regrasSalariais.campoValorHora", seccao: "hr.regrasSalariais.secSubsidio" },
   { campo: "valorDia", id: "regras-valorDia", rotulo: "hr.regrasSalariais.campoValorDia", seccao: "hr.regrasSalariais.secSubsidio" },
   { campo: "hePctDiaUtil", id: "regras-hePctDiaUtil", rotulo: "hr.regrasSalariais.campoHePctDiaUtil", seccao: "hr.regrasSalariais.secHorasExtra" },
+  { campo: "hePctSeguintes", id: "regras-hePctSeguintes", rotulo: "hr.regrasSalariais.campoHePctSeguintes", seccao: "hr.regrasSalariais.secHorasExtra" },
   { campo: "hePctFeriado", id: "regras-hePctFeriado", rotulo: "hr.regrasSalariais.campoHePctFeriado", seccao: "hr.regrasSalariais.secHorasExtra" },
   { campo: "hePctDescanso", id: "regras-hePctDescanso", rotulo: "hr.regrasSalariais.campoHePctDescanso", seccao: "hr.regrasSalariais.secHorasExtra" },
   { campo: "heLimiteHoras", id: "regras-heLimiteHoras", rotulo: "hr.regrasSalariais.campoHeLimite", seccao: "hr.regrasSalariais.secHorasExtra" },
@@ -79,6 +80,7 @@ const DO_PAYLOAD: Record<CampoDaRegra, { campo: string; tipo: "duracao" | "pct" 
   subsidio_valor_hora: { campo: "valorHora", tipo: "euros" },
   subsidio_valor_dia: { campo: "valorDia", tipo: "euros" },
   he_pct_dia_util: { campo: "hePctDiaUtil", tipo: "pct" },
+  he_pct_dia_util_seguintes: { campo: "hePctSeguintes", tipo: "pct" },
   he_pct_feriado: { campo: "hePctFeriado", tipo: "pct" },
   he_pct_descanso: { campo: "hePctDescanso", tipo: "pct" },
   he_limite_anual_min: { campo: "heLimiteHoras", tipo: "duracao" },
@@ -391,6 +393,9 @@ export function SeccaoRegrasSalariais({ podeGerir }: { podeGerir: boolean }) {
                           descanso: ouNaoDefinido(emVigor.he_pct_descanso, numero),
                           limite: limiteAnualDoResumo(emVigor.he_limite_anual_min),
                         })}
+                    {emVigor.he_pct_dia_util_seguintes !== null && emVigor.he_pct_dia_util_seguintes !== undefined && (
+                      <> {t("hr.regrasSalariais.resumoSeguintes", { pct: numero(emVigor.he_pct_dia_util_seguintes) })}</>
+                    )}
                   </li>
                   <li>
                     {emVigor.iht_pct === null
@@ -515,7 +520,7 @@ export function SeccaoRegrasSalariais({ podeGerir }: { podeGerir: boolean }) {
 
                 <fieldset className="space-y-4">
                   <legend className="text-sm font-medium">{pt("secHorasExtra")}</legend>
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
                     <Campo
                       id="regras-hePctDiaUtil"
                       rotulo={pt("campoHePctDiaUtil")}
@@ -523,6 +528,15 @@ export function SeccaoRegrasSalariais({ podeGerir }: { podeGerir: boolean }) {
                       onChange={(v) => mudar({ hePctDiaUtil: v }, "hePctDiaUtil")}
                       unidade={unU("%", "unidadePorCento")}
                       erro={e("hePctDiaUtil")}
+                    />
+                    <Campo
+                      id="regras-hePctSeguintes"
+                      rotulo={pt("campoHePctSeguintes")}
+                      valor={form.hePctSeguintes}
+                      onChange={(v) => mudar({ hePctSeguintes: v }, "hePctSeguintes")}
+                      unidade={unU("%", "unidadePorCento")}
+                      erro={e("hePctSeguintes")}
+                      ajuda={pt("ajudaHePctSeguintes")}
                     />
                     <Campo
                       id="regras-hePctFeriado"

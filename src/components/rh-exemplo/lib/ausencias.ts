@@ -219,6 +219,21 @@ export function dataMinimaDoTipo(
   return somarDias(hoje, antecedencia);
 }
 
+/** O que ninguem marca com antecedencia: comunica-se depois de acontecer (doenca, parentalidade e faltas justificadas). */
+const CATEGORIAS_COM_DATA_PASSADA: ReadonlySet<string> = new Set(["doenca", "parentalidade", "falta_justificada"]);
+
+/**
+ * Pode comecar antes de hoje? O RH regista tudo o que ja aconteceu; a propria pessoa so o que nao se preve.
+ * Um tipo com antecedencia definida continua a exigi-la: e a regra que a base aplica.
+ */
+export function aceitaDataPassada(
+  tipo: Pick<AusenciaTipo, "antecedencia_minima_dias" | "categoria">,
+  registadaPeloRh: boolean,
+): boolean {
+  if (tipo.antecedencia_minima_dias !== null && tipo.antecedencia_minima_dias !== undefined) return false;
+  return registadaPeloRh || CATEGORIAS_COM_DATA_PASSADA.has(tipo.categoria);
+}
+
 export interface ProblemaPedido {
   campo: "tipo" | "dataInicio" | "dataFim" | "motivo";
   mensagemKey: string;
@@ -240,6 +255,8 @@ export function problemasDoPedido(args: {
   motivo: string;
   calculo: CalculoPedido;
   hoje: string;
+  /** O RH a registar por outra pessoa: pode ser uma ausencia que ja aconteceu. */
+  registadaPeloRh?: boolean;
 }): ProblemaPedido[] {
   const problemas: ProblemaPedido[] = [];
   const { tipo } = args;
@@ -260,7 +277,11 @@ export function problemasDoPedido(args: {
   if ((args.meioDiaInicio || args.meioDiaFim) && !tipo.permite_meio_dia) {
     problemas.push({ campo: "tipo", mensagemKey: "hr.ausencias.erro.meioDiaNaoPermitido" });
   }
-  if (args.dataInicio && args.dataInicio < dataMinimaDoTipo(tipo, args.hoje)) {
+  if (
+    args.dataInicio &&
+    args.dataInicio < dataMinimaDoTipo(tipo, args.hoje) &&
+    !aceitaDataPassada(tipo, args.registadaPeloRh ?? false)
+  ) {
     problemas.push({ campo: "dataInicio", mensagemKey: "hr.ausencias.erro.semAntecedencia" });
   }
   if (args.dataInicio && args.dataFim && args.dataFim >= args.dataInicio && args.calculo.total <= 0) {
@@ -322,6 +343,10 @@ export interface AvaliacaoAjuste {
  * e a mesma, sobre os numeros que a vista de saldos ja deu: `adquiridos` ja e
  * direito + positivos, e o que falta subtrair sao os dias vendidos, que sao a
  * parte negativa dos ajustes.
+ *
+ * Acrescentar dias nunca viola o minimo: quem entrou a meio do ano tem direito a
+ * 2 dias por mes, menos de 20, e esses dias tem de se poder lancar. O minimo so
+ * trava quem os tira.
  */
 export function avaliarAjuste(args: {
   sentido: "acrescentar" | "retirar";
@@ -341,7 +366,7 @@ export function avaliarAjuste(args: {
   return {
     dias,
     gozavelDepois,
-    violaMinimoLegal: args.contaMinimoLegal && gozavelDepois < MINIMO_LEGAL_DIAS,
+    violaMinimoLegal: args.contaMinimoLegal && dias < 0 && gozavelDepois < MINIMO_LEGAL_DIAS,
     eZero: dias === 0,
   };
 }

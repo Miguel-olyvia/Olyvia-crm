@@ -407,18 +407,12 @@ describe("subsidios de ferias e de Natal no calculo real", () => {
     expect(r?.totalBrutoEstimado).toBeCloseTo(2400, 6);
   });
 
-  it("noutro mes nao paga e nem pede os vinculos", () => {
+  it("noutro mes nao paga; os contratos leem-se sempre, porque o valor da hora vem deles", () => {
     ligar(undefined, 10);
     const r = calcular(10).current.resultados.get("p1")?.resultado;
     expect(r?.subsidioFerias).toBe(0);
     expect(r?.totalBrutoEstimado).toBeCloseTo(1200, 6);
-    expect(estado.pedidosVinculos.mock.calls.every((c) => c[0] === false)).toBe(true);
-  });
-
-  it("no mes que paga, pede os vinculos", () => {
-    ligar();
-    calcular(6);
-    expect(estado.pedidosVinculos.mock.calls.at(-1)?.[0]).toBe(true);
+    expect(calcular(10).current.resultados.get("p1")?.resultado.valorHoraReal).toBeCloseTo((1200 * 12) / (52 * 40), 6);
   });
 
   it("desligada (ou sem configuracao): nada se paga, como sempre", () => {

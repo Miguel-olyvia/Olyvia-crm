@@ -145,6 +145,8 @@ const AVISO_CHAVE: Record<AvisoProcessamento, string> = {
   dias_sem_picagem_descontados: "hr.vencimento.visaoGeral.avisoDiasSemPicagemDescontados",
   iht_sem_percentagem: "hr.vencimento.visaoGeral.avisoIhtSemPercentagem",
   horas_extra_sem_percentagem: "hr.vencimento.visaoGeral.avisoHorasExtraSemPercentagem",
+  horas_extra_sem_codigo: "hr.vencimento.visaoGeral.avisoHorasExtraSemCodigo",
+  sem_horas_de_contrato: "hr.vencimento.visaoGeral.avisoSemHorasDeContrato",
   subsidio_sem_valor_dia: "hr.vencimento.visaoGeral.avisoSubsidioSemValorDia",
   subsidio_sem_valor_hora: "hr.vencimento.visaoGeral.avisoSubsidioSemValorHora",
 };
@@ -272,6 +274,7 @@ export function ProcessamentoVisaoGeralTab() {
           realizadoMinutos: totais.realizadoMinutos,
           contadoMinutos: totais.contadoMinutos,
           minutosExtraNormal: totais.minutosExtraNormal,
+          minutosExtraNormalSeguintes: totais.minutosExtraNormalSeguintes,
           minutosFeriadoTrabalhado: totais.minutosFeriadoTrabalhado,
           minutosDescansoTrabalhado: totais.minutosDescansoTrabalhado,
           horasExtraNoturnasMinutos: totais.horasExtraNoturnasMinutos,

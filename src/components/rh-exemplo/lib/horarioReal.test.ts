@@ -9,7 +9,10 @@ import {
   horarioPessoaDeLinhas,
   linhasComExcecao,
   linhasEditaveis,
+  intervalosDoDia,
   linhasParaNovaVersao,
+  primeiroInicioPossivel,
+  versaoDoEditor,
   linhasSemExcecao,
   versaoEmVigorReal,
   versoesDoPlaneado,
@@ -121,7 +124,7 @@ describe("configDaVersao", () => {
 describe("linhasParaNovaVersao", () => {
   const padraoDeSegunda = () => {
     const config = configInicialReal();
-    return { ...config, padrao: config.padrao.map((d, i) => (i === 1 ? { ...d, trabalha: true, entrada: "08:00", saida: "12:00" } : { ...d, trabalha: false })) };
+    return { ...config, padrao: config.padrao.map((d, i) => (i === 1 ? { ...d, trabalha: true, entrada: "08:00", saida: "12:00", pausaMin: 0 } : { ...d, trabalha: false })) };
   };
 
   it("um padrao gera uma linha recorrente por dia de trabalho, sem data", () => {
@@ -130,10 +133,12 @@ describe("linhasParaNovaVersao", () => {
     if (resultado.ok) expect(resultado.valor).toEqual([expect.objectContaining({ dia_semana: 1, data: null, hora_inicio: "08:00", hora_fim: "12:00", nao_trabalha: false, ordem: 1 })]);
   });
 
-  it("recusa a pausa em minutos, que a base nao guarda", () => {
+  it("a pausa grava-se como dois intervalos no mesmo dia, sem perder minutos", () => {
     const config = padraoDeSegunda();
-    config.padrao[1] = { ...config.padrao[1], pausaMin: 30 };
-    expect(linhasParaNovaVersao([], config)).toEqual({ ok: false, erro: "rhExemplo.hor.real.pausaSemColuna" });
+    config.padrao[1] = { trabalha: true, entrada: "09:00", saida: "18:00", pausaMin: 60 };
+    const resultado = linhasParaNovaVersao([], config);
+    expect(resultado.ok).toBe(true);
+    if (resultado.ok) expect(resultado.valor.map((l) => [l.dia_semana, l.ordem, l.hora_inicio, l.hora_fim])).toEqual([[1, 1, "09:00", "13:00"], [1, 2, "14:00", "18:00"]]);
   });
 
   it("recusa os tipos sem coluna (isencao, livre, banco)", () => {
@@ -166,6 +171,49 @@ describe("linhasParaNovaVersao", () => {
       expect(resultado.valor.find((l) => l.dia_semana === 1)?.local_id).toBe("loc-1");
       expect(resultado.valor.find((l) => l.data === "2026-12-24")).toMatchObject({ nao_trabalha: true });
     }
+  });
+});
+
+describe("intervalosDoDia", () => {
+  const dia = (entrada: string, saida: string, pausaMin: number) => intervalosDoDia({ trabalha: true, entrada, saida, pausaMin }).map((i) => `${i.inicio}-${i.fim}`);
+  it("a pausa e as 13:00 quando cabe, e a meio do turno quando nao cabe", () => {
+    expect(dia("09:00", "17:30", 30)).toEqual(["09:00-13:00", "13:30-17:30"]);
+    expect(dia("06:00", "13:30", 30)).toEqual(["06:00-09:30", "10:00-13:30"]);
+    expect(dia("14:00", "23:00", 60)).toEqual(["14:00-18:00", "19:00-23:00"]);
+  });
+  it("sem pausa, com uma pausa que nao cabe ou por escrever: um intervalo so; dia de folga: nenhum", () => {
+    expect(dia("09:00", "17:00", 0)).toEqual(["09:00-17:00"]);
+    expect(dia("09:00", "10:00", 60)).toEqual(["09:00-10:00"]);
+    expect(dia("09:00", "17:00", Number.NaN)).toEqual(["09:00-17:00"]);
+    expect(intervalosDoDia({ trabalha: false, entrada: "09:00", saida: "17:00", pausaMin: 60 })).toEqual([]);
+  });
+});
+
+describe("versaoDoEditor", () => {
+  const ids = (v: ReturnType<typeof versaoDoEditor>) => v.linhas.map((l) => l.id);
+  it("com um horario marcado para depois mostra so o de hoje, e diz quando o outro comeca", () => {
+    const v = versaoDoEditor([linha("a", { valido_de: "2026-10-01", valido_ate: "2026-10-31" }), linha("b", { valido_de: "2026-11-01" })], "2026-10-20");
+    expect(ids(v)).toEqual(["a"]);
+    expect(v).toMatchObject({ seguinte: "2026-11-01" });
+    expect(v.desde).toBeUndefined();
+  });
+  it("quem ainda nao comecou edita o que esta marcado, a contar desse dia", () => {
+    const v = versaoDoEditor([linha("b", { valido_de: "2026-11-01" })], "2026-10-20");
+    expect(ids(v)).toEqual(["b"]);
+    expect(v).toMatchObject({ desde: "2026-11-01", seguinte: null });
+  });
+});
+
+describe("primeiroInicioPossivel", () => {
+  it("sem horario para tras comeca na admissao; com horario, hoje", () => {
+    expect(primeiroInicioPossivel([], "2026-10-01", "2026-10-20")).toBe("2026-10-01");
+    expect(primeiroInicioPossivel([linha("a", { valido_de: "2026-10-20" })], "2026-10-01", "2026-10-20")).toBe("2026-10-01");
+    expect(primeiroInicioPossivel([linha("a", { valido_de: "2026-10-05" })], "2026-10-01", "2026-10-20")).toBe("2026-10-20");
+    expect(primeiroInicioPossivel([linha("a", { valido_de: null })], "2026-10-01", "2026-10-20")).toBe("2026-10-20");
+  });
+  it("sem admissao, ou com admissao futura: hoje", () => {
+    expect(primeiroInicioPossivel([], null, "2026-10-20")).toBe("2026-10-20");
+    expect(primeiroInicioPossivel([], "2026-11-01", "2026-10-20")).toBe("2026-10-20");
   });
 });
 

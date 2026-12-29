@@ -695,8 +695,11 @@ export function usePessoa(pessoaId: string | undefined) {
    * `deleted_at IS NULL` no USING, exactamente para isto ser possivel.
    */
   const savePlaneado = useCallback(
-    (linhas: LinhaPlaneadoParaGravar[]) =>
+    (todas: LinhaPlaneadoParaGravar[], desde?: string, opcoes?: { soExcecoes?: boolean }) =>
       guardar(async (autorId) => {
+        // Mexer so num dia nao toca nas versoes do horario: nem fecha a que esta em vigor, nem apaga a que ja esta marcada.
+        const soExcecoes = opcoes?.soExcecoes === true;
+        const linhas = soExcecoes ? todas.filter((linha) => linha.data !== null) : todas;
         const orgId = ficha.pessoa?.organization_id;
         if (!orgId || !pessoaId) return { error: new Error("Ficha sem organizacao resolvida") };
         // hojeIsoServidor(), nao hojeIso(): este valor viaja para o trigger de
@@ -705,7 +708,10 @@ export function usePessoa(pessoaId: string | undefined) {
         // ALTERAR normal ao fim da tarde num fuso atras de UTC apanhava
         // horario_planeado_fecha_no_passado por essa divergencia.
         const hoje = hojeIsoServidor();
-        const ontem = ontemIso(hoje);
+        // O dia em que o horario novo comeca: hoje, ou a data escolhida. Uma data passada so se aceita na base a quem
+        // ainda nao tem horario nenhum para tras (hr_horario_planeado_janela_imutavel).
+        const inicio = desde ?? hoje;
+        const vespera = ontemIso(inicio);
 
         // O que ja foi alterado nesta gravacao, para repor se o resto falhar. A sequencia (alterar as antigas,
         // inserir as novas) nao e transacional: sem isto, um insert falhado deixava a pessoa SEM horario.
@@ -760,9 +766,9 @@ export function usePessoa(pessoaId: string | undefined) {
         };
 
         for (const linha of ficha.horarioPlaneado) {
-          if (linhaPlaneadaDecorrida(linha, hoje)) continue;
+          if (linhaPlaneadaDecorrida(linha, hoje) || (soExcecoes && linha.data === null)) continue;
 
-          if (linha.data !== null || !linhaRecorrenteJaEmCurso(linha, hoje)) {
+          if (linha.data !== null || !linhaRecorrenteJaEmCurso(linha, inicio)) {
             const erro = await alterarLinha(
               linha.id,
               { deleted_at: new Date().toISOString(), deleted_by: autorId },
@@ -772,7 +778,10 @@ export function usePessoa(pessoaId: string | undefined) {
             continue;
           }
 
-          const erro = await alterarLinha(linha.id, { valido_ate: ontem }, { valido_ate: linha.valido_ate });
+          // Ja acaba antes do inicio do novo: nao se estica nem se encurta.
+          if (linha.valido_ate !== null && linha.valido_ate <= vespera) continue;
+
+          const erro = await alterarLinha(linha.id, { valido_ate: vespera }, { valido_ate: linha.valido_ate });
           if (erro) return falhar(erro);
         }
 
@@ -790,10 +799,10 @@ export function usePessoa(pessoaId: string | undefined) {
             pessoa_id: pessoaId,
             organization_id: orgId,
             vinculo_id: vinculoActivo?.id ?? null,
-            // Uma regra recorrente NOVA comeca hoje: e o "abre outra" do
-            // ALTERAR. Uma excepcao por data leva a sua propria data e nunca
+            // Uma regra recorrente NOVA comeca hoje, ou na data escolhida: e o
+            // "abre outra" do ALTERAR. Uma excepcao por data leva a sua propria data e nunca
             // `valido_de` -- o CHECK da base impede-o.
-            valido_de: linha.dia_semana !== null ? hoje : null,
+            valido_de: linha.dia_semana !== null ? inicio : null,
             created_by: autorId,
             updated_by: autorId,
           })),

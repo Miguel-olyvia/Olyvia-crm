@@ -208,7 +208,7 @@ describe("calcularProcessamentoPessoa", () => {
             realizadoMinutos: 9000, // deficit de 600 min = 10h
             minutosExtraNormal: 120, // 2h extra
           }),
-          regra: { ...REGRA, he_pct_dia_util: 100 },
+          regra: { ...REGRA, he_pct_dia_util: 0 },
           codigos: [
             codigo({
               id: "he",
@@ -449,10 +449,10 @@ describe("calcularProcessamentoPessoa", () => {
       }),
     );
     // baseMes = (1300*14)/12 = 1516.6666...; valorHoraReal = baseMes/(9600/60)
-    // = 9.479166666666668; horas = 2; valor = 2 * 9.479166666666668 * 0.5.
+    // = 9.479166666666668; horas = 2; valor = 2 * 9.479166666666668 * 1.5.
     expect(resultado.linhasAutomaticas).toHaveLength(1);
-    expect(resultado.linhasAutomaticas[0].valor).toBe(9.48);
-    expect(resultado.totalCodigosAutomaticos).toBe(9.48);
+    expect(resultado.linhasAutomaticas[0].valor).toBe(28.44);
+    expect(resultado.totalCodigosAutomaticos).toBe(28.44);
   });
 
   describe("horas extra com as percentagens da regra", () => {
@@ -469,9 +469,9 @@ describe("calcularProcessamentoPessoa", () => {
         }),
       );
       const valor = (id: string) => resultado.linhasAutomaticas.find((l) => l.codigoId === id)!.valor;
-      expect(valor("horas_extra")).toBe(cent(2 * VALOR_HORA * 0.5));
-      expect(valor("feriado_trabalhado")).toBe(cent(8 * VALOR_HORA * 0.75));
-      expect(valor("descanso_trabalhado")).toBe(cent(4 * VALOR_HORA * 1));
+      expect(valor("horas_extra")).toBe(cent(2 * VALOR_HORA * 1.5));
+      expect(valor("feriado_trabalhado")).toBe(cent(8 * VALOR_HORA * 1.75));
+      expect(valor("descanso_trabalhado")).toBe(cent(4 * VALOR_HORA * 2));
     });
 
     it("sem regra a linha existe mas vale 0 (nao se inventa a percentagem do codigo)", () => {
@@ -499,7 +499,7 @@ describe("calcularProcessamentoPessoa", () => {
       );
       const valor = (id: string) => resultado.linhasAutomaticas.find((l) => l.codigoId === id)!.valor;
       expect(valor("feriado_trabalhado")).toBe(0);
-      expect(valor("horas_extra")).toBe(cent(2 * VALOR_HORA * 0.5));
+      expect(valor("horas_extra")).toBe(cent(2 * VALOR_HORA * 1.5));
       expect(resultado.avisos.filter((a) => a === "horas_extra_sem_percentagem")).toHaveLength(1);
       expect(resultado.avisos).not.toContain("sem_regra_salarial");
     });
@@ -612,10 +612,10 @@ describe("calcularProcessamentoPessoa", () => {
           codigos: [codigo({ id: "he", modo_calculo: "percentagem_hora_normal", origem_automatica: "horas_extra" })],
         }),
       );
-      // 2 h x 8,125 EUR x 50 % = 8,125 => 8,13 ao centimo.
+      // 2 h x 8,125 EUR x 1,50 = 24,375 => 24,38 ao centimo.
       expect(resultado.linhasAutomaticas[0].horas).toBe(2);
-      expect(resultado.linhasAutomaticas[0].valor).toBe(cent(2 * 8.125 * 0.5));
-      expect(resultado.linhasAutomaticas[0].valor).toBe(8.13);
+      expect(resultado.linhasAutomaticas[0].valor).toBe(cent(2 * 8.125 * 1.5));
+      expect(resultado.linhasAutomaticas[0].valor).toBe(24.38);
     });
 
     it("cumprir o planeado paga exactamente a base do mes", () => {
@@ -1082,7 +1082,7 @@ describe("arredondamento ao centimo de cada linha antes de somar", () => {
   // 1 000 x 14 / 12 = 1 166,67 de base; / 150 h = 7,7778 EUR por hora: nenhuma conta dá cêntimos exactos.
   const base = { retribuicao: retribuicao({ valorBase: 1000 }), totais: totaisBase({ planeadoMinutos: 9000, realizadoMinutos: 9000 }) };
 
-  it("horas extra: 1 h a 50 % = 3,89 (linha arredondada)", () => {
+  it("horas extra: 1 h a +50 % = 11,67 (linha arredondada)", () => {
     const resultado = calcularProcessamentoPessoa(
       entradaBase({
         ...base,
@@ -1090,8 +1090,8 @@ describe("arredondamento ao centimo de cada linha antes de somar", () => {
         codigos: [codigo({ id: "he", modo_calculo: "percentagem_hora_normal", origem_automatica: "horas_extra" })],
       }),
     );
-    expect(resultado.linhasAutomaticas[0].valor).toBe(3.89);
-    expect(resultado.totalCodigosAutomaticos).toBe(3.89);
+    expect(resultado.linhasAutomaticas[0].valor).toBe(11.67);
+    expect(resultado.totalCodigosAutomaticos).toBe(11.67);
   });
 
   it("noturnas: cada faixa arredonda antes de somar (1,94 + 1,94 = 3,88, nao 3,89)", () => {

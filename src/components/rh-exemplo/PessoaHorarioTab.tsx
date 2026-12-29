@@ -63,6 +63,8 @@ import {
   problemasDoHorario,
   rascunhoDeLinhas,
 } from "@/components/rh-exemplo/lib/horario";
+import { versaoDoEditor } from "@/components/rh-exemplo/lib/horarioReal";
+import { formatarData } from "@/components/rh-exemplo/fluxosB/horario/formatos";
 import type { HorarioPlaneado, HorarioRealizado, LocalTrabalho } from "@/components/rh-exemplo/tipos";
 import type { PermissoesAssiduidade } from "@/components/rh-exemplo/tiposAssiduidade";
 
@@ -87,7 +89,7 @@ interface PessoaHorarioTabProps {
   podeVerRealizado: boolean;
   saving: boolean;
   /** ALTERAR: substitui o horario planeado EM VIGOR/futuro pelas linhas dadas. */
-  onGuardarPlaneado: (linhas: LinhaPlaneadoParaGravar[]) => Promise<string | null>;
+  onGuardarPlaneado: (linhas: LinhaPlaneadoParaGravar[], desde?: string, opcoes?: { soExcecoes?: boolean }) => Promise<string | null>;
   /** CORRIGIR: um lancamento novo sobre uma linha ja decorrida, com rasto. */
   onCorrigirPlaneado?: (args: CorrigirPlaneadoArgs) => Promise<string | null>;
   /**
@@ -159,12 +161,14 @@ export function PessoaHorarioTab({
     [historico],
   );
 
-  const [rascunho, setRascunho] = useState<HorarioRascunho>(() => rascunhoDeLinhas(editavel));
+  // O editor semanal mostra UMA versao: a que esta em vigor ou, para quem ainda vai entrar, a primeira marcada.
+  const versao = useMemo(() => versaoDoEditor(editavel), [editavel]);
+  const [rascunho, setRascunho] = useState<HorarioRascunho>(() => rascunhoDeLinhas(versao.linhas));
   const [corrigirAlvo, setCorrigirAlvo] = useState<HorarioPlaneado | null>(null);
 
   useEffect(() => {
-    setRascunho(rascunhoDeLinhas(editavel));
-  }, [editavel]);
+    setRascunho(rascunhoDeLinhas(versao.linhas));
+  }, [versao]);
 
   const problemas = useMemo(() => problemasDoHorario(rascunho), [rascunho]);
   const nomePorLocal = useMemo(
@@ -177,7 +181,7 @@ export function PessoaHorarioTab({
       toast.error(t("hr.horario.erroAntesDeGravar"));
       return;
     }
-    const erro = await onGuardarPlaneado(linhasParaGravar(rascunho));
+    const erro = await onGuardarPlaneado(linhasParaGravar(rascunho), versao.desde);
     if (erro) {
       toast.error(erro);
       return;
@@ -236,21 +240,27 @@ export function PessoaHorarioTab({
                   podeCorrigir={podeCorrigirPlaneado}
                   horasContratadasSemanais={horasContratadasSemanais}
                   saving={saving}
+                  dataAdmissao={dataAdmissao}
                   onGuardarPlaneado={onGuardarPlaneado}
                   onCorrigirLinha={onCorrigirPlaneado ? setCorrigirAlvo : undefined}
                 />
                 {pessoaId && <BancoHorasDaFicha pessoaId={pessoaId} podeAjustar={podeEditarPlaneado} />}
                 <h3 className="text-sm font-medium text-muted-foreground">{t("rhExemplo.hor.linhasTitulo")}</h3>
+                {versao.seguinte && (
+                  <p role="note" className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900 shadow-sm">
+                    {t("rhExemplo.hor.real.semanaComFutura", { data: formatarData(versao.seguinte) })}
+                  </p>
+                )}
                 <HorarioEditor
                   valor={rascunho}
                   onChange={setRascunho}
                   locais={locais}
                   locaisALoad={locaisALoad}
-                  podeEditar={podeEditarPlaneado}
+                  podeEditar={podeEditarPlaneado && !versao.seguinte}
                   idPrefixo="hr-ficha-horario"
                   horasContratadasSemanais={horasContratadasSemanais}
                 />
-                {podeEditarPlaneado && (
+                {podeEditarPlaneado && !versao.seguinte && (
                   <div className="flex gap-2">
                     <Button size="sm" onClick={gravar} disabled={saving}>
                       {saving && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
@@ -260,7 +270,7 @@ export function PessoaHorarioTab({
                       size="sm"
                       variant="ghost"
                       disabled={saving}
-                      onClick={() => setRascunho(rascunhoDeLinhas(editavel))}
+                      onClick={() => setRascunho(rascunhoDeLinhas(versao.linhas))}
                     >
                       {t("common.cancel")}
                     </Button>

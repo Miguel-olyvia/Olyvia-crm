@@ -22,6 +22,7 @@ import {
   avisoContratadasMin,
   excecoesDoPlaneado,
   linhasEditaveis,
+  primeiroInicioPossivel,
   versaoEmVigorReal,
   versoesDoPlaneado,
 } from "@/components/rh-exemplo/lib/horarioReal";
@@ -34,8 +35,10 @@ interface HorarioTipoPainelProps {
   podeCorrigir: boolean;
   horasContratadasSemanais: number | null;
   saving: boolean;
-  /** ALTERAR (`savePlaneado`): devolve `null` em sucesso ou a mensagem do erro. */
-  onGuardarPlaneado: (linhas: LinhaPlaneadoParaGravar[]) => Promise<string | null>;
+  /** ALTERAR (`savePlaneado`): devolve `null` em sucesso ou a mensagem do erro. Sem `desde`, vale a partir de hoje. */
+  onGuardarPlaneado: (linhas: LinhaPlaneadoParaGravar[], desde?: string, opcoes?: { soExcecoes?: boolean }) => Promise<string | null>;
+  /** Quem ainda nao tem horario pode comecar neste dia, mesmo ja passado. */
+  dataAdmissao?: string | null;
   /** Abre a correccao (`corrigirPlaneado`) de um intervalo ja decorrido. Sem isto nao ha botao de corrigir. */
   onCorrigirLinha?: (linha: HorarioPlaneado) => void;
 }
@@ -43,7 +46,7 @@ interface HorarioTipoPainelProps {
 type Modo = "nova" | "excecao" | null;
 
 export function HorarioTipoPainel({
-  planeado, podeEditar, podeCorrigir, horasContratadasSemanais, saving, onGuardarPlaneado, onCorrigirLinha,
+  planeado, podeEditar, podeCorrigir, horasContratadasSemanais, saving, onGuardarPlaneado, onCorrigirLinha, dataAdmissao = null,
 }: HorarioTipoPainelProps) {
   const { t } = useTranslation();
   const [modo, setModo] = useState<Modo>(null);
@@ -52,6 +55,7 @@ export function HorarioTipoPainel({
   const editaveis = useMemo(() => linhasEditaveis(planeado, hoje), [planeado, hoje]);
   const excecoes = useMemo(() => excecoesDoPlaneado(editaveis), [editaveis]);
   const vigente = versaoEmVigorReal(versoes);
+  const futura = versoes.filter((v) => v.estado === "futura").at(-1) ?? null;
   const fechar = () => setModo(null);
 
   return (
@@ -101,6 +105,9 @@ export function HorarioTipoPainel({
             versaoBase={vigente}
             editaveis={editaveis}
             aGravar={saving}
+            hoje={hoje}
+            primeiroInicio={primeiroInicioPossivel(planeado, dataAdmissao, hoje)}
+            futuraMarcada={futura?.desde ?? null}
             onGuardar={onGuardarPlaneado}
             onFechar={fechar}
             idPrefixo="rhb-nova"
@@ -112,7 +119,7 @@ export function HorarioTipoPainel({
             editaveis={editaveis}
             podeEditar={podeEditar}
             aGravar={saving}
-            onGuardar={onGuardarPlaneado}
+            onGuardar={(linhas) => onGuardarPlaneado(linhas, undefined, { soExcecoes: true })}
             onFechar={fechar}
           />
         )}

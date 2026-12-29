@@ -166,6 +166,8 @@ const AVISO_CHAVE: Record<AvisoProcessamento, string> = {
   dias_sem_picagem_descontados: "hr.vencimento.visaoGeral.avisoDiasSemPicagemDescontados",
   iht_sem_percentagem: "hr.vencimento.visaoGeral.avisoIhtSemPercentagem",
   horas_extra_sem_percentagem: "hr.vencimento.visaoGeral.avisoHorasExtraSemPercentagem",
+  horas_extra_sem_codigo: "hr.vencimento.visaoGeral.avisoHorasExtraSemCodigo",
+  sem_horas_de_contrato: "hr.vencimento.visaoGeral.avisoSemHorasDeContrato",
   subsidio_sem_valor_dia: "hr.vencimento.visaoGeral.avisoSubsidioSemValorDia",
   subsidio_sem_valor_hora: "hr.vencimento.visaoGeral.avisoSubsidioSemValorHora",
 };
@@ -209,7 +211,8 @@ export function ProcessamentoVisaoGeralTab() {
   const ultimoDia = intervalo.ate;
   // Subsidios de ferias e de Natal: a configuracao da organizacao e, so no periodo que os paga, os vinculos (a proporcao).
   // A assinatura dos subsidios vem da mesma leitura que decide o que o periodo paga: e a que segue no fecho (nunca lida de novo ao fechar).
-  const { subsidiosLeitura, subsidiosExtraDaPessoa, subsidiosAssinatura, subsidiosAReler, relerSubsidios } = useSubsidiosDoPeriodo(mes, ultimoDia, periodo?.id);
+  const { contratoDaPessoa, contratosACarregar, subsidiosLeitura, subsidiosExtraDaPessoa, subsidiosAssinatura, subsidiosAReler, relerSubsidios } =
+    useSubsidiosDoPeriodo(mes, intervalo.de, ultimoDia, periodo?.id);
 
   const retribuicoesHook = useRetribuicoesVigentesDaOrganizacao(activeCompany?.id, ano, mes, intervalo);
   const regrasHook = useRegrasSalariais();
@@ -301,8 +304,10 @@ export function ProcessamentoVisaoGeralTab() {
     const mapa = new Map<string, ResultadoPessoa>();
     for (const pessoa of pessoasActivas) {
       const totais = totaisPorPessoa[pessoa.id];
-      if (!totais) continue;
+      // Sem os contratos lidos o valor da hora sairia errado por um instante: espera-se por eles.
+      if (!totais || contratosACarregar) continue;
 
+      const contrato = contratoDaPessoa(pessoa.id);
       const versoes = retribuicoesHook.porPessoa.get(pessoa.id) ?? [];
       const { retribuicao, mudouAMeioDoMes } = escolherRetribuicaoVigente(versoes, ultimoDia);
       const lancamentosDaPessoa = lancamentosPorPessoa.get(pessoa.id) ?? [];
@@ -315,6 +320,7 @@ export function ProcessamentoVisaoGeralTab() {
           contadoMinutos: totais.contadoMinutos,
           horasExtraFonte: totais.horasExtraFonte,
           minutosExtraNormal: totais.minutosExtraNormal,
+          minutosExtraNormalSeguintes: totais.minutosExtraNormalSeguintes,
           minutosFeriadoTrabalhado: totais.minutosFeriadoTrabalhado,
           minutosDescansoTrabalhado: totais.minutosDescansoTrabalhado,
           horasExtraNoturnasMinutos: totais.horasExtraNoturnasMinutos,
@@ -337,6 +343,8 @@ export function ProcessamentoVisaoGeralTab() {
               duodecimosPct: retribuicao.duodecimos_pct,
             }
           : null,
+        horasSemanais: contrato.horasSemanais,
+        diasDeContrato: contrato.dias,
         codigos: codigosActivos,
         lancamentos: lancamentosDaPessoa,
         subsidiosExtra: subsidiosExtraDaPessoa(pessoa.id),
@@ -361,6 +369,8 @@ export function ProcessamentoVisaoGeralTab() {
     direitosHook.porPessoa,
     ultimoDia,
     subsidiosExtraDaPessoa,
+    contratoDaPessoa,
+    contratosACarregar,
   ]);
 
   const periodoFechado = periodo?.estado === "fechado";

@@ -35,6 +35,8 @@ const AVISO_CHAVE: Record<AvisoProcessamento, string> = {
   dias_sem_picagem_descontados: "hr.vencimento.visaoGeral.avisoDiasSemPicagemDescontados",
   iht_sem_percentagem: "hr.vencimento.visaoGeral.avisoIhtSemPercentagem",
   horas_extra_sem_percentagem: "hr.vencimento.visaoGeral.avisoHorasExtraSemPercentagem",
+  horas_extra_sem_codigo: "hr.vencimento.visaoGeral.avisoHorasExtraSemCodigo",
+  sem_horas_de_contrato: "hr.vencimento.visaoGeral.avisoSemHorasDeContrato",
   subsidio_sem_valor_dia: "hr.vencimento.visaoGeral.avisoSubsidioSemValorDia",
   subsidio_sem_valor_hora: "hr.vencimento.visaoGeral.avisoSubsidioSemValorHora",
 };
@@ -108,7 +110,7 @@ export function ProcessamentoDetalheDialog({ pessoa, calculo, lancamentos, retri
                 conta={
                   calculo.valorBase === null
                     ? undefined
-                    : `${euros(calculo.valorBase)}${calculo.periodicidade && PERIODICIDADES.has(calculo.periodicidade) ? ` · ${t(`rhFluxosC.proc.periodicidade.${calculo.periodicidade}`)}` : ""}`
+                    : `${euros(calculo.valorBase)}${calculo.periodicidade && PERIODICIDADES.has(calculo.periodicidade) ? ` · ${t(`rhFluxosC.proc.periodicidade.${calculo.periodicidade}`)}` : ""}${resultado.diasDeContrato !== undefined ? ` · ${t("rhFluxosC.proc.passo.diasDeContrato", { n: resultado.diasDeContrato })}` : ""}`
                 }
                 valor={resultado.baseMes === null ? "—" : euros(resultado.baseMes)}
               />
@@ -117,7 +119,13 @@ export function ProcessamentoDetalheDialog({ pessoa, calculo, lancamentos, retri
               )}
               <Passo
                 titulo={t("hr.vencimento.visaoGeral.detalheValorHoraReal")}
-                conta={resultado.valorHoraReal === null || !calculo.totais ? undefined : `${num(calculo.totais.planeadoMinutos / 60, 1)} h`}
+                conta={
+                  resultado.valorHoraReal === null || !calculo.totais
+                    ? undefined
+                    : resultado.horasSemanaisUsadas !== undefined
+                      ? t("rhFluxosC.proc.passo.valorHoraDoContrato", { horas: num(resultado.horasSemanaisUsadas, Number.isInteger(resultado.horasSemanaisUsadas) ? 0 : 2) })
+                      : `${num(calculo.totais.planeadoMinutos / 60, 1)} h`
+                }
                 valor={resultado.valorHoraReal === null ? "—" : `${num(resultado.valorHoraReal, 4)} €`}
               />
               {resultado.linhasAutomaticas.length === 0 ? (

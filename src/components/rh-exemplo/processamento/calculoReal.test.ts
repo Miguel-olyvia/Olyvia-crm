@@ -123,9 +123,9 @@ describe("calcularResultadoReal", () => {
       { id: "c2", codigo: "900", nome: "Manual", activo: true, modo_calculo: "manual", percentagem: null, valor_fixo: null, origem_automatica: null },
     ] as unknown as HrCodigoProcessamento[];
     const r = calcularResultadoReal(entrada({ codigosActivos: codigos, totais: totais({ minutosExtraNormal: 120 }) }));
-    // A percentagem vem da regra (50 % em dia de trabalho), nao do codigo (25 %): 2 h x 7,50 x 50 % = 7,50.
+    // A percentagem vem da regra (50 % em dia de trabalho), nao do codigo (25 %): 2 h x 7,50 x 1,50 = 22,50.
     expect(r.resultado.linhasAutomaticas).toHaveLength(1);
-    expect(r.resultado.totalCodigosAutomaticos).toBeCloseTo(7.5, 6);
+    expect(r.resultado.totalCodigosAutomaticos).toBeCloseTo(22.5, 6);
   });
 
   it("sem regra o subsidio fica a 0 com aviso e as extra valem 0", () => {
@@ -142,7 +142,7 @@ describe("calcularResultadoReal", () => {
     const r = calcularResultadoReal(entrada({ totais: totais({ minutosNoturnosPorFaixa: [180, 120] }) }));
     const noturnas = r.resultado.linhasRegra.filter((l) => l.tipo === "noturnas");
     expect(noturnas.map((l) => l.faixa)).toEqual([0, 1]);
-    expect(noturnas[0].valor).toBeCloseTo(3 * 7.5 * 0.25, 6);
+    expect(noturnas[0].valor).toBe(5.63); // 3 x 7,50 x 25 % = 5,625, ao centimo
     expect(noturnas[1].valor).toBeCloseTo(2 * 3, 6);
   });
 

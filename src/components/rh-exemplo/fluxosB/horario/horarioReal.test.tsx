@@ -25,7 +25,7 @@ const VIGENTE = semana("v", { valido_de: "2026-10-01" });
 const FECHADA = semana("f", { valido_ate: "2026-09-30" });
 
 function abrir(planeado: HorarioPlaneado[], props: Partial<Parameters<typeof HorarioTipoPainel>[0]> = {}) {
-  const guardar = vi.fn(async (_linhas: LinhaPlaneadoParaGravar[]): Promise<string | null> => null);
+  const guardar = vi.fn(async (_linhas: LinhaPlaneadoParaGravar[], _desde?: string): Promise<string | null> => null);
   render(
     <LanguageProvider>
       <HorarioTipoPainel
@@ -111,6 +111,31 @@ describe("nova versao", () => {
     expect(linhas).toHaveLength(5);
     expect(linhas.every((l) => l.data === null && l.dia_semana !== null && !l.nao_trabalha)).toBe(true);
     await waitFor(() => expect(screen.queryByRole("region", { name: "Nova versão do horário" })).not.toBeInTheDocument());
+  });
+
+  it("quem ja tem horario comeca hoje; uma data anterior e recusada sem gravar", async () => {
+    const guardar = abrir(VIGENTE, { dataAdmissao: "2026-10-01" });
+    fireEvent.click(screen.getByRole("button", { name: "Nova versão do horário" }));
+    const inicio = screen.getByLabelText("Começa em");
+    expect(inicio).toHaveValue("2026-10-20");
+    fireEvent.change(inicio, { target: { value: "2026-10-10" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar nova versão" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("só pode começar em");
+    expect(guardar).not.toHaveBeenCalled();
+    fireEvent.change(inicio, { target: { value: "2026-11-01" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar nova versão" }));
+    await waitFor(() => expect(guardar).toHaveBeenCalledTimes(1));
+    expect(guardar.mock.calls[0][1]).toBe("2026-11-01");
+  });
+
+  it("sem horario nenhum, parte da data de admissao e grava a hora de almoco", async () => {
+    const guardar = abrir([], { dataAdmissao: "2026-10-05" });
+    fireEvent.click(screen.getByRole("button", { name: "Nova versão do horário" }));
+    expect(screen.getByLabelText("Começa em")).toHaveValue("2026-10-05");
+    fireEvent.click(screen.getByRole("button", { name: "Guardar nova versão" }));
+    await waitFor(() => expect(guardar).toHaveBeenCalledTimes(1));
+    expect(guardar.mock.calls[0][0]).toHaveLength(10);
+    expect(guardar.mock.calls[0][1]).toBe("2026-10-05");
   });
 
   it("mostra o erro do servidor e nao fecha", async () => {

@@ -62,7 +62,8 @@ export function useDadosDoCalculoReal(ano: number, mes: number) {
 
   // Subsidios de ferias e de Natal: a configuracao da organizacao e, so nos periodos que os pagam, os vinculos (a proporcao).
   // A assinatura da configuracao (a que segue no fecho) vem da mesma leitura que decide que subsidios o periodo paga.
-  const { subsidiosLeitura, subsidiosDaPessoa, subsidiosAssinatura, subsidiosAReler, relerSubsidios } = useSubsidiosDoPeriodo(mes, ultimoDia, periodoId);
+  const { contratoDaPessoa, contratosACarregar, subsidiosLeitura, subsidiosDaPessoa, subsidiosAssinatura, subsidiosAReler, relerSubsidios } =
+    useSubsidiosDoPeriodo(mes, intervalo.de, ultimoDia, periodoId);
 
   // So os lancamentos do periodo deste mes: ao mudar de mes o hook ainda guarda os do anterior ate a resposta chegar.
   const lancamentosPorPessoa = useMemo(() => {
@@ -91,6 +92,8 @@ export function useDadosDoCalculoReal(ano: number, mes: number) {
     /** A leitura da configuracao dos subsidios (e dos vinculos, nos periodos que os pagam). */
     subsidiosLeitura,
     subsidiosDaPessoa,
+    /** As horas por semana e os dias de contrato de cada pessoa neste periodo. */
+    contratoDaPessoa,
     /** A assinatura dos subsidios com que o calculo foi feito (`null` = pagamento desligado para a folha: nao se envia). */
     subsidiosAssinatura,
     /** A releitura da assinatura decorre: o fecho fica desactivado ate acabar (os dados antigos ainda se mostram como lidos). */
@@ -110,6 +113,7 @@ export function useDadosDoCalculoReal(ano: number, mes: number) {
       regrasHook.isLoading ||
       direitosHook.isLoading ||
       codigosACarregar ||
+      contratosACarregar ||
       subsidiosLeitura === "a_carregar",
   };
 }
@@ -134,7 +138,7 @@ export function useCalculoRealDoMes(ano: number, mes: number) {
     [chave],
   );
 
-  const { retribuicoesHook, ultimoDia, lancamentosPorPessoa, codigosActivos, regra, direitosHook, subsidiosDaPessoa } = dados;
+  const { retribuicoesHook, ultimoDia, lancamentosPorPessoa, codigosActivos, regra, direitosHook, subsidiosDaPessoa, contratoDaPessoa } = dados;
   const direitosPorPessoa = direitosHook.porPessoa;
   // A entrada do calculo de uma pessoa com as versoes dadas: a mesma para os `resultados` (versoes reais) e para a estimativa dos Custos.
   const entradaDe = useCallback(
@@ -148,8 +152,9 @@ export function useCalculoRealDoMes(ano: number, mes: number) {
       regra,
       direitoIht: direitosDaPessoa(direitosPorPessoa, pessoaId).iht,
       subsidios: subsidiosDaPessoa(pessoaId),
+      contrato: contratoDaPessoa(pessoaId),
     }),
-    [ultimoDia, lancamentosPorPessoa, codigosActivos, regra, direitosPorPessoa, subsidiosDaPessoa],
+    [ultimoDia, lancamentosPorPessoa, codigosActivos, regra, direitosPorPessoa, subsidiosDaPessoa, contratoDaPessoa],
   );
   // Os resultados do processamento: SEMPRE so com as retribuicoes reais (quem nao tem nenhuma fica sem valor).
   const resultados = useMemo(() => {
@@ -342,7 +347,7 @@ export function useCalculoRealDaPessoa(pessoaId: string | undefined, ano: number
   const periodoPorSaber = opcoes.congelarSeFechado === true && dados.periodoHook.loading;
   const pessoaVivaId = congelado || periodoPorSaber ? undefined : pessoaId;
   const relatorio = useRelatorioAssiduidadeMensal(pessoaVivaId, ano, mes, dados.intervalo, dados.faixasNoturnas);
-  const { retribuicoesHook, ultimoDia, lancamentosPorPessoa, codigosActivos, regra, direitosHook, subsidiosDaPessoa } = dados;
+  const { retribuicoesHook, ultimoDia, lancamentosPorPessoa, codigosActivos, regra, direitosHook, subsidiosDaPessoa, contratoDaPessoa } = dados;
   const direitoIht = pessoaVivaId ? direitosDaPessoa(direitosHook.porPessoa, pessoaVivaId).iht : false;
   // Congelado: nada vivo por esperar (o que ainda carrega e o periodo, os lancamentos, etc., pelos `dados`).
   const aCarregar = (!congelado && relatorio.loading) || dados.aCarregar;
@@ -359,8 +364,9 @@ export function useCalculoRealDaPessoa(pessoaId: string | undefined, ano: number
       regra,
       direitoIht,
       subsidios: subsidiosDaPessoa(id),
+      contrato: contratoDaPessoa(id),
     }),
-    [relatorio.totais, relatorio.dias, ultimoDia, lancamentosPorPessoa, codigosActivos, regra, direitoIht, subsidiosDaPessoa],
+    [relatorio.totais, relatorio.dias, ultimoDia, lancamentosPorPessoa, codigosActivos, regra, direitoIht, subsidiosDaPessoa, contratoDaPessoa],
   );
 
   // O resultado do processamento: SEMPRE so com as retribuicoes reais.
