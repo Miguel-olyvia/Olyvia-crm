@@ -36,8 +36,11 @@ function organizacaoEAscendentes(organizacaoId: string, organizacoes: readonly O
  */
 export function rolesDaOrganizacao(roles: readonly Role[], organizacaoId: string, organizacoes: readonly Organizacao[]): Role[] {
   if (!organizacaoId) return [];
-  const ids = organizacaoEAscendentes(organizacaoId, organizacoes);
-  return roles.filter((r) => !r.eliminada && !!r.organizacaoId && ids.has(r.organizacaoId));
+  const ids = [...organizacaoEAscendentes(organizacaoId, organizacoes)];
+  const visiveis = roles.filter((r) => !r.eliminada && !!r.organizacaoId && ids.includes(r.organizacaoId));
+  // 29/12: o mesmo código na filial e na empresa acima aparece uma vez só, com a da empresa mais próxima
+  const distancia = (r: Role) => ids.indexOf(r.organizacaoId ?? "");
+  return visiveis.filter((r) => !r.codigo || !visiveis.some((o) => o.codigo === r.codigo && distancia(o) < distancia(r)));
 }
 
 /** As roles de um vínculo: as que a organização oferece e quem edita pode atribuir, mais a que o vínculo já tem (que nunca fica em branco). */

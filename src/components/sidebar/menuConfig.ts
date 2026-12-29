@@ -174,6 +174,14 @@ export const PERMISSOES_RH_EU = {
   equipamentos: ["hr.pessoas.view.own"],
 };
 
+/** 29/12: as empresas da BMG têm roles. O menu pede o mesmo que a rota (App.tsx), para não mostrar um ecrã que depois não abre. */
+export const PERMISSOES_BMG = {
+  crm: ["bmg.comercial.ver", "bmg.edificios.ver", "pessoas.view"],
+  operacao: ["bmg.edificios.ver", "hr.pessoas.view", "pessoas.view"],
+  pulse: ["bmg.edificios.ver", "hr.pessoas.view", "pessoas.view", "hr.assiduidade.picar"],
+  ponto: ["bmg.edificios.ver", "hr.pessoas.view", "pessoas.view", "hr.assiduidade.picar", "hr.assiduidade.view.own"],
+};
+
 export const topLevelItems: TopLevelItem[] = [
   {
     // "Hoje" (/home): o primeiro ecrã depois do login — o que a pessoa tem de
@@ -267,7 +275,7 @@ export const topLevelItems: TopLevelItem[] = [
     to: "/bmg/tecnicos",
     icon: HardHat,
     labelKey: "sidebar.bmgTecnicos",
-    permissions: [],
+    permissions: PERMISSOES_BMG.operacao,
   },
   {
     // Fornecedores (23/12, BMG Services): as empresas de fora, os serviços e os técnicos delas, e o portal de cada uma.
@@ -276,7 +284,7 @@ export const topLevelItems: TopLevelItem[] = [
     to: "/bmg/fornecedores",
     icon: Handshake,
     labelKey: "sidebar.bmgFornecedores",
-    permissions: [],
+    permissions: PERMISSOES_BMG.crm,
   },
   {
     // Pedidos (BMG Services, secção 9): os pedidos e as avarias dos clientes; cada um trata-se no separador Pedidos do cliente.
@@ -285,7 +293,7 @@ export const topLevelItems: TopLevelItem[] = [
     to: "/bmg/pedidos",
     icon: Inbox,
     labelKey: "sidebar.bmgPedidos",
-    permissions: [],
+    permissions: PERMISSOES_BMG.crm,
   },
   {
     // Tarefas (BMG Services, secção 10): as tarefas das rotinas e dos pedidos, e o ecrã «Atribuir técnico». Só a mãe atribui.
@@ -294,7 +302,7 @@ export const topLevelItems: TopLevelItem[] = [
     to: "/bmg/tarefas",
     icon: ListChecks,
     labelKey: "sidebar.bmgTarefas",
-    permissions: [],
+    permissions: PERMISSOES_BMG.crm,
   },
   {
     // Agenda (secções 4.3 e 11.1): as tarefas por técnico e por dia. As subempresas só veem.
@@ -303,7 +311,7 @@ export const topLevelItems: TopLevelItem[] = [
     to: "/bmg/agenda",
     icon: CalendarDays,
     labelKey: "sidebar.bmgAgenda",
-    permissions: [],
+    permissions: PERMISSOES_BMG.operacao,
   },
   {
     // Ponto (23/12): cada colaborador das quatro empresas marca a entrada e a saída, com o sítio onde está.
@@ -312,7 +320,7 @@ export const topLevelItems: TopLevelItem[] = [
     to: "/bmg/ponto",
     icon: Clock,
     labelKey: "sidebar.bmgPonto",
-    permissions: [],
+    permissions: PERMISSOES_BMG.ponto,
   },
   {
     // Pulse (secção 11.2): o ecrã do técnico, com check-in pela localização. Os técnicos são das subempresas.
@@ -321,7 +329,7 @@ export const topLevelItems: TopLevelItem[] = [
     to: "/bmg/pulse",
     icon: Smartphone,
     labelKey: "sidebar.bmgPulse",
-    permissions: [],
+    permissions: PERMISSOES_BMG.pulse,
   },
   {
     // Overview (secção 11.4): o ecrã de cada técnico, o que está a fazer agora e onde fez check-in.
@@ -330,7 +338,7 @@ export const topLevelItems: TopLevelItem[] = [
     to: "/bmg/overview",
     icon: Eye,
     labelKey: "sidebar.bmgOverview",
-    permissions: [],
+    permissions: PERMISSOES_BMG.operacao,
   },
   {
     // Edifícios onde trabalham (subempresas): só os edifícios com ativos de que a empresa é responsável. Só leitura.
@@ -339,7 +347,7 @@ export const topLevelItems: TopLevelItem[] = [
     to: "/bmg/edificios",
     icon: Building2,
     labelKey: "sidebar.bmgEdificios",
-    permissions: [],
+    permissions: PERMISSOES_BMG.operacao,
   },
 ];
 
@@ -351,11 +359,11 @@ export const menuSections: MenuSection[] = [
     icon: Briefcase,
     labelKey: "sidebar.crm",
     paths: ["/bmg/pipeline", "/bmg/clientes", "/bmg/cobrancas", "/bmg/edificios"],
-    permissions: [],
+    permissions: PERMISSOES_BMG.crm,
     items: [
-      { to: "/bmg/pipeline", icon: Target, labelKey: "sidebar.bmgPipeline" },
-      { to: "/bmg/clientes", icon: Building2, labelKey: "sidebar.bmgClientes" },
-      { to: "/bmg/cobrancas", icon: Receipt, labelKey: "sidebar.bmgCobrancas" },
+      { to: "/bmg/pipeline", icon: Target, labelKey: "sidebar.bmgPipeline", permissions: PERMISSOES_BMG.crm },
+      { to: "/bmg/clientes", icon: Building2, labelKey: "sidebar.bmgClientes", permissions: PERMISSOES_BMG.crm },
+      { to: "/bmg/cobrancas", icon: Receipt, labelKey: "sidebar.bmgCobrancas", permissions: PERMISSOES_BMG.crm },
     ],
   },
   {

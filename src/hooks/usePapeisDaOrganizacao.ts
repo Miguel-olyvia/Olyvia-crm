@@ -37,10 +37,19 @@ export function usePapeisDaOrganizacao() {
     }
     setLoading(true);
     setSemPermissao(false);
+    // 29/12: valem também os papéis das empresas acima (a base aceita-os); se a hierarquia não se ler, ficam os da própria empresa
+    const ids = [activeCompany.id];
+    for (let i = 0; i < 10; i += 1) {
+      const { data: h, error: eh } = await supabase.from("anew_hierarchy").select("parent_org_id").eq("child_org_id", ids[ids.length - 1]).limit(1).maybeSingle();
+      if (eh) captureFlowError(eh, "hr-papeis-load");
+      const pai = (h as { parent_org_id: string | null } | null)?.parent_org_id;
+      if (!pai || ids.includes(pai)) break;
+      ids.push(pai);
+    }
     const { data, error } = await supabase
       .from("anew_roles")
-      .select("id, name, code")
-      .eq("organization_id", activeCompany.id)
+      .select("id, name, code, organization_id")
+      .in("organization_id", ids)
       .is("deleted_at", null)
       .order("name", { ascending: true });
 
@@ -51,7 +60,10 @@ export function usePapeisDaOrganizacao() {
       setLoading(false);
       return;
     }
-    setPapeis((data ?? []) as PapelDaOrganizacao[]);
+    // o mesmo código na filial e na empresa acima: fica só o da empresa mais próxima
+    const lidos = (data ?? []) as (PapelDaOrganizacao & { organization_id: string })[];
+    const distancia = (p: { organization_id: string }) => ids.indexOf(p.organization_id);
+    setPapeis(lidos.filter((p) => !p.code || !lidos.some((o) => o.code === p.code && distancia(o) < distancia(p))));
     setLoading(false);
   }, [activeCompany?.id]);
 

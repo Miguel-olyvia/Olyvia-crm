@@ -20,6 +20,11 @@ describe("rolesDaOrganizacao", () => {
     expect(rolesDaOrganizacao(roles, "empresa", orgs).map((r) => r.id)).not.toContain("sys");
     expect(rolesDaOrganizacao(roles, "empresa", orgs).map((r) => r.id)).not.toContain("velha");
   });
+  it("o mesmo código na filial e na empresa acima aparece uma vez, com a da filial", () => {
+    const iguais = [role("pg", "grupo", { codigo: "ponto" }), role("pe", "empresa", { codigo: "ponto" })];
+    expect(rolesDaOrganizacao(iguais, "empresa", orgs).map((r) => r.id)).toEqual(["pe"]);
+    expect(rolesDaOrganizacao(iguais, "grupo", orgs).map((r) => r.id)).toEqual(["pg"]);
+  });
   it("uma hierarquia com ciclo não prende", () => {
     const ciclo: Organizacao[] = [{ id: "a", nome: "A", paiId: "b" }, { id: "b", nome: "B", paiId: "a" }];
     expect(rolesDaOrganizacao([role("ra", "a")], "a", ciclo)).toHaveLength(1);
