@@ -4,6 +4,7 @@
  */
 import { ListaFila } from "@/components/rh-exemplo/assiduidade/fila/ListaFilaPessoas";
 import { FONTES_AUSENCIAS, TIPOS_AUSENCIAS, type FilaDeTrabalho, type FonteAusencias } from "@/components/rh-exemplo/hooks/useFilaDeTrabalho";
+import type { AusenciaPedido } from "@/components/rh-exemplo/tiposAusencias";
 import { PainelAusenciasPessoa, type DecisoesDeAusencia } from "./PainelAusenciasPessoa";
 
 interface FilaDeAusenciasProps {
@@ -12,16 +13,20 @@ interface FilaDeAusenciasProps {
   decisoes: DecisoesDeAusencia;
   /** Abre o detalhe inteiro do pedido (onde se cancela ou se le o motivo). */
   aoAbrirDetalhe: (pedidoId: string) => void;
+  /** Os colegas com ausencia aprovada nos dias de um pedido (so nomes, sem o tipo). */
+  colegasForaDe?: (pedido: AusenciaPedido) => readonly string[];
 }
 
 const TEXTOS = {
   titulo: "rhFila.ausencias.titulo",
   ajuda: "rhFila.ausencias.ajuda",
   vazia: "rhFila.ausencias.vazia",
-  notaComPeriodo: "rhFila.ausencias.nota",
+  // O ecra ja diz por cima quantas pessoas esperam decisao: o titulo aqui repetia-o.
+  notaComPeriodo: null,
+  tituloEscondido: true,
 };
 
-export function FilaDeAusencias({ fila, permissoes, decisoes, aoAbrirDetalhe }: FilaDeAusenciasProps) {
+export function FilaDeAusencias({ fila, permissoes, decisoes, aoAbrirDetalhe, colegasForaDe }: FilaDeAusenciasProps) {
   return (
     <ListaFila
       fila={fila}
@@ -38,6 +43,8 @@ export function FilaDeAusencias({ fila, permissoes, decisoes, aoAbrirDetalhe }: 
           permissoes={permissoes}
           decisoes={decisoes}
           aoAbrirDetalhe={aoAbrirDetalhe}
+          colegasForaDe={colegasForaDe}
+          seguinte={painel.seguinte}
           aoFechar={painel.aoFechar}
           aoDevolverFoco={painel.aoDevolverFoco}
         />

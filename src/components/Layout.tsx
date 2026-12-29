@@ -21,7 +21,8 @@ import { depoisDoPrincipal, useSecundariosLivres } from "@/lib/prioridadeCarga";
 import { precarregarEmIdle, usePaginaACarregar } from "@/lib/paginasLazy";
 import { PAPEL_TECNICO_FORA } from "@/emylia/equipa/acessosTecnicos";
 import { useRegistoNavegacao } from "@/lib/monitorizacao/useRegistoNavegacao";
-import { OrgContextoContext, useOrgContexto } from "@/hooks/useOrgContexto";
+import { OrgContextoContext, ehNegocioBmg, useOrgContexto } from "@/hooks/useOrgContexto";
+import { TextosDeServicosContext } from "@/contexts/TextosDeServicosContext";
 import { useTemaEmpresa } from "@/hooks/useTemaEmpresa";
 import { GuardaModuloRota } from "@/components/bmg/GuardaModuloRota";
 
@@ -230,6 +231,7 @@ const LayoutContent = memo(function LayoutContent({
 
   return (
     <OrgContextoContext.Provider value={orgContexto}>
+    <TextosDeServicosContext.Provider value={ehNegocioBmg(orgContexto.tipoNegocio)}>
     <div className="min-h-screen w-full flex flex-col">
       {/* Break-glass support access banner — only visible to sysadmin with active access */}
       <SupportAccessBanner />
@@ -288,6 +290,7 @@ const LayoutContent = memo(function LayoutContent({
       {/* 11/12 (desempenho): o chat abre depois de a página pesada mostrar os dados (prioridadeCarga) */}
       {chatLivre && <InternalChatWidget />}
     </div>
+    </TextosDeServicosContext.Provider>
     </OrgContextoContext.Provider>
   );
 });

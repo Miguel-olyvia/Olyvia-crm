@@ -22,7 +22,7 @@ import { useDesviosAcoes } from "@/components/rh-exemplo/hooks/horasExtraReal";
 import { AceitarDesvioDialog, type PedidoAceitarDesvio } from "./AceitarDesvioDialog";
 import type { PermissoesAssiduidade } from "@/components/rh-exemplo/tiposAssiduidade";
 import type { LocalTrabalho } from "@/components/rh-exemplo/tipos";
-import { PainelFilaBase, type PessoaAberta } from "./PainelFilaBase";
+import { PainelFilaBase, type PessoaAberta, type PessoaSeguinte } from "./PainelFilaBase";
 
 export type { PessoaAberta } from "./PainelFilaBase";
 
@@ -43,6 +43,8 @@ interface PainelFilaPessoaProps {
   aoRecarregar: () => Promise<void>;
   /** O que mexe no mapa do mes (faltas, horas corrigidas): para ele reler. */
   aoAlterarMapa: () => void;
+  /** A pessoa a seguir na lista (`null` quando nao ha outra). */
+  seguinte?: PessoaSeguinte | null;
   aoFechar: () => void;
   /** Devolve o foco ao fechar (a lista sabe para onde). */
   aoDevolverFoco: (evento: Event) => void;
@@ -66,6 +68,7 @@ function PainelDeAssiduidade({
   minhaPessoaId,
   aoRecarregar,
   aoAlterarMapa,
+  seguinte = null,
   aoFechar,
   aoDevolverFoco,
 }: ConteudoProps) {
@@ -90,6 +93,9 @@ function PainelDeAssiduidade({
     if (resposta instanceof Promise) void resposta.finally(() => void aoRecarregar());
     return resposta;
   };
+
+  // Ao passar para a pessoa seguinte, o formulario aberto era da anterior.
+  useEffect(() => setPedidoAlerta(null), [aberta.id]);
 
   // O formulario de uma accao sobre um alerta abre por cima da lista: traz-se a vista para ele.
   useEffect(() => {
@@ -157,13 +163,12 @@ function PainelDeAssiduidade({
       }
       rodape={
         permissoes.gerir && (
-          <div className="border-t p-4">
-            <Button type="button" variant="outline" className="min-h-11" onClick={() => setRegistarAberto(true)}>
-              {t("rhFila.painel.registar")}
-            </Button>
-          </div>
+          <Button type="button" variant="ghost" className="min-h-12 rounded-2xl bg-primary/[0.07] font-semibold hover:bg-primary/[0.13] hover:text-foreground dark:bg-primary/15" onClick={() => setRegistarAberto(true)}>
+            {t("rhFila.painel.registar")}
+          </Button>
         )
       }
+      seguinte={seguinte}
       aoFechar={aoFechar}
       aoDevolverFoco={aoDevolverFoco}
     >

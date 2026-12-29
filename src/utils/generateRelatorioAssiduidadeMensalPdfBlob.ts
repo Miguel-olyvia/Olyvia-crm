@@ -14,6 +14,8 @@ export interface RelatorioAssiduidadeMensalPdfDados {
   dias: DiaRelatorioMensal[];
   totais: TotaisRelatorioMensal;
   obras: ObraHoras[];
+  /** Empresa de serviços (BMG): o PDF diz «serviço» em vez de «obra». */
+  deServicos?: boolean;
 }
 
 function nomeDeFicheiroSeguro(pessoaNome: string): string {
@@ -45,6 +47,7 @@ export async function generateRelatorioAssiduidadeMensalPdfBlob(
     dias: dados.dias,
     totais: dados.totais,
     obras: dados.obras,
+    deServicos: dados.deServicos,
   });
 
   const blob = await (pdf as any)(pdfElement).toBlob();

@@ -1,5 +1,5 @@
 /**
- * O cartão do novo aspeto do RH: branco (card), cantos de 20 px, borda fina e sombra discreta, com entrada suave.
+ * O cartão do novo aspeto do RH: branco (card), cantos redondos e sombra suave, sem contorno, com entrada suave.
  * `CabecalhoCartaoRh` é a faixa de cima (título, ajuda e ações), separada do conteúdo por uma linha fina.
  */
 import type { HTMLAttributes, ReactNode } from "react";
@@ -19,7 +19,7 @@ export function CartaoRh({ semEntrada, aviso, className, ...props }: CartaoRhPro
       className={cn(
         CARTAO,
         "overflow-hidden",
-        aviso && "border-amber-300/70 bg-amber-50/60 dark:border-amber-500/30 dark:bg-amber-500/5",
+        aviso && "bg-amber-50 dark:bg-amber-500/10",
         !semEntrada && ENTRADA,
         className,
       )}

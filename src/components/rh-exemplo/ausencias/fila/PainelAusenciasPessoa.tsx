@@ -11,7 +11,7 @@
  */
 import { useRef, useState } from "react";
 import { MotivoDialog, type ResultadoMotivo } from "@/components/rh-exemplo/ausencias/MotivoDialog";
-import { PainelFilaBase, type MensagemDoPainel, type PessoaAberta } from "@/components/rh-exemplo/assiduidade/fila/PainelFilaBase";
+import { PainelFilaBase, type MensagemDoPainel, type PessoaAberta, type PessoaSeguinte } from "@/components/rh-exemplo/assiduidade/fila/PainelFilaBase";
 import {
   accoesDoItem,
   type FonteAusencias,
@@ -22,6 +22,7 @@ import {
   type PessoaNaFila,
 } from "@/components/rh-exemplo/hooks/useFilaDeTrabalho";
 import { useTranslation } from "@/hooks/useTranslation";
+import type { AusenciaPedido } from "@/components/rh-exemplo/tiposAusencias";
 
 type AccaoComMotivo = "recusar_chefia" | "ajustar" | "recusar_rh" | "devolver";
 
@@ -47,6 +48,10 @@ interface PainelAusenciasPessoaProps {
   permissoes: { aprovarChefia: boolean; aprovarRh: boolean };
   decisoes: DecisoesDeAusencia;
   aoAbrirDetalhe: (pedidoId: string) => void;
+  /** Os colegas com ausencia aprovada nos dias de um pedido (so nomes, sem o tipo). */
+  colegasForaDe?: (pedido: AusenciaPedido) => readonly string[];
+  /** A pessoa a seguir na lista (`null` quando nao ha outra). */
+  seguinte?: PessoaSeguinte | null;
   aoFechar: () => void;
   aoDevolverFoco: (evento: Event) => void;
 }
@@ -76,6 +81,8 @@ function PainelDeAusencias({
   permissoes,
   decisoes,
   aoAbrirDetalhe,
+  colegasForaDe,
+  seguinte = null,
   aoFechar,
   aoDevolverFoco,
 }: Omit<PainelAusenciasPessoaProps, "aberta"> & { aberta: PessoaAberta }) {
@@ -167,6 +174,8 @@ function PainelDeAusencias({
       aoAbrirDetalhe={(item) => {
         if (item.tipo === "ausencia") aoAbrirDetalhe(item.pedido.id);
       }}
+      colegasForaDe={colegasForaDe && ((item) => (item.tipo === "ausencia" ? colegasForaDe(item.pedido) : []))}
+      seguinte={seguinte}
       mensagem={mensagem}
       hrefFicha={`/rh-exemplo/pessoas/${aberta.id}?aba=ausencias`}
       chaveFicha="rhFila.ausencias.abrirFicha"

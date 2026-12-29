@@ -37,6 +37,7 @@ import { useMinhaPessoa } from "@/components/rh-exemplo/hooks/useMinhaPessoa";
 import { usePermissions } from "@/components/rh-exemplo/hooks/usePermissions";
 import { usePessoas } from "@/components/rh-exemplo/hooks/usePessoas";
 import { useTranslation } from "@/hooks/useTranslation";
+import type { AusenciaPedido } from "@/components/rh-exemplo/tiposAusencias";
 
 interface AprovacoesConteudoProps {
   /**
@@ -85,6 +86,14 @@ export function AprovacoesConteudo({ tabParam = "tab" }: AprovacoesConteudoProps
       ),
     [dados.pedidos],
   );
+
+  /** Quem mais esta fora (ausencia aprovada) nos dias de um pedido: so os nomes, dos pedidos que este ecra ja leu. */
+  const colegasForaDe = (pedido: AusenciaPedido): string[] => {
+    const ids = dados.pedidos
+      .filter((outro) => outro.estado === "aprovado" && outro.pessoa_id !== pedido.pessoa_id && outro.data_inicio <= pedido.data_fim && outro.data_fim >= pedido.data_inicio)
+      .map((outro) => outro.pessoa_id);
+    return [...new Set(ids)].flatMap((id) => nomePorPessoaId.get(id) ?? []);
+  };
 
   const pedidoSeleccionado = useMemo(
     () => dados.pedidos.find((pedido) => pedido.id === pedidoAberto) ?? null,
@@ -150,6 +159,7 @@ export function AprovacoesConteudo({ tabParam = "tab" }: AprovacoesConteudoProps
                     saving: dados.saving,
                   }}
                   aoAbrirDetalhe={setPedidoAberto}
+                  colegasForaDe={colegasForaDe}
                 />
               </TabsContent>
 
@@ -191,6 +201,7 @@ export function AprovacoesConteudo({ tabParam = "tab" }: AprovacoesConteudoProps
             pedirOutros: hasPermission("hr.ausencias.pedir.outros"),
           }}
           onFechar={() => setPedidoAberto(null)}
+          comVoltar={activeTab === "aDecidir"}
           onDecidirChefia={dados.decidirChefia}
           onDecidirRh={dados.decidirRh}
           onCancelar={dados.cancelar}

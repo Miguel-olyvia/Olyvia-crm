@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { useCompany } from "@/contexts/CompanyContext";
+import { useTextosDeServicos } from "@/contexts/TextosDeServicosContext";
 import { TECS } from "@/emylia/motor";
 import { carregarEquipasObra, guardarEquipasObra, origemEquipas, useEquipasObra, type EquipaObra } from "@/emylia/equipa/equipasObra";
 import { useCatalogoDoEstudio } from "@/pages/prototipo-estudio/catalogoDoEstudio";
@@ -20,6 +21,8 @@ import { useContasDaEquipa } from "@/components/utilizadores-perfis/hooks/useCon
 const novoId = () => (crypto?.randomUUID?.() ?? `e-${Date.now()}-${Math.round(Math.random() * 1e6)}`);
 
 export default function EquipasObra() {
+  // As empresas BMG prestam serviços: os textos não falam de obra e o «voltar» vai para as Pessoas (não têm a página Negócios).
+  const deServicos = useTextosDeServicos();
   const { activeCompany } = useCompany();
   // 4/12: os acessos dos técnicos de fora, a quem pode criar utilizadores (a base volta a confirmar)
   const { hasPermission } = usePermissions();
@@ -54,9 +57,9 @@ export default function EquipasObra() {
     <div className="mx-auto max-w-5xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <button type="button" className="mb-2 inline-flex min-h-9 items-center gap-1 text-sm text-muted-foreground hover:text-foreground" onClick={() => irPara("/negocios")}><ArrowLeft className="h-4 w-4" aria-hidden="true" />Negócios</button>
-          <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight"><Users className="h-6 w-6 text-primary" aria-hidden="true" />Equipas de obra</h1>
-          <p className="text-[15px] text-muted-foreground">Uma equipa vai sempre junta: numa obra, vem a equipa toda ou ninguém dela. Quem não está numa equipa é um técnico isolado.</p>
+          <button type="button" className="mb-2 inline-flex min-h-9 items-center gap-1 text-sm text-muted-foreground hover:text-foreground" onClick={() => irPara(deServicos ? "/rh-exemplo/pessoas" : "/negocios")}><ArrowLeft className="h-4 w-4" aria-hidden="true" />{deServicos ? "Pessoas" : "Negócios"}</button>
+          <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight"><Users className="h-6 w-6 text-primary" aria-hidden="true" />{deServicos ? "Equipas e subcontratados" : "Equipas de obra"}</h1>
+          <p className="text-[15px] text-muted-foreground">Uma equipa vai sempre junta: {deServicos ? "num serviço" : "numa obra"}, vem a equipa toda ou ninguém dela. Quem não está numa equipa é um técnico isolado.</p>
         </div>
         <div className="flex gap-2">
           <Button type="button" variant="outline" className="min-h-11" onClick={() => setL((x) => [...x, { id: novoId(), nome: `Equipa ${x.length + 1}`, membros: [], ativa: true }])}><Plus className="mr-1 h-4 w-4" aria-hidden="true" />Nova equipa</Button>

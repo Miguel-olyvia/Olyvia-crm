@@ -9,10 +9,10 @@ import { useTranslation } from "@/hooks/useTranslation";
 import { cn } from "@/lib/utils";
 import { dataCurta } from "@/components/rh-exemplo/fluxosC/formatosC";
 import { TIPOS_FILA, type PessoaNaFila } from "@/components/rh-exemplo/hooks/useFilaDeTrabalho";
-import { diasDesdeEnvio } from "@/components/rh-exemplo/lib/justificacaoDia";
 import { iniciaisDoNome } from "@/components/rh-exemplo/lib/anexosAdmissao";
 import { AvatarRh } from "@/components/rh-exemplo/visual/AvatarRh";
-import { EtiquetaDoTipo, textoDaContagem, textoDasPendencias, textoDeHaQuanto, type Traduzir } from "./aspectoTipoFila";
+import { EtiquetaDoTipo, textoDaContagem, textoDasPendencias, type Traduzir } from "./aspectoTipoFila";
+import { textoDeQuando } from "./datasDaFila";
 
 interface LinhaFilaPessoaProps {
   pessoa: PessoaNaFila;
@@ -29,8 +29,10 @@ export function resumoDasContagens(t: Traduzir, pessoa: PessoaNaFila): string {
 
 export function LinhaFilaPessoa({ pessoa, hoje, aoAbrir }: LinhaFilaPessoaProps) {
   const { t } = useTranslation();
-  const dias = diasDesdeEnvio(pessoa.maisAntigo, hoje);
-  const antigo = t("rhFila.maisAntigo", { data: dataCurta(pessoa.maisAntigo), quando: textoDeHaQuanto(t, dias) });
+  // Um pedido de ausencia pode ser para daqui a semanas: ai diz-se quando comeca, e nao «mais antigo, hoje».
+  const futuro = pessoa.maisAntigo > hoje;
+  const quando = textoDeQuando(t, pessoa.maisAntigo, hoje);
+  const antigo = t(futuro ? "rhFila.maisProximo" : "rhFila.maisAntigo", { data: dataCurta(pessoa.maisAntigo), quando });
   const fecha =
     pessoa.fechaEmDias === null
       ? null
@@ -53,29 +55,32 @@ export function LinhaFilaPessoa({ pessoa, hoje, aoAbrir }: LinhaFilaPessoaProps)
         })}
         onClick={() => aoAbrir(pessoa)}
         className={cn(
-          "flex min-h-11 w-full flex-wrap items-center gap-x-3.5 gap-y-2 rounded-2xl border border-border bg-card px-3.5 py-3.5 text-left text-sm",
-          "transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-[0_10px_28px_hsl(var(--primary)/0.16)] motion-reduce:transition-none motion-reduce:hover:translate-y-0",
+          "group flex min-h-11 w-full items-center gap-3.5 rounded-3xl bg-card px-4 py-3.5 text-left text-sm shadow-[0_2px_14px_hsl(var(--primary)/0.09)]",
+          "transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_10px_28px_hsl(var(--primary)/0.18)] active:scale-[0.99] motion-reduce:transition-none motion-reduce:hover:translate-y-0 motion-reduce:active:scale-100",
           FOCO,
         )}
       >
-        <AvatarRh id={pessoa.pessoaId} iniciais={iniciaisDoNome(pessoa.nome)} />
-        <span className="min-w-40 flex-1 basis-40 font-bold">{pessoa.nome}</span>
-        <span className="flex flex-wrap items-center gap-1.5">
-          {TIPOS_FILA.filter((tipo) => pessoa.contagem[tipo] > 0).map((tipo) => (
-            <EtiquetaDoTipo key={tipo} tipo={tipo} texto={textoDaContagem(t, tipo, pessoa.contagem[tipo])} />
-          ))}
-        </span>
-        <span className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-          <span className="font-bold tabular-nums text-foreground">{textoDasPendencias(t, pessoa.total)}</span>
-          <span className="tabular-nums">{antigo}</span>
-          {fecha && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2.5 py-0.5 font-semibold text-red-700 dark:bg-red-500/15 dark:text-red-300">
-              <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-              {fecha}
+        <AvatarRh id={pessoa.pessoaId} iniciais={iniciaisDoNome(pessoa.nome)} className="size-11 rounded-full text-sm" />
+        <span className="flex min-w-0 flex-1 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-4">
+          <span className="min-w-0 sm:flex-1">
+            <span className="block break-words text-[15px] font-bold leading-snug">{pessoa.nome}</span>
+            <span className="block text-xs text-muted-foreground">
+              {textoDasPendencias(t, pessoa.total)} · {t(futuro ? "rhFila.item.comeca" : "rhFila.maisAntigoCurto", { quando })}
             </span>
-          )}
-          <ChevronRight className="h-4 w-4" aria-hidden="true" />
+          </span>
+          <span className="flex flex-wrap items-center gap-1.5">
+            {TIPOS_FILA.filter((tipo) => pessoa.contagem[tipo] > 0).map((tipo) => (
+              <EtiquetaDoTipo key={tipo} tipo={tipo} texto={textoDaContagem(t, tipo, pessoa.contagem[tipo])} />
+            ))}
+            {fecha && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2.5 py-1 text-xs font-semibold text-red-700 dark:bg-red-500/15 dark:text-red-300">
+                <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                {fecha}
+              </span>
+            )}
+          </span>
         </span>
+        <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden="true" />
       </button>
     </li>
   );

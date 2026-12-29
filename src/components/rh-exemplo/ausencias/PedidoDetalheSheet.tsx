@@ -30,6 +30,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { ArrowLeft } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -83,6 +84,8 @@ interface PedidoDetalheSheetProps {
   /** Presente so quando esta vista sabe pedir alteracoes (ficha da pessoa). */
   onIniciarAlteracao?: () => void;
   onFechar: () => void;
+  /** Aberto por cima de outra janela: mostra «Voltar», que fecha so este detalhe. */
+  comVoltar?: boolean;
   onDecidirChefia: (args: {
     pedidoId: string;
     resultado: "aprovado" | "recusado" | "ajustado";
@@ -379,6 +382,12 @@ export function PedidoDetalheSheet(props: PedidoDetalheSheetProps) {
     <>
       <Sheet open onOpenChange={(estado) => !estado && props.onFechar()}>
         <SheetContent className={cn("w-full overflow-y-auto sm:max-w-xl", barraEncostaAoFundo && FOLHA_COM_BARRA)}>
+          {props.comVoltar && (
+            <Button type="button" variant="ghost" className="-ml-2 -mt-2 mb-1 min-h-11 gap-1.5 rounded-2xl px-3 font-semibold" onClick={props.onFechar}>
+              <ArrowLeft className="size-4" aria-hidden="true" />
+              {t("rhFila.painel.voltar")}
+            </Button>
+          )}
           <SheetHeader>
             <SheetTitle className="flex items-center gap-2">
               <TipoEtiqueta tipo={tipo} nomeAlternativo={t("hr.ausencias.tipoDesconhecido")} />

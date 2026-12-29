@@ -27,6 +27,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Button } from "@/components/ui/button";
 import { ChevronLeft, ChevronRight, Download, Loader2 } from "lucide-react";
 import { useTranslation } from "@/hooks/useTranslation";
+import { useTextosDeServicos } from "@/contexts/TextosDeServicosContext";
 import { useCompany } from "@/contexts/CompanyContext";
 import { toast } from "@/lib/toast";
 import {
@@ -57,6 +58,7 @@ export function PessoaRelatorioAssiduidadeMensal({
   permissoes,
 }: PessoaRelatorioAssiduidadeMensalProps) {
   const { t, language } = useTranslation();
+  const deServicos = useTextosDeServicos();
   const { activeCompany } = useCompany();
 
   const [mesVisivel, setMesVisivel] = useState(() => {
@@ -94,6 +96,7 @@ export function PessoaRelatorioAssiduidadeMensal({
         dias: dadosRef.current.dias,
         totais: dadosRef.current.totais,
         obras: dadosRef.current.obras,
+        deServicos,
       });
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");

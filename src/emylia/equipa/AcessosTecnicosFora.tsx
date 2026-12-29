@@ -10,6 +10,7 @@
 // de fora, ou uma função da empresa: cria a conta, liga-a à ficha do RH e sai logo o link da primeira entrada); em cada conta da empresa
 // muda-se a função, desativa-se e reativa-se; as contas desativadas ficam à parte, com «Reativar».
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTextosDeServicos } from "@/contexts/TextosDeServicosContext";
 import { Check, Copy, KeyRound, Link2, MessageCircle, Pencil, RefreshCw, RotateCcw, Share2, ShieldCheck, UserX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -43,6 +44,7 @@ interface Props {
 type Link = { pessoa: string; nome: string; url: string; primeira: boolean };
 
 export function AcessosTecnicosFora({ sb, org, empresa, tecs, equipas, origem, aoVerPerfil, aoEditarTecnico, contas }: Props) {
+  const deServicos = useTextosDeServicos();
   const [L, setL] = useState<AcessoTecnico[] | null>(null);
   const [erroLer, setErroLer] = useState<string | null>(null);
   const [erroAcao, setErroAcao] = useState<{ pessoa: string | null; t: string } | null>(null);
@@ -282,10 +284,10 @@ export function AcessosTecnicosFora({ sb, org, empresa, tecs, equipas, origem, a
                 <Button type="submit" className="min-h-11" disabled={aFazer || !quem || !email.trim()}>{aFazer ? "A criar…" : "Criar o link"}</Button>
                 {contas && <p className="basis-full text-sm text-muted-foreground">{funcao
                   ? "Fica com a conta da empresa e esta função. Recebe o link da primeira entrada e escolhe a password."
-                  : "Vê só o seu dia nas obras e a sua agenda. Recebe um link e escolhe a password."}</p>}
+                  : `Vê só o seu dia ${deServicos ? "de serviços" : "nas obras"} e a sua agenda. Recebe um link e escolhe a password.`}</p>}
                 {quem && erroDe(quem)}
               </div>
-            ) : <p className="text-sm text-muted-foreground">Todos os técnicos já têm conta ou acesso. Os técnicos novos criam-se no Estúdio da obra (Equipa › Novo subcontratado) ou no RH.</p>}
+            ) : <p className="text-sm text-muted-foreground">Todos os técnicos já têm conta ou acesso. Os técnicos novos criam-se {deServicos ? "em Pessoas" : "no Estúdio da obra (Equipa › Novo subcontratado) ou no RH"}.</p>}
           </form>
           {aviso && <p role="status" className="rounded-lg bg-amber-500/10 px-3 py-2 text-sm text-amber-900 dark:text-amber-200">{aviso}</p>}
 

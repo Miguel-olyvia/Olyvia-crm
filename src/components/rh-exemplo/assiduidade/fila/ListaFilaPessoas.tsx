@@ -36,7 +36,7 @@ import type { PermissoesAssiduidade } from "@/components/rh-exemplo/tiposAssidui
 import type { LocalTrabalho } from "@/components/rh-exemplo/tipos";
 import { textoDasPendencias } from "./aspectoTipoFila";
 import { LinhaFilaPessoa } from "./LinhaFilaPessoa";
-import type { PessoaAberta } from "./PainelFilaBase";
+import type { PessoaAberta, PessoaSeguinte } from "./PainelFilaBase";
 import { PainelFilaPessoa } from "./PainelFilaPessoa";
 import { BotaoDetetarDesvios } from "./BotaoDetetarDesvios";
 
@@ -55,6 +55,8 @@ export interface PropsDoPainel<F extends string> {
   aberta: PessoaAberta;
   pessoa: PessoaNaFila | null;
   fontesComProblema: readonly F[];
+  /** A pessoa a seguir na lista, para decidir de seguida sem fechar o painel; `null` quando nao ha outra. */
+  seguinte: PessoaSeguinte | null;
   aoFechar: () => void;
   aoDevolverFoco: (evento: Event) => void;
 }
@@ -66,6 +68,8 @@ interface TextosDaLista {
   vazia: string;
   /** A nota por baixo dos filtros quando HA periodo da folha; `null` para nao a mostrar. */
   notaComPeriodo: string | null;
+  /** O titulo ja esta escrito por cima da lista: fica so para quem usa leitor de ecra. */
+  tituloEscondido?: boolean;
 }
 
 const TEXTOS_DE_ASSIDUIDADE: TextosDaLista = { titulo: "rhFila.titulo", ajuda: "rhFila.ajuda", vazia: "rhFila.vazia", notaComPeriodo: "rhFila.inclueAnterior" };
@@ -158,6 +162,12 @@ export function ListaFila<F extends string>({ fila, fontes, tipos, textos = TEXT
     setAberta({ id: pessoa.pessoaId, nome: pessoa.nome });
   };
 
+  // Se a pessoa aberta ja saiu da lista, a seguinte e a que ficou no lugar dela.
+  const indiceDaAberta = aberta ? visiveis.findIndex((pessoa) => pessoa.pessoaId === aberta.id) : -1;
+  const candidataSeguinte = indiceDaAberta >= 0 ? (visiveis[indiceDaAberta + 1] ?? visiveis[0]) : (visiveis[indiceAoAbrir.current] ?? visiveis[0]);
+  const seguinte: PessoaSeguinte | null =
+    aberta && candidataSeguinte && candidataSeguinte.pessoaId !== aberta.id ? { nome: candidataSeguinte.nome, abrir: () => abrir(candidataSeguinte) } : null;
+
   /** Ao fechar o painel o foco volta a linha da pessoa; se ela ja saiu da lista, a linha que ficou no seu lugar, ou o titulo. */
   const devolverFoco = (evento: Event): void => {
     evento.preventDefault();
@@ -183,19 +193,19 @@ export function ListaFila<F extends string>({ fila, fontes, tipos, textos = TEXT
   return (
     <section ref={raizRef} aria-labelledby="fila-titulo" aria-busy={fila.aCarregar} className="space-y-4" data-testid="rhd-fila-pessoas">
       <div className="space-y-1">
-        <h2 id="fila-titulo" ref={tituloRef} tabIndex={-1} className={cn(TITULO_SECCAO, "outline-none")}>
+        <h2 id="fila-titulo" ref={tituloRef} tabIndex={-1} className={cn(TITULO_SECCAO, "outline-none", textos.tituloEscondido && "sr-only")}>
           {t(textos.titulo)}
         </h2>
         <p className="text-sm text-muted-foreground">{t(textos.ajuda)}</p>
       </div>
 
       <div className="flex flex-wrap items-end gap-3">
-        <div role="search" className="space-y-1.5">
+        <div role="search" className="w-full space-y-1.5 sm:w-auto">
           <Label htmlFor="fila-pesquisa">{t("rhFila.pesquisa.rotulo")}</Label>
           <Input
             id="fila-pesquisa"
             type="search"
-            className={cn("min-h-11 w-64", CAMPO_RH)}
+            className={cn("min-h-11 w-full sm:w-64", CAMPO_RH)}
             placeholder={t("rhFila.pesquisa.placeholder")}
             value={texto}
             maxLength={MAX_PESQUISA}
@@ -221,7 +231,7 @@ export function ListaFila<F extends string>({ fila, fontes, tipos, textos = TEXT
       </div>
 
       {/* Anuncia so quando o filtro muda: as releituras silenciosas nao dizem nada. */}
-      <p aria-live="polite" aria-atomic="true" data-testid="rhd-fila-contagem-filtrada" className="min-h-5 text-sm text-muted-foreground">
+      <p aria-live="polite" aria-atomic="true" data-testid="rhd-fila-contagem-filtrada" className="text-sm text-muted-foreground empty:sr-only">
         {anunciado}
       </p>
 
@@ -230,7 +240,7 @@ export function ListaFila<F extends string>({ fila, fontes, tipos, textos = TEXT
           {t("rhFila.notaCortada", { n: String(fila.horasExtra.lidas), total: String(fila.horasExtra.total) })}
         </p>
       )}
-      {!fila.aCarregar && (
+      {!fila.aCarregar && (fila.periodo === null || textos.notaComPeriodo) && (
         <p data-testid="rhd-fila-periodo" className="text-xs text-muted-foreground">
           {fila.periodo === null ? t("rhFila.semPeriodo") : textos.notaComPeriodo ? t(textos.notaComPeriodo) : ""}
         </p>
@@ -253,7 +263,7 @@ export function ListaFila<F extends string>({ fila, fontes, tipos, textos = TEXT
           <p className="text-sm tabular-nums text-muted-foreground" data-testid="rhd-fila-totais">
             {t(`rhFila.pessoas.${visiveis.length === 1 ? "um" : "varios"}`, { n: String(visiveis.length) })} · {textoDasPendencias(t, visiveis.reduce((soma, pessoa) => soma + pessoa.total, 0))}
           </p>
-          <ul role="list" aria-labelledby="fila-titulo" className="space-y-2.5">
+          <ul role="list" aria-labelledby="fila-titulo" className="space-y-3">
             {visiveis.map((pessoa) => (
               <LinhaFilaPessoa key={pessoa.pessoaId} pessoa={pessoa} hoje={fila.hoje} aoAbrir={abrir} />
             ))}
@@ -270,7 +280,7 @@ export function ListaFila<F extends string>({ fila, fontes, tipos, textos = TEXT
         <p className="rounded-2xl bg-primary/[0.04] px-4 py-8 text-center text-sm text-muted-foreground dark:bg-primary/10" data-testid="rhd-fila-vazia">{t(textos.vazia)}</p>
       ) : null}
 
-      {aberta && renderPainel({ aberta, pessoa: pessoaAberta, fontesComProblema, aoFechar: () => setAberta(null), aoDevolverFoco: devolverFoco })}
+      {aberta && renderPainel({ aberta, pessoa: pessoaAberta, fontesComProblema, seguinte, aoFechar: () => setAberta(null), aoDevolverFoco: devolverFoco })}
     </section>
   );
 }
@@ -311,6 +321,7 @@ export function ListaFilaPessoas({ fila, permissoes, locais, minhaPessoaId, aoAl
             hoje={fila.hoje}
             lidaComSucesso={fila.lidaComSucesso}
             fontesComProblema={painel.fontesComProblema}
+            seguinte={painel.seguinte}
             permissoes={permissoes}
             locais={locais}
             minhaPessoaId={minhaPessoaId}

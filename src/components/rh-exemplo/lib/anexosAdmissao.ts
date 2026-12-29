@@ -58,7 +58,9 @@ export function podeVerTodosOsTiposDeAnexo(
 
 /** A primeira e a ultima palavra do nome, em maiusculas ("Joana Maria Pires" -> "JP"). */
 export function iniciaisDoNome(nome: string | null | undefined): string {
-  const palavras = (nome ?? "").split(/\s+/).filter(Boolean);
+  // O que vem entre parenteses («Ana Silva (teste)») e uma nota, nao um apelido.
+  const semNotas = (nome ?? "").replace(/\([^)]*\)/g, " ").trim();
+  const palavras = (semNotas || (nome ?? "")).split(/\s+/).filter(Boolean);
   if (palavras.length === 0) return "";
   const primeira = Array.from(palavras[0])[0] ?? "";
   if (palavras.length === 1) return primeira.toLocaleUpperCase();

@@ -23,6 +23,7 @@ export async function generateRelatorioAssiduidadeMensalOrganizacaoPdfBlob(
   ano: number,
   mes: number,
   organizacaoNome?: string | null,
+  deServicos = false,
 ): Promise<{ blob: Blob; fileName: string; falhas: string[] }> {
   if (pessoas.length === 0) {
     throw new Error("Não há pessoas para incluir neste relatório.");
@@ -43,6 +44,7 @@ export async function generateRelatorioAssiduidadeMensalOrganizacaoPdfBlob(
         dias: pessoa.dias,
         totais: pessoa.totais,
         obras: pessoa.obras,
+        deServicos,
       });
       const arrayBuffer = await blob.arrayBuffer();
       const src = await PDFDocument.load(arrayBuffer);

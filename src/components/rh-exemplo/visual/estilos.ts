@@ -16,8 +16,8 @@ export const ENTRADA =
 export const FOCO_RH =
   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-transparent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 
-/** Um cartão branco de cantos de 20 px, com a sombra discreta do protótipo. */
-export const CARTAO = "rounded-[20px] border border-border bg-card text-card-foreground shadow-[0_1px_2px_hsl(var(--primary)/0.06)]";
+/** Um cartão branco de cantos redondos: separa-se do fundo pela sombra, nunca por um contorno (Rúben, 14/12). */
+export const CARTAO = "rounded-[24px] bg-card text-card-foreground shadow-[0_2px_18px_hsl(var(--primary)/0.09)] dark:ring-1 dark:ring-white/5";
 
 /** Um chip de filtro redondo: o ativo cheio de primária, com sombra; o inativo branco com borda. */
 export function chipRh(ativo: boolean): string {

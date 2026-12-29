@@ -170,6 +170,8 @@ export interface RelatorioAssiduidadeMensalPDFDocumentProps {
   dias: DiaRelatorioMensal[];
   totais: TotaisRelatorioMensal;
   obras: ObraHoras[];
+  /** Empresa de serviços (BMG): «serviço» em vez de «obra». */
+  deServicos?: boolean;
 }
 
 export function RelatorioAssiduidadeMensalPDFDocument({
@@ -181,6 +183,7 @@ export function RelatorioAssiduidadeMensalPDFDocument({
   dias,
   totais,
   obras,
+  deServicos = false,
 }: RelatorioAssiduidadeMensalPDFDocumentProps) {
   const obrasActivas = obras.filter((obra) => !obra.anulado_em);
   const faltasCompletasPorEsclarecer =
@@ -208,7 +211,7 @@ export function RelatorioAssiduidadeMensalPDFDocument({
             <Text style={styles.colPlaneado}>Planeado</Text>
             <Text style={styles.colRealizado}>Realizado</Text>
             <Text style={styles.colExtra}>H. extra</Text>
-            <Text style={styles.colObra}>Obra</Text>
+            <Text style={styles.colObra}>{deServicos ? "Serviço" : "Obra"}</Text>
             <Text style={styles.colEstado}>Estado</Text>
           </View>
 
@@ -262,7 +265,7 @@ export function RelatorioAssiduidadeMensalPDFDocument({
                 Horas extra noturnas: {formatarDuracao(totais.horasExtraNoturnasMinutos)}
               </Text>
             )}
-            <Text style={styles.totalItem}>Obra: {totais.obraHoras}h</Text>
+            <Text style={styles.totalItem}>{deServicos ? "Serviços" : "Obra"}: {totais.obraHoras}h</Text>
             <Text style={styles.totalItem}>{totais.diasFeriadoTrabalhados} feriados trabalhados</Text>
           </View>
         </View>
@@ -283,7 +286,7 @@ export function RelatorioAssiduidadeMensalPDFDocument({
 
         {obrasActivas.length > 0 && (
           <View style={styles.obrasSecao}>
-            <Text style={styles.obrasTitulo}>Obras do mês</Text>
+            <Text style={styles.obrasTitulo}>{deServicos ? "Serviços do mês" : "Obras do mês"}</Text>
             {obrasActivas.map((obra) => (
               <Text key={obra.id} style={styles.obraLinha}>
                 {obra.data} · {obra.horas}h · {obra.descricao}

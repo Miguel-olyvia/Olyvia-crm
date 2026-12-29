@@ -33,6 +33,7 @@ import { OlyviaLoader } from "@/components/ui/olyvia-loader";
 import { Download, Loader2 } from "lucide-react";
 import { useTranslation } from "@/hooks/useTranslation";
 import { useCompany } from "@/contexts/CompanyContext";
+import { useTextosDeServicos } from "@/contexts/TextosDeServicosContext";
 import { toast } from "@/lib/toast";
 import {
   RelatorioAssiduidadeMensalConteudo,
@@ -70,6 +71,7 @@ export function RelatorioAssiduidadeMensalOrganizacao({
 }: RelatorioAssiduidadeMensalOrganizacaoProps) {
   const { t } = useTranslation();
   const { activeCompany } = useCompany();
+  const deServicos = useTextosDeServicos();
   const [carregadas, setCarregadas] = useState<Set<string>>(() => new Set());
   const [aExportar, setAExportar] = useState(false);
   const dadosPorPessoaRef = useRef<Record<string, DadosRelatorioAssiduidadeMensal>>({});
@@ -129,6 +131,7 @@ export function RelatorioAssiduidadeMensalOrganizacao({
         ano,
         mes,
         activeCompany?.name,
+        deServicos,
       );
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");

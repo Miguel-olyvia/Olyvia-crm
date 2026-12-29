@@ -12,6 +12,7 @@ import { PessoaVisaoGeralTab } from "@/components/rh-exemplo/PessoaVisaoGeralTab
 import type { usePessoa } from "@/components/rh-exemplo/hooks/usePessoa";
 import type { Pessoa } from "@/components/rh-exemplo/tipos";
 import { OFICIOS_EM_PILULA } from "@/components/rh-exemplo/visual/estilos";
+import { useTextosDeServicos } from "@/contexts/TextosDeServicosContext";
 import { useTranslation } from "@/hooks/useTranslation";
 import type { ContextoFicha } from "./useContextoFicha";
 
@@ -49,6 +50,7 @@ export function AbaVisaoGeral({ ficha, pessoa, ctx, aoAbrirAba, resumoConvite }:
 
 export function AbaLaborais({ ficha, pessoa, ctx, aoMudarCargo, aoAbrirContratos }: AbaProps & { aoMudarCargo: () => void; aoAbrirContratos?: () => void }) {
   const w = ctx.trabalho;
+  const deServicos = useTextosDeServicos();
   if (!w.podeVerLaborais) return <SemAcesso />;
   return (
     <div className="space-y-4">
@@ -76,8 +78,9 @@ export function AbaLaborais({ ficha, pessoa, ctx, aoMudarCargo, aoAbrirContratos
         pessoaId={pessoa.id} organizationId={pessoa.organization_id} podeEditar={w.podeEditarLaborais}
       />
     </div>
-    {/* 28/10 (20261231999000): as tarefas de obra da pessoa, do plano da obra de cada negócio. */}
-    <PessoaAgendaObraCard pessoaId={pessoa.id} organizationId={pessoa.organization_id} />
+    {/* 28/10 (20261231999000): as tarefas de obra da pessoa, do plano da obra de cada negócio. As empresas BMG não têm plano de
+        obra: os serviços delas estão na Agenda e em Técnicos, e este cartão diria sempre que não há nada. */}
+    {!deServicos && <PessoaAgendaObraCard pessoaId={pessoa.id} organizationId={pessoa.organization_id} />}
     </div>
   );
 }

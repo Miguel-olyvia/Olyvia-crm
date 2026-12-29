@@ -64,11 +64,11 @@ const decisoesFalsas = () => ({
 
 const TUDO = { aprovarChefia: true, aprovarRh: true };
 
-function arvore(fila: FilaDeTrabalho<FonteAusencias>, decisoes = decisoesFalsas(), permissoes = TUDO, aoAbrirDetalhe = vi.fn()) {
+function arvore(fila: FilaDeTrabalho<FonteAusencias>, decisoes = decisoesFalsas(), permissoes = TUDO, aoAbrirDetalhe = vi.fn(), colegasForaDe?: (p: AusenciaPedido) => readonly string[]) {
   return (
     <LanguageProvider>
       <MemoryRouter>
-        <FilaDeAusencias fila={fila} permissoes={permissoes} decisoes={decisoes} aoAbrirDetalhe={aoAbrirDetalhe} />
+        <FilaDeAusencias fila={fila} permissoes={permissoes} decisoes={decisoes} aoAbrirDetalhe={aoAbrirDetalhe} colegasForaDe={colegasForaDe} />
       </MemoryRouter>
     </LanguageProvider>
   );
@@ -130,11 +130,11 @@ describe("painel da pessoa", () => {
     const lista = within(painel).getByRole("list", { name: "Pedidos por decidir de Ana Silva, do mais antigo para o mais recente" });
     const itens = within(lista).getAllByTestId(/^item-fila-ausencia-[a-z0-9]+$/);
     expect(itens.map((e) => e.getAttribute("data-testid"))).toEqual(["item-fila-ausencia-a2", "item-fila-ausencia-a1"]);
-    expect(within(itens[0]).getByText("Ausência: Férias")).toBeInTheDocument();
+    expect(within(itens[0]).getByText("Férias")).toBeInTheDocument();
     // O passo por extenso, não só a cor.
     expect(within(itens[0]).getByText("A aguardar o RH")).toBeInTheDocument();
     expect(within(itens[1]).getByText("A aguardar a chefia")).toBeInTheDocument();
-    expect(within(painel).getByRole("link", { name: "Abrir ficha (Ausências)" })).toHaveAttribute("href", "/rh-exemplo/pessoas/ana?aba=ausencias");
+    expect(within(painel).getByRole("link", { name: "Ver ficha" })).toHaveAttribute("href", "/rh-exemplo/pessoas/ana?aba=ausencias");
   });
 
   it("aprovar como chefia chama a decisão da chefia e anuncia o resultado num só estado", async () => {
@@ -245,5 +245,34 @@ describe("painel da pessoa", () => {
     fireEvent.keyDown(screen.getByRole("dialog", { name: "Ana Silva" }), { key: "Escape" });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     await waitFor(() => expect(linha).toHaveFocus());
+  });
+
+  it("diz as datas por extenso, os dias e quem mais está fora", () => {
+    render(arvore(filaCom(), decisoesFalsas(), TUDO, vi.fn(), (p) => (p.id === "a1" ? ["Rui Matos"] : [])));
+    abrirAna();
+    const item = screen.getByTestId("item-fila-ausencia-a1");
+    expect(item).toHaveTextContent("10 a 12 de novembro de 2026");
+    expect(item).toHaveTextContent("terça a quinta-feira · começa daqui a 5 dias");
+    expect(item).toHaveTextContent("3 dias");
+    expect(within(item).getByTestId("item-fila-ausencia-a1-colegas")).toHaveTextContent("Também está fora nesses dias: Rui Matos");
+    expect(within(screen.getByTestId("item-fila-ausencia-a2")).queryByText(/Também/)).not.toBeInTheDocument();
+  });
+
+  it("«Seguinte» passa para a outra pessoa sem fechar, com o foco no título e sem o resultado da anterior", async () => {
+    render(arvore(filaCom()));
+    abrirAna();
+    fireEvent.click(within(screen.getByTestId("item-fila-ausencia-a1")).getByRole("button", { name: /^Aprovar como chefia/ }));
+    await waitFor(() => expect(screen.getByText("Pedido aprovado")).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: "Seguinte: Rui Matos" }));
+    const painel = screen.getByRole("dialog", { name: "Rui Matos" });
+    expect(within(painel).getByText("Rui Matos")).toHaveFocus();
+    expect(within(painel).getByTestId("item-fila-ausencia-a3")).toBeInTheDocument();
+    expect(within(painel).queryByText("Pedido aprovado")).not.toBeInTheDocument();
+  });
+
+  it("sem mais ninguém na lista não há «Seguinte»", () => {
+    render(arvore(filaCom({ pessoas: pessoasDe([PEDIDOS[0], PEDIDOS[1]]) })));
+    abrirAna();
+    expect(screen.queryByRole("button", { name: /^Seguinte/ })).not.toBeInTheDocument();
   });
 });
