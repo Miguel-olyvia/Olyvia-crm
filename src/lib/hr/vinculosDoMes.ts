@@ -63,6 +63,8 @@ export interface ContratoNoPeriodo {
   horasSemanais: number | null;
   /** 30 = o periodo todo. Ausente = a pessoa nao tem contrato nenhum registado (nao se tira nada ao ordenado por isso). */
   dias?: number;
+  /** O contrato do periodo e uma prestacao de servicos (recibos verdes): sem refeicao, horas extra, noturnas nem subsidios. */
+  prestacaoServicos?: true;
 }
 
 const DIAS_DO_MES = 30;
@@ -81,7 +83,8 @@ export function contratoNoPeriodo(vinculos: readonly VinculoLido[] | undefined, 
     .filter((x) => x.ini <= ultimo && x.fim >= primeiro)
     .sort((a, b) => a.ini - b.ini);
   if (noPeriodo.length === 0) return { horasSemanais: null, dias: 0 };
-  const horasSemanais = noPeriodo[noPeriodo.length - 1].v.horasSemanais;
+  const ultimoContrato = noPeriodo[noPeriodo.length - 1].v;
+  const horasSemanais = ultimoContrato.horasSemanais;
 
   let entrada = 0;
   let saida = 0;
@@ -99,7 +102,11 @@ export function contratoNoPeriodo(vinculos: readonly VinculoLido[] | undefined, 
   const depois = ultimo - primeiro + 1 - saida;
   const noMeio = semContrato - antes - depois;
   const ate30 = depois === 0 ? DIAS_DO_MES : Math.min(saida, DIAS_DO_MES);
-  return { horasSemanais, dias: Math.max(1, ate30 - antes - noMeio) };
+  return {
+    horasSemanais,
+    dias: Math.max(1, ate30 - antes - noMeio),
+    ...(ultimoContrato.tipoContrato === "prestacao_servicos" ? { prestacaoServicos: true as const } : {}),
+  };
 }
 
 const MS_DIA = 86_400_000;

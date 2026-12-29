@@ -165,6 +165,8 @@ export interface EntradaProcessamentoPessoa {
    * Nao se aplica a quem ganha a hora (as horas planeadas ja so contam os dias de contrato).
    */
   diasDeContrato?: number;
+  /** Recibos verdes: paga-se o combinado, sem refeicao, horas extra, noturnas, isencao, duodecimos nem subsidios. */
+  prestacaoServicos?: boolean;
   /** So os codigos ACTIVOS da organizacao. */
   codigos: readonly HrCodigoProcessamento[];
   /** Os lancamentos do periodo, da pessoa. */
@@ -783,9 +785,33 @@ function calcularLancamentosPontuais(lancamentos: readonly HrProcessamentoLancam
   );
 }
 
+/** A entrada de quem passa recibos verdes: fica so a retribuicao, as faltas e os valores acrescentados a mao. */
+function semDireitosDeTrabalhador(entrada: EntradaProcessamentoPessoa): EntradaProcessamentoPessoa {
+  return {
+    ...entrada,
+    totais: {
+      ...entrada.totais,
+      minutosExtraNormal: 0,
+      minutosExtraNormalSeguintes: 0,
+      minutosFeriadoTrabalhado: 0,
+      minutosDescansoTrabalhado: 0,
+      horasExtraNoturnasMinutos: 0,
+      diasFeriadoTrabalhados: 0,
+      diasDescansoTrabalhado: 0,
+    },
+    minutosPorDia: [],
+    ...(entrada.diasComData ? { diasComData: [] } : {}),
+    minutosNoturnosPorFaixa: [],
+    direitoIht: false,
+    retribuicao: entrada.retribuicao ? { ...entrada.retribuicao, duodecimosPct: 0 } : null,
+    subsidiosExtra: undefined,
+  };
+}
+
 export function calcularProcessamentoPessoa(
-  entrada: EntradaProcessamentoPessoa,
+  pedido: EntradaProcessamentoPessoa,
 ): ResultadoProcessamentoPessoa {
+  const entrada = pedido.prestacaoServicos ? semDireitosDeTrabalhador(pedido) : pedido;
   const avisos: AvisoProcessamento[] = [];
 
   const retribuicaoMensal = calcularRetribuicaoMensal(

@@ -33,6 +33,7 @@ import { CLASSE_SEPARADOR_RH, ListaSeparadoresRh } from "@/components/rh-exemplo
 import { CONTEUDO_CONFIG_RH } from "@/components/rh-exemplo/visual/estilos";
 import { cn } from "@/lib/utils";
 import { useTranslation } from "@/hooks/useTranslation";
+import { ContabilidadeTab } from "@/components/bms/rh/ContabilidadeTab";
 import ConfiguracaoVencimento from "./RhConfiguracaoVencimento";
 
 const ABA_PARAM = "tab";
@@ -70,6 +71,7 @@ export default function RhProcessamentoSalarial() {
           {/* 14/12: «Resumo» (o mesmo `?tab=visao-geral`); o fecho do período faz-se só no «Cálculo do mês». */}
           <TabsTrigger value="visao-geral" className={CLASSE_SEPARADOR_RH}>{t("rhProc.abaResumo")}</TabsTrigger>
           <TabsTrigger value="calculo" className={CLASSE_SEPARADOR_RH}>{t("rhFluxosC.proc.aba")}</TabsTrigger>
+          {podeVerPeriodo && <TabsTrigger value="contabilidade" className={CLASSE_SEPARADOR_RH}>Contabilidade</TabsTrigger>}
           <TabsTrigger value="configuracao" className={CLASSE_SEPARADOR_RH}>{t("hr.vencimento.abaConfiguracao")}</TabsTrigger>
         </ListaSeparadoresRh>
 
@@ -79,6 +81,10 @@ export default function RhProcessamentoSalarial() {
 
         <TabsContent value="calculo" className={cn("mt-0", CONTEUDO_CONFIG_RH)}>
           <ProcessamentoFluxoTab />
+        </TabsContent>
+
+        <TabsContent value="contabilidade" className="mt-0">
+          <ContabilidadeTab />
         </TabsContent>
 
         <TabsContent value="configuracao" className="mt-0">

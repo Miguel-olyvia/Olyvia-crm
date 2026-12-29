@@ -30,7 +30,7 @@ import type { PessoaRetribuicao } from "@/types/hr";
 // `id`: o fecho do periodo grava a versao de retribuicao usada (`retribuicao_id`). O `cargo_periodo_id` NAO se pede aqui:
 // `pessoas_retribuicoes` nao tem essa coluna em nenhuma migration (o fecho envia `null`; ver `resultadosFecho.ts`).
 const PAGINA_RETRIBUICOES = 1000;
-const COLUNAS = "id, pessoa_id, valor_base, periodicidade, duodecimos_pct, valido_de, valido_ate";
+const COLUNAS = "id, pessoa_id, valor_base, periodicidade, duodecimos_pct, valido_de, valido_ate, subsidio_alimentacao_modo";
 
 /**
  * Formas parciais devolvidas pela query -- so as colunas pedidas em `COLUNAS`.
@@ -39,7 +39,7 @@ const COLUNAS = "id, pessoa_id, valor_base, periodicidade, duodecimos_pct, valid
 export type RetribuicaoVigenteLinha = Pick<
   PessoaRetribuicao,
   "pessoa_id" | "valor_base" | "periodicidade" | "duodecimos_pct" | "valido_de" | "valido_ate"
-> & { id?: string };
+> & { id?: string; subsidio_alimentacao_modo?: PessoaRetribuicao["subsidio_alimentacao_modo"] };
 
 export interface RetribuicaoVigenteResultado {
   /** `null` = nao ha nenhuma versao a cobrir o mes. */

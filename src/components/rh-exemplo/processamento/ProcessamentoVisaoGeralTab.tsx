@@ -345,6 +345,7 @@ export function ProcessamentoVisaoGeralTab() {
           : null,
         horasSemanais: contrato.horasSemanais,
         diasDeContrato: contrato.dias,
+        prestacaoServicos: contrato.prestacaoServicos,
         codigos: codigosActivos,
         lancamentos: lancamentosDaPessoa,
         subsidiosExtra: subsidiosExtraDaPessoa(pessoa.id),

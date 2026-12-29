@@ -97,7 +97,7 @@ export function calcularResultadoReal(entrada: EntradaCalculoReal): ResultadoCal
           duodecimosPct: retribuicao.duodecimos_pct,
         }
       : null,
-    ...(entrada.contrato ? { horasSemanais: entrada.contrato.horasSemanais, diasDeContrato: entrada.contrato.dias } : {}),
+    ...(entrada.contrato ? { horasSemanais: entrada.contrato.horasSemanais, diasDeContrato: entrada.contrato.dias, prestacaoServicos: entrada.contrato.prestacaoServicos } : {}),
     codigos: entrada.codigosActivos,
     lancamentos: entrada.lancamentos,
     subsidiosExtra: entrada.subsidios

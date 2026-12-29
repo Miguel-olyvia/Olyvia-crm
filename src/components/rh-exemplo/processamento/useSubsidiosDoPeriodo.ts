@@ -98,5 +98,8 @@ export function useSubsidiosDoPeriodo(mes: number, primeiroDia: string, ultimoDi
   /** A releitura da assinatura decorre (depois de um fecho recusado): o fecho espera, senao reenviava a assinatura velha. */
   const subsidiosAReler = temPeriodo && assinaturaHook.aReler === true;
 
-  return { contratoDaPessoa, contratosACarregar: vinculosHook.loading, subsidiosLeitura, subsidiosDaPessoa, subsidiosExtraDaPessoa, pagaSubsidios, subsidiosAssinatura, subsidiosAReler, relerSubsidios: assinaturaHook.reler };
+  /** Todos os contratos da pessoa: o mapa da contabilidade diz quem entrou e quem saiu no periodo. */
+  const vinculosDaPessoa = useCallback((pessoaId: string) => vinculosHook.vinculos.get(pessoaId) ?? [], [vinculosHook.vinculos]);
+
+  return { contratoDaPessoa, vinculosDaPessoa, contratosACarregar: vinculosHook.loading, subsidiosLeitura, subsidiosDaPessoa, subsidiosExtraDaPessoa, pagaSubsidios, subsidiosAssinatura, subsidiosAReler, relerSubsidios: assinaturaHook.reler };
 }

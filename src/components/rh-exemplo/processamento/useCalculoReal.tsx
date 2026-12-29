@@ -62,7 +62,7 @@ export function useDadosDoCalculoReal(ano: number, mes: number) {
 
   // Subsidios de ferias e de Natal: a configuracao da organizacao e, so nos periodos que os pagam, os vinculos (a proporcao).
   // A assinatura da configuracao (a que segue no fecho) vem da mesma leitura que decide que subsidios o periodo paga.
-  const { contratoDaPessoa, contratosACarregar, subsidiosLeitura, subsidiosDaPessoa, subsidiosAssinatura, subsidiosAReler, relerSubsidios } =
+  const { contratoDaPessoa, vinculosDaPessoa, contratosACarregar, subsidiosLeitura, subsidiosDaPessoa, subsidiosAssinatura, subsidiosAReler, relerSubsidios } =
     useSubsidiosDoPeriodo(mes, intervalo.de, ultimoDia, periodoId);
 
   // So os lancamentos do periodo deste mes: ao mudar de mes o hook ainda guarda os do anterior ate a resposta chegar.
@@ -94,6 +94,7 @@ export function useDadosDoCalculoReal(ano: number, mes: number) {
     subsidiosDaPessoa,
     /** As horas por semana e os dias de contrato de cada pessoa neste periodo. */
     contratoDaPessoa,
+    vinculosDaPessoa,
     /** A assinatura dos subsidios com que o calculo foi feito (`null` = pagamento desligado para a folha: nao se envia). */
     subsidiosAssinatura,
     /** A releitura da assinatura decorre: o fecho fica desactivado ate acabar (os dados antigos ainda se mostram como lidos). */
@@ -227,6 +228,8 @@ export function useCalculoRealDoMes(ano: number, mes: number) {
   );
   /** Os totais que o calculo desta pessoa leu (o fecho confere neles as horas extra); `undefined` enquanto nao chegaram. */
   const totaisDe = useCallback((pessoaId: string) => recolhas[`${chave}:${pessoaId}`]?.totais, [recolhas, chave]);
+  /** Os dias da pessoa, como o calculo os leu (o mapa da contabilidade diz as ausencias por extenso). */
+  const diasDe = useCallback((pessoaId: string) => recolhas[`${chave}:${pessoaId}`]?.dias, [recolhas, chave]);
   /** Quantas pessoas ficaram sem permissao para ler as horas extra (nao bloqueia; a base pode recusar o fecho). */
   const semPermissaoHorasExtra = pessoasActivas.filter((p) => recolhas[`${chave}:${p.id}`]?.totais?.horasExtraRecusadas === true).length;
   /** Minutos de horas extra confirmadas em dias de ausencia de dia inteiro, somados: nao se pagam. */
@@ -269,6 +272,7 @@ export function useCalculoRealDoMes(ano: number, mes: number) {
     horasExtraAprovadas,
     chaveDeHorasExtraUsada,
     totaisDe,
+    diasDe,
     semPermissaoHorasExtra,
     totalHorasExtraNaoContadas,
     /** Quantas pessoas ficaram com as horas extra por ler. */
