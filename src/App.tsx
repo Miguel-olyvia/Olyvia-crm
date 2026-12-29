@@ -513,6 +513,8 @@ const App = () => (
                       <Route element={<GuardaModuloBmg modulo="bmg_crm"><Outlet /></GuardaModuloBmg>}>
                         <Route path="/bmg/pipeline" element={<ProtectedRoute permissions={["bmg.comercial.ver", "bmg.edificios.ver", "pessoas.view"]}><Bms key="pipeline" ecra="pipeline" /></ProtectedRoute>} />
                         <Route path="/bmg/cobrancas" element={<ProtectedRoute permissions={["bmg.comercial.ver", "bmg.edificios.ver", "pessoas.view"]}><Bms key="cobrancas" ecra="cobrancas" /></ProtectedRoute>} />
+                        {/* 29/12: Cold calls com os contactos do Apollo. A chave fica no servidor (função bmg-apollo). */}
+                        <Route path="/bmg/cold-calls" element={<ProtectedRoute permission="bmg.comercial.ver"><Bms key="coldcalls" ecra="coldcalls" /></ProtectedRoute>} />
                         <Route path="/bmg/clientes" element={<ProtectedRoute permissions={["bmg.comercial.ver", "bmg.edificios.ver", "pessoas.view"]}><Bms key="clientes" ecra="clientes" /></ProtectedRoute>} />
                         <Route path="/bmg/clientes/:id" element={<ProtectedRoute permissions={["bmg.comercial.ver", "bmg.edificios.ver", "pessoas.view"]}><Bms key="cliente" ecra="cliente" /></ProtectedRoute>} />
                         {/* 18/12: o portal do cliente em pré-visualização (secção 13), aberto pela equipa a partir da ficha do cliente. */}
@@ -545,6 +547,8 @@ const App = () => (
                       <Route element={<GuardaModuloBmg modulo="bmg_rh"><Outlet /></GuardaModuloBmg>}>
                         {/* 23/12: Ponto. Cada colaborador marca o seu; quem vê a equipa decide-se na base (hr.assiduidade.view). */}
                         <Route path="/bmg/ponto" element={<ProtectedRoute permissions={["bmg.edificios.ver", "hr.pessoas.view", "pessoas.view", "hr.assiduidade.picar", "hr.assiduidade.view.own"]}><Bms key="ponto" ecra="ponto" /></ProtectedRoute>} />
+                        {/* 29/12: Prémios por trazer pessoas e clientes. Cada um vê a sua carteira; o painel de todos decide-se na base. */}
+                        <Route path="/bmg/premios" element={<ProtectedRoute permissions={["bmg.edificios.ver", "hr.pessoas.view", "pessoas.view", "hr.assiduidade.picar", "hr.assiduidade.view.own"]}><Bms key="premios" ecra="premios" /></ProtectedRoute>} />
                       </Route>
                       <Route element={<GuardaModuloBmg modulo="bmg_overview"><Outlet /></GuardaModuloBmg>}>
                         {/* 18/12: Overview (secção 11.4): o ecrã de cada técnico, o que faz agora e onde fez check-in. */}

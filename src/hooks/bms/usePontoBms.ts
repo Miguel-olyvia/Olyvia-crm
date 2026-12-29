@@ -16,7 +16,7 @@ const REFAZER_MS = 60_000;
 async function ouNulo<T>(f: () => PromiseLike<T>): Promise<T | null> { try { return await f(); } catch (e) { if (faltaSqlDoPercurso(e)) return null; throw e; } }
 
 /** De quem é a sessão. Entra na chave das leituras: num telemóvel partilhado, quem entra a seguir não vê o ponto de quem saiu. */
-function useConta(): string | null | undefined {
+export function useConta(): string | null | undefined {
   const [conta, setConta] = useState<string | null | undefined>(undefined);
   useEffect(() => {
     let vivo = true;

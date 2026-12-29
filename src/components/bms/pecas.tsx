@@ -41,8 +41,7 @@ export function Cabecalho({ etiqueta, titulo, descricao, acoes, figura }: { etiq
 export function BotaoPrincipal({ children, className, seta = false, ...props }: ButtonProps & { seta?: boolean }) {
   return (
     <Button {...props} className={cn("bms-mola h-11 gap-2 rounded-full px-5 text-[15px] font-bold", className)}>
-      {children}
-      {seta ? <ArrowRight className="h-4 w-4" aria-hidden="true" /> : null}
+      {seta ? <>{children}<ArrowRight className="h-4 w-4" aria-hidden="true" /></> : children}
     </Button>
   );
 }

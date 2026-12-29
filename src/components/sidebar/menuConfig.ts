@@ -60,6 +60,8 @@ import {
   Briefcase,
   Inbox,
   BellRing,
+  Trophy,
+  PhoneOutgoing,
 } from "lucide-react";
 import type { InventoryCounterKey } from "@/hooks/useInventoryToday";
 import { BASE_NOVO, INVENTARIO_NOVO_ATIVO } from "@/pages/inventario-novo/separadores";
@@ -323,6 +325,15 @@ export const topLevelItems: TopLevelItem[] = [
     permissions: PERMISSOES_BMG.ponto,
   },
   {
+    // Prémios (29/12): cada um vê a sua carteira por trazer pessoas e clientes; quem gere vê o painel.
+    id: "bmg-premios",
+    modulo: "bmg_rh",
+    to: "/bmg/premios",
+    icon: Trophy,
+    labelKey: "sidebar.bmgPremios",
+    permissions: PERMISSOES_BMG.ponto,
+  },
+  {
     // Pulse (secção 11.2): o ecrã do técnico, com check-in pela localização. Os técnicos são das subempresas.
     id: "bmg-pulse",
     modulo: "bmg_edificios_trabalho",
@@ -358,10 +369,11 @@ export const menuSections: MenuSection[] = [
     modulo: "bmg_crm",
     icon: Briefcase,
     labelKey: "sidebar.crm",
-    paths: ["/bmg/pipeline", "/bmg/clientes", "/bmg/cobrancas", "/bmg/edificios"],
+    paths: ["/bmg/pipeline", "/bmg/cold-calls", "/bmg/clientes", "/bmg/cobrancas", "/bmg/edificios"],
     permissions: PERMISSOES_BMG.crm,
     items: [
       { to: "/bmg/pipeline", icon: Target, labelKey: "sidebar.bmgPipeline", permissions: PERMISSOES_BMG.crm },
+      { to: "/bmg/cold-calls", icon: PhoneOutgoing, labelKey: "sidebar.bmgColdCalls", permission: "bmg.comercial.ver" },
       { to: "/bmg/clientes", icon: Building2, labelKey: "sidebar.bmgClientes", permissions: PERMISSOES_BMG.crm },
       { to: "/bmg/cobrancas", icon: Receipt, labelKey: "sidebar.bmgCobrancas", permissions: PERMISSOES_BMG.crm },
     ],
