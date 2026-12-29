@@ -10,7 +10,7 @@ const PADRAO: Ambito = "OWNED";
  * passa sempre (a verificação do subconjunto é saltada, como em UserFormEnhanced.tsx).
  */
 export function podeAtribuirRole(role: Pick<Role, "permissoes">, editor: Editor): boolean {
-  if (editor.administradorSistema) return true;
+  if (editor.administradorSistema || editor.adminGlobal) return true;
   const dele = new Set(editor.codigos);
   return role.permissoes.every((c) => dele.has(c));
 }

@@ -32,6 +32,12 @@ describe("rolesDaOrganizacao", () => {
 });
 
 describe("rolesDoVinculo", () => {
+  it("um super administrador global dá qualquer role da empresa, mas nunca a de super administrador", () => {
+    const comSuper = [...roles, role("sa", "empresa", { codigo: "super_admin" })];
+    const editor = { administradorSistema: false, adminGlobal: true, codigos: [] as string[] };
+    expect(rolesDoVinculo(comSuper, { organizacaoId: "empresa", roleId: "" }, orgs, editor).map((r) => r.id).sort()).toEqual(["re", "rg"]);
+    expect(rolesDoVinculo(comSuper, { organizacaoId: "empresa", roleId: "" }, orgs, { ...editor, adminGlobal: false })).toEqual([]);
+  });
   it("aplica a regra do subconjunto de permissões de quem atribui", () => {
     const poucas = { administradorSistema: false, codigos: [] as string[] };
     expect(rolesDoVinculo(roles, { organizacaoId: "empresa", roleId: "" }, orgs, poucas)).toEqual([]);

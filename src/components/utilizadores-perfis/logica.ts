@@ -33,6 +33,8 @@ export function contarUtilizadoresPorRole(utilizadores: Utilizador[], roles: Rol
 
 export interface Editor {
   administradorSistema: boolean;
+  /** Super administrador global (fn_sou_admin_global): a base deixa-o dar qualquer role da empresa, mesmo com permissões que não tem. */
+  adminGlobal?: boolean;
   codigos: string[];
 }
 

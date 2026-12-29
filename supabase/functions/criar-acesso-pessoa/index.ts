@@ -59,6 +59,7 @@ import { resolveOrganizationSmtp, sendEmailViaSMTP } from "../_shared/smtp.ts";
 import { criarEnviadorCorreio } from "../convite-admissao/correio.ts";
 import { corpoDoEmail, destinatarioDoReenvio } from "./emailCredenciais.ts";
 import { avaliarFichaCompleta } from "./fichaCompleta.ts";
+import { empresaEAscendentes, idDaContaPorEmail } from "./contaEPapel.ts";
 
 initSentry();
 
@@ -327,7 +328,10 @@ Deno.serve(async (req: Request): Promise<Response> => {
       captureError(erroPapel);
       return responder({ error: "erro_inesperado" }, 500);
     }
-    if (!papel || (papel.organization_id !== null && papel.organization_id !== org)) {
+    // 29/12: os papeis das empresas acima tambem valem nas filiais (a regra de fn_motivo_papel_nao_atribuivel, que a
+    // RPC volta a verificar). So se le a hierarquia quando o papel nao e global nem da propria empresa.
+    if (!papel || (papel.organization_id !== null && papel.organization_id !== org &&
+      !(await empresaEAscendentes(svc, org)).includes(papel.organization_id))) {
       return responder({ error: "papel_fora_da_organizacao" }, 400);
     }
     // Esta funcao da acesso a quem ainda nao o tinha. Nunca o faz no topo da
@@ -357,7 +361,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
     });
 
     if (erroCriar) {
-      const jaExiste = erroCriar.message?.includes("already been registered") ||
+      const jaExiste = (erroCriar as { code?: string }).code === "email_exists" ||
+        erroCriar.message?.includes("already been registered") ||
         erroCriar.message?.includes("already exists");
       if (!jaExiste) {
         captureError(erroCriar);
@@ -377,9 +382,9 @@ Deno.serve(async (req: Request): Promise<Response> => {
       //     organizacao. A password NAO se toca: repo-la por indicacao de um
       //     terceiro invalidava-lhe a sessao. A pessoa entra com a que ja tem,
       //     ou recupera-a (o e-mail diz-lho, sem password).
-      const existente = await procurarAuthUserPorEmail(svc, email);
-      if (!existente) return responder({ error: "conta_existente_nao_encontrada" }, 400);
-      authUserId = existente.id;
+      const idExistente = await idDaContaPorEmail(svc, email);
+      if (!idExistente) return responder({ error: "conta_existente_nao_encontrada" }, 400);
+      authUserId = idExistente;
 
       // EXCEPCAO 2 ao orgScoped (de novo): `anew_users` nao tem
       // `organization_id`; filtra-se pelo auth uid, que e unico. A consulta e
@@ -414,7 +419,11 @@ Deno.serve(async (req: Request): Promise<Response> => {
         // NAO se filtra `deleted_at` nem `status`: a conta de alguem apagado ou
         // inactivo nao deve ser reposta por terceiros -- ja nem entra aqui, tem
         // ficha. Se falhar qualquer uma: 409, nada se toca, nada se cria, nada se envia.
-        if (!contaOrfaReutilizavel(existente)) {
+        const { data: contaAuth, error: erroContaAuth } = await svc.auth.admin.getUserById(authUserId);
+        if (erroContaAuth) captureError(erroContaAuth);
+        const existente = contaAuth?.user;
+        // Sem conseguir ler a conta nao se sabe se e orfa: recusa-se, como a qualquer outra que nao passe as guardas.
+        if (!existente || !contaOrfaReutilizavel(existente)) {
           return responder({ error: "conta_existente_nao_reutilizavel" }, 409);
         }
         // Rasto de auditoria, sem a password.
@@ -646,20 +655,4 @@ async function enviarCredenciais(
     console.warn(JSON.stringify({ evento: "credenciais_email_nao_enviado", org: args.org, motivo_email: "pedido_invalido" }));
     return { enviado: false, motivo: "pedido_invalido" };
   }
-}
-
-/** `listUsers` pagina; o e-mail pode estar em qualquer pagina. */
-// deno-lint-ignore no-explicit-any
-async function procurarAuthUserPorEmail(svc: any, email: string): Promise<any | null> {
-  const perPage = 1000;
-  for (let page = 1; page <= 50; page++) {
-    const { data, error } = await svc.auth.admin.listUsers({ page, perPage });
-    if (error) throw error;
-    const users = data?.users ?? [];
-    // deno-lint-ignore no-explicit-any
-    const encontrado = users.find((u: any) => u.email?.toLowerCase() === email);
-    if (encontrado) return encontrado;
-    if (users.length < perPage) return null;
-  }
-  return null;
 }
