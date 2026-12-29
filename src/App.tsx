@@ -294,6 +294,8 @@ const App = () => (
                   {/* Public routes */}
                   <Route path="/" element={<Index />} />
                   <Route path="/auth" element={<Auth />} />
+                  {/* os emails de acesso apontam para /login */}
+                  <Route path="/login" element={<Navigate to="/auth" replace />} />
                   <Route path="/reset-password" element={<ResetPassword />} />
                   <Route path="/escolher-acesso" element={<ChooseAccess />} />
                   <Route path="/form" element={<PublicLeadForm />} />
