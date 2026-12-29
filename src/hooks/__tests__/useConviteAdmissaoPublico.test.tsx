@@ -248,6 +248,35 @@ describe("useConviteAdmissaoPublico", () => {
       expect(r.result.current.otp.pedido).toBe(true);
     });
 
+    // 29/12: a base conta o pedido antes de o e-mail sair. Se o envio falhou, o segundo pedido dava «Já enviámos um código».
+    it("depois de um envio falhado, otp_espera nao diz que o codigo foi enviado", async () => {
+      ligar({ estado: estadoOk(), otp_pedir: erroHttp(502, { error: "email_nao_enviado" }) });
+      const r = await abrir();
+      await act(async () => {
+        await r.result.current.pedirCodigo();
+      });
+      ligar({ estado: estadoOk(), otp_pedir: erroHttp(429, { error: "otp_espera" }) });
+      await act(async () => {
+        await r.result.current.pedirCodigo();
+      });
+      expect(r.result.current.otp.erro).toBe("email_nao_enviado");
+      expect(r.result.current.otp.pedido).toBe(false);
+      expect(r.result.current.otp.reenviarApos).toBeGreaterThan(Date.now());
+    });
+
+    it("depois de um envio que saiu, otp_espera volta a ser so espera", async () => {
+      ligar({ estado: estadoOk(), otp_pedir: erroHttp(502, { error: "email_nao_enviado" }) });
+      const r = await abrir();
+      const pedir = () => act(async () => { await r.result.current.pedirCodigo(); });
+      await pedir();
+      ligar({ estado: estadoOk(), otp_pedir: otpPedirOk });
+      await pedir();
+      ligar({ estado: estadoOk(), otp_pedir: erroHttp(429, { error: "otp_espera" }) });
+      await pedir();
+      expect(r.result.current.otp.erro).toBe("otp_espera");
+      expect(r.result.current.otp.pedido).toBe(true);
+    });
+
     it("um convite_* no pedido leva o ecra a vista sem acesso", async () => {
       ligar({ estado: estadoOk(), otp_pedir: erroHttp(401, { error: "convite_expirado" }) });
       const r = await abrir();

@@ -232,6 +232,8 @@ export function useConviteAdmissaoPublico(token: string | undefined) {
   const inicioRef = useRef(0);
   const atividadeRef = useRef(0);
   const montadoRef = useRef(true);
+  /** O codigo do ultimo envio que falhou (null se o ultimo saiu): a base conta o pedido antes de o e-mail sair. */
+  const envioFalhadoRef = useRef<string | null>(null);
   useEffect(() => {
     montadoRef.current = true;
     return () => {
@@ -403,6 +405,7 @@ export function useConviteAdmissaoPublico(token: string | undefined) {
     const r = await chamar("otp_pedir");
     if (!montadoRef.current) return;
     if (!deuErro(r)) {
+      envioFalhadoRef.current = null;
       setOtp({
         ...OTP_INICIAL,
         pedido: true,
@@ -416,14 +419,17 @@ export function useConviteAdmissaoPublico(token: string | undefined) {
       setOtp(OTP_INICIAL);
       return;
     }
-    // `otp_espera`: ja ha um codigo a caminho, escreve-se esse; so se espera para pedir outro.
-    const jaEnviado = r.codigo === "otp_espera";
+    if (r.codigo === "email_nao_enviado") envioFalhadoRef.current = r.codigo;
+    // `otp_espera`: ja ha um codigo a caminho, escreve-se esse; so se espera para pedir outro. Se o ultimo
+    // envio falhou, nao ha codigo nenhum a caminho: mantem-se o erro do envio, com a mesma espera.
+    const emEspera = r.codigo === "otp_espera";
+    const falhado = emEspera ? envioFalhadoRef.current : null;
     setOtp((o) => ({
       ...o,
       aPedir: false,
-      pedido: o.pedido || jaEnviado,
-      reenviarApos: jaEnviado ? Date.now() + ESPERA_REENVIO_MS : o.reenviarApos,
-      erro: r.codigo,
+      pedido: o.pedido || (emEspera && !falhado),
+      reenviarApos: emEspera ? Date.now() + ESPERA_REENVIO_MS : o.reenviarApos,
+      erro: falhado ?? r.codigo,
     }));
   }, [chamar]);
 
