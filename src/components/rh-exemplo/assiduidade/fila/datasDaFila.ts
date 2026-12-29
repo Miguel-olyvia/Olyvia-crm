@@ -30,7 +30,9 @@ export function periodoPorExtenso(inicio: string, fim: string, lingua: string): 
   const completa: Intl.DateTimeFormatOptions = { day: "numeric", month: "long", year: "numeric" };
   if (de.getTime() === ate.getTime()) return formatar(de, lingua, completa);
   if (lingua !== "pt") {
-    return new Intl.DateTimeFormat(locale(lingua), { ...completa, timeZone: "UTC" }).formatRange(de, ate);
+    // `formatRange` existe nos browsers, mas ainda não na versão dos tipos do projeto.
+    const formato = new Intl.DateTimeFormat(locale(lingua), { ...completa, timeZone: "UTC" }) as Intl.DateTimeFormat & { formatRange(a: Date, b: Date): string };
+    return formato.formatRange(de, ate);
   }
   const mesmoAno = de.getUTCFullYear() === ate.getUTCFullYear();
   const mesmoMes = mesmoAno && de.getUTCMonth() === ate.getUTCMonth();
