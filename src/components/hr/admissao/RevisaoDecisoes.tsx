@@ -135,7 +135,9 @@ export function RevisaoDecisoes({ conviteId, estado, nome, aoDecidido }: Revisao
   const emSubmetida = estado === "submetida";
   const mostrarContrato = estado === "aprovada" && podeContrato;
   const aEsperaAssinatura = estado === "a_aguardar_assinaturas";
-  if (!emSubmetida && !mostrarContrato && !aEsperaAssinatura) return null;
+  // Já assinado, mas com um erro: envia-se outro, e o assinado fica nos documentos da pessoa.
+  const assinado = estado === "assinaturas_concluidas" && podeContrato;
+  if (!emSubmetida && !mostrarContrato && !aEsperaAssinatura && !assinado) return null;
 
   return (
     <div role="group" aria-label={t("rhAdm.acao.grupo")} className="space-y-2">
@@ -174,10 +176,10 @@ export function RevisaoDecisoes({ conviteId, estado, nome, aoDecidido }: Revisao
           <FileSignature className="h-4 w-4" aria-hidden="true" />{t("rhPortalReal.decisao.enviarContrato")}
         </Button>
       )}
-      {aEsperaAssinatura && (
+      {(aEsperaAssinatura || assinado) && (
         <div className="flex flex-wrap items-center gap-3">
-          <p className="text-sm">{t("rhPortalReal.decisao.aEsperaAssinatura")}</p>
-          {podeContrato && (
+          <p className="text-sm">{t(assinado ? "rhPortalReal.decisao.contratoAssinado" : "rhPortalReal.decisao.aEsperaAssinatura")}</p>
+          {podeContrato && aEsperaAssinatura && (
             <Button type="button" variant="outline" className={cn("min-h-11 gap-2", FOCO)} disabled={aExecutar} onClick={() => void aoReenviarAviso()}>
               <MailPlus className="h-4 w-4" aria-hidden="true" />{t("rhPortalReal.decisao.reenviarAviso")}
             </Button>

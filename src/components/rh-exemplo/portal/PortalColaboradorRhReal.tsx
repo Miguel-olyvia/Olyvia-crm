@@ -25,8 +25,8 @@ interface PortalColaboradorRhRealProps {
   aoGerir?: () => void;
 }
 
-/** O contrato envia-se com a admissão aprovada (ou já a aguardar assinaturas, para um segundo documento). */
-const ESTADOS_QUE_ENVIAM_CONTRATO: readonly string[] = ["aprovada", "a_aguardar_assinaturas"];
+/** O contrato envia-se com a admissão aprovada (ou depois disso, para corrigir o que já seguiu ou já foi assinado). */
+const ESTADOS_QUE_ENVIAM_CONTRATO: readonly string[] = ["aprovada", "a_aguardar_assinaturas", "assinaturas_concluidas"];
 
 export function PortalColaboradorRhReal({ pessoaId, nome = "", compacto = false, aoGerir }: PortalColaboradorRhRealProps) {
   const { t } = useTranslation();

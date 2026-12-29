@@ -14,7 +14,10 @@ vi.mock("@/hooks/useModelosDocumentosRH", () => ({ useModelosDocumentosRH: () =>
 const enviarContrato = vi.fn();
 vi.mock("@/hooks/hr/useDecisoesAdmissao", () => ({ useDecisoesAdmissao: () => ({ enviarContrato, aExecutar: false }) }));
 
+vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ hasPermission: () => true }) }));
+
 import { EnviarContratoDialog } from "@/components/hr/admissao/EnviarContratoDialog";
+import { RevisaoDecisoes } from "@/components/hr/admissao/RevisaoDecisoes";
 
 const EMPRESA = { designacao: "E", sede: "S", nipc: "500000000", representante: "R", representante_qualidade: "Gerente", seguradora: "Seg", apolice: "A", local_assinatura: "Lisboa", motivo_termo: "Motivo" };
 const DADOS = {
@@ -91,5 +94,13 @@ describe("EnviarContratoDialog", () => {
     montar();
     expect(await screen.findByRole("alert")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Enviar contrato" })).toBeNull();
+  });
+
+  it("um contrato já assinado com um erro pode ser substituído por outro", async () => {
+    render(<MemoryRouter><RevisaoDecisoes conviteId="cv" estado="assinaturas_concluidas" nome="Ana" /></MemoryRouter>);
+    expect(screen.getByText(/O contrato está assinado/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Reenviar/ })).toBeNull();
+    fireEvent.click(botao("Enviar contrato novo"));
+    expect(await screen.findByLabelText("Local de trabalho")).toBeTruthy();
   });
 });
