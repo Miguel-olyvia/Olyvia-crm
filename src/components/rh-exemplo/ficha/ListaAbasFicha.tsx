@@ -1,7 +1,7 @@
 // As oito abas sublinhadas da ficha de RH, fixas por baixo do cabeçalho, com contadores onde dizem alguma coisa: contratos,
 // documentos e ausências por decidir (esta só quando há alguma).
 //
-// No painel lateral (~640 px) as oito não cabem: a barra rola na horizontal com encaixe (scroll-snap), a aba ativa vem
+// Quando não cabem (tablet e telemóvel) a barra rola na horizontal com encaixe (scroll-snap), a aba ativa vem
 // sempre à vista, e há uma seta (botão de 44 px) de cada lado quando há abas escondidas, para que «Custo», a última,
 // nunca fique cortada sem aviso. O teclado não precisa das setas: as setas do teclado já passam de aba em aba.
 // Aspeto novo (lote 2): os separadores em pílula do RH (`visual/SeparadoresRh`, os mesmos de Pessoas), numa barra que fica
@@ -57,7 +57,7 @@ export function ListaAbasFicha({ contadores, abaAtiva }: Props) {
   return (
     <div ref={raiz} className={cn("sticky top-0 z-20 -mx-5 shrink-0 px-5 py-2 sm:-mx-6 sm:px-6", FUNDO_FICHA_RH)}>
       {haAnteriores && <Seta lado="anterior" rotulo={t("rhAbas.fichaAbas.anteriores")} aoClicar={() => rolar("anterior")} />}
-      <ListaSeparadoresRh aria-label={t("rhForm.ficha.tabs.label")} className="snap-x snap-proximity scroll-px-12 sm:w-full">
+      <ListaSeparadoresRh aria-label={t("rhForm.ficha.tabs.label")} className="snap-x snap-proximity scroll-px-12 [scrollbar-width:none] sm:w-full [&::-webkit-scrollbar]:hidden">
         {ABAS_FICHA.map((aba) => (
           <SeparadorRh
             key={aba} value={aba} rotulo={t(`hr.pessoa.tabs.${aba}`)} contador={numero[aba]} className="snap-start px-3.5"

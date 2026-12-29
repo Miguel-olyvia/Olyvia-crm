@@ -75,7 +75,8 @@ export function ListaSeparadoresRh({ className, ...props }: ComponentPropsWithou
       ref={ref}
       data-transbordo={transbordo}
       className={cn(
-        "flex h-auto w-full max-w-full flex-nowrap justify-start gap-1 overflow-x-auto rounded-2xl cartao p-[5px] text-foreground/80 shadow-[0_1px_2px_hsl(var(--primary)/0.06)] sm:w-fit",
+        "relative flex h-auto w-full max-w-full flex-nowrap justify-start gap-1 overflow-x-auto rounded-2xl cartao p-[5px] text-foreground/80 shadow-[0_1px_2px_hsl(var(--primary)/0.06)] sm:w-fit",
+        // `relative`: o texto só para leitores de ecrã (absoluto) fica dentro da barra e não alarga a página no telemóvel.
         // O separador focado pelo teclado não fica debaixo do esbatido (scroll-padding de 2,5 rem, só no telemóvel).
         "max-md:scroll-px-10",
         MASCARA[transbordo],

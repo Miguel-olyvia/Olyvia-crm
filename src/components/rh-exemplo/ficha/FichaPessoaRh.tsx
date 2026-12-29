@@ -1,4 +1,4 @@
-// A ficha da pessoa de RH, num painel lateral (Sheet) que cobre metade do ecrã (no mínimo 640 px; em ecrã estreito, todo) por
+// A ficha da pessoa de RH, num painel lateral (Sheet) que cobre quase todo o ecrã (até 1480 px; no telemóvel, todo) por
 // cima da lista, como a ficha de Pessoas: cabeçalho com navegação "n de N", ações, sete abas sublinhadas fixas e conteúdo
 // que rola. [ e ] passam à pessoa anterior e seguinte. O "X" por defeito do Sheet esconde-se por classe: a ficha tem o seu
 // próprio Fechar. Ao fechar, o foco volta ao que abriu a ficha (ou, se já não existe, ao título da página).
@@ -59,7 +59,7 @@ export function FichaPessoaRh({ id, aberta, aoFechar, idsVisiveis, aoIrPara, aba
         data-ficha-rh=""
         tabIndex={-1}
         className={cn(
-          "flex w-full flex-col gap-0 p-0 outline-none sm:w-1/2 sm:min-w-[640px] sm:max-w-none motion-reduce:!animate-none [&>button:last-child]:hidden",
+          "flex w-full flex-col gap-0 p-0 outline-none sm:w-[94vw] sm:max-w-[1480px] motion-reduce:!animate-none [&>button:last-child]:hidden",
           FUNDO_FICHA_RH, "shadow-[-30px_0_70px_rgba(31,11,65,0.35)]",
         )}
         onOpenAutoFocus={(e) => {

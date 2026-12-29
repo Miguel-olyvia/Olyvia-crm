@@ -31,7 +31,7 @@ export interface IndicadoresCabecalhoProps {
   podeVerCusto: boolean;
 }
 
-const MOSAICO = "min-w-0 rounded-2xl border border-white/15 bg-white/[0.07] px-3.5 py-3";
+const MOSAICO = "min-w-0 rounded-2xl bg-white/[0.09] px-4 py-3 sm:min-w-[11rem]";
 const ROTULO = "text-xs font-semibold text-[#DCD0F0]";
 const VALOR = "mt-0.5 text-lg font-extrabold leading-tight tracking-[-0.01em] text-white tabular-nums";
 const NOTA = "mt-0.5 text-xs text-[#DCD0F0]/90";
@@ -123,7 +123,7 @@ export function IndicadoresCabecalho({ pessoa, antiguidade, contrato, podeVerFer
   const { t, language } = useTranslation();
   if (!antiguidade && !contrato && !podeVerFerias && !podeVerCusto) return null;
   return (
-    <dl aria-label={t("rhCarreira.cab.resumo")} className="m-0 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+    <dl aria-label={t("rhCarreira.cab.resumo")} className="m-0 grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap">
       {antiguidade && (
         <Mosaico rotulo={t("rhCarreira.cab.antiguidade")} testId="cab-antiguidade">
           <p className={VALOR}>{antiguidade.texto}</p>

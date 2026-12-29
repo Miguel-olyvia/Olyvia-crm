@@ -81,8 +81,13 @@ export function CabecalhoFichaRh({ pessoa, subtitulo, fotografiaUrl, temConta, c
         </div>
         <BotoesNavegacao vizinhas={vizinhas} aoIr={aoIr} />
       </div>
-      {indicadores && <div className="relative z-[1] mt-5">{indicadores}</div>}
-      {acoes && <div className="relative z-[1] mt-5">{acoes}</div>}
+      {/* Com a ficha larga, os mosaicos e as ações ficam na mesma linha; em ecrã estreito, um por baixo do outro. */}
+      {(indicadores || acoes) && (
+        <div className="relative z-[1] flex flex-col gap-5 pt-5 xl:flex-row xl:items-end xl:justify-between">
+          {indicadores && <div className="min-w-0 xl:flex-1">{indicadores}</div>}
+          {acoes && <div className="xl:shrink-0">{acoes}</div>}
+        </div>
+      )}
     </SheetHeader>
   );
 }

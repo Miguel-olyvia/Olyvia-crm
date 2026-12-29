@@ -248,7 +248,7 @@ export function PessoaLaboraisTab({
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
           {campos.map(({ id, labelKey, tipo, ajudaKey }) => id === "telefone_trabalho" ? (
             <CampoTelefone
               key={id}
@@ -313,7 +313,7 @@ export function PessoaLaboraisTab({
               )}
             </div>
           ))}
-          <div className="space-y-1 self-end pb-1 sm:col-span-2 xl:col-span-3">
+          <div className="space-y-1 self-start sm:col-span-2 lg:col-span-3 2xl:col-span-4">
             <p id="hr-laborais-datas-ajuda" className="text-xs text-muted-foreground">{t("hr.laborais.datasDosContratos")}</p>
             {onAbrirContratos && (
               <Button type="button" variant="link" size="sm" className="h-auto p-0 text-xs" onClick={onAbrirContratos}>
