@@ -28,7 +28,7 @@ export const rhExemploHorarioRealTranslations: Record<"en" | "pt", Record<string
     "rhExemplo.hor.real.tipoSemColuna": "Este tipo de horário ainda não é guardado. Só se gravam horários padrão e repartidos.",
     "rhExemplo.hor.real.comecaEm": "Começa em",
     "rhExemplo.hor.real.comecaHoje": "Hoje ou um dia mais à frente. O horário atual termina na véspera.",
-    "rhExemplo.hor.real.comecaNaAdmissao": "Esta pessoa ainda não tem horário, por isso pode começar na data de admissão ({data}).",
+    "rhExemplo.hor.real.comecaNaAdmissao": "Esta pessoa ainda não tem horário para trás, por isso pode começar na data de admissão ({data}).",
     "rhExemplo.hor.real.erroInicio": "O horário só pode começar em {data} ou depois.",
     "rhExemplo.hor.real.semanaComFutura": "Há outro horário marcado para começar em {data}. Para mudar, usa «Nova versão do horário».",
     "rhExemplo.hor.real.futuraMarcada": "Já há um horário marcado para começar em {data}. Ao guardar, este fica no lugar dele.",

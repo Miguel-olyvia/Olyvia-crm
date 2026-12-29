@@ -7,6 +7,8 @@
 -- 2. Os códigos que pagam as horas extra, o feriado e o descanso, onde faltam. Só contam horas extra confirmadas, a partir de 01/12/2026.
 -- 3. Quem tem 50 % em dia de trabalho fica com 75 % nas horas seguintes (versão nova da regra; a de antes fica no histórico).
 -- 4. Os avisos ficam ligados, com a caixa de envio da BMG Services, e entram os conjuntos de farda e equipamento.
+-- 5. Trocar um horário que começa hoje ou mais tarde: a base recusava sempre retirar o antigo (a leitura só mostra linhas vivas, e retirar uma
+--    linha tira-a da vista). Passa a fazer-se por uma função, com a mesma permissão e as mesmas regras do histórico.
 -- Não apaga nada e pode correr duas vezes. SÓ PARA A BASE DE TESTE (uetjghdkwbywbftedtth). NUNCA a produção (tzbfgw...).
 -- ==============================================================================
 
@@ -108,6 +110,29 @@ SELECT e.id, k.nome, k.itens::jsonb, k.docs FROM (VALUES
 ) k(empresa, nome, itens, docs) JOIN bmg47 e ON e.nome = k.empresa
  WHERE NOT EXISTS (SELECT 1 FROM public.hr_kits_equipamento x WHERE x.organization_id = e.id AND lower(btrim(x.nome)) = lower(k.nome));
 
+-- Retirar (ou repor) uma linha do horário. As regras do histórico continuam no trigger: o que já decorreu, ou já começou, não se retira.
+CREATE OR REPLACE FUNCTION public.rpc_hr_planeado_retirar(_id uuid, _repor boolean DEFAULT false) RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $f$
+DECLARE v_org uuid; v_autor uuid;
+BEGIN
+  SELECT h.organization_id INTO v_org FROM public.pessoas_horario_planeado h WHERE h.id = _id;
+  IF auth.uid() IS NULL OR v_org IS NULL OR NOT public.has_anew_permission_in_org(auth.uid(), 'hr.pessoas.horario.edit', v_org) THEN
+    RAISE EXCEPTION 'horario_planeado_sem_permissao: não pode alterar este horário.' USING ERRCODE = '42501';
+  END IF;
+  SELECT u.id INTO v_autor FROM public.anew_users u WHERE u.auth_user_id = auth.uid() LIMIT 1;
+  UPDATE public.pessoas_horario_planeado h
+     SET deleted_at = CASE WHEN _repor THEN NULL ELSE pg_catalog.now() END, deleted_by = CASE WHEN _repor THEN NULL ELSE v_autor END, updated_by = v_autor
+   WHERE h.id = _id AND (h.deleted_at IS NOT NULL) = coalesce(_repor, false);
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'horario_planeado_ja_alterado: esta linha do horário já foi alterada. Atualize a página.' USING ERRCODE = 'P0002';
+  END IF;
+END;
+$f$;
+COMMENT ON FUNCTION public.rpc_hr_planeado_retirar(uuid, boolean) IS
+'Retira (ou repõe) uma linha do horário planeado. Existe porque a política de leitura só mostra linhas vivas e recusa o UPDATE direto. Pede hr.pessoas.horario.edit. Desde 20270180000000.';
+REVOKE ALL ON FUNCTION public.rpc_hr_planeado_retirar(uuid, boolean) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.rpc_hr_planeado_retirar(uuid, boolean) TO authenticated, service_role;
+
 DO $verificar$
 DECLARE v_falta text;
 BEGIN
@@ -132,4 +157,5 @@ SELECT e.nome AS empresa,
        EXISTS (SELECT 1 FROM public.hr_rh_config c WHERE c.organization_id = e.id AND c.emails_ativos) AS avisos_por_email
   FROM bmg47 e ORDER BY e.nome;
 
+NOTIFY pgrst, 'reload schema';
 COMMIT;

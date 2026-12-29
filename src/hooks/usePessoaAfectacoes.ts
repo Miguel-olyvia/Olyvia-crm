@@ -23,6 +23,7 @@ import {
   ERRO_NENHUMA_LINHA_GRAVADA,
   exigirLinhasGravadas,
   hrFrom,
+  hrRpc,
   isPermissionError,
   mensagemNaoGravadoSemPermissao,
 } from "@/lib/hr/hrDb";
@@ -281,7 +282,6 @@ export function usePessoaAfectacoes(pessoaId: string | undefined, organizationId
           return { tipo: "erro", mensagem: await getFriendlyErrorMessage(erroLeitura) };
         }
 
-        const agora = new Date().toISOString();
         for (const bloco of (data ?? []) as Array<{
           id: string;
           data: string | null;
@@ -298,9 +298,8 @@ export function usePessoaAfectacoes(pessoaId: string | undefined, organizationId
           // encolher, apaga-se a linha toda.
           const comecaDepoisDoCorte = bloco.valido_de !== null && bloco.valido_de > corte;
           if (excepcaoAFrente || comecaDepoisDoCorte) {
-            const { error } = await hrFrom("pessoas_horario_planeado")
-              .update({ deleted_at: agora, deleted_by: autorId, updated_by: autorId })
-              .eq("id", bloco.id);
+            // Por funcao: a politica de leitura so mostra linhas vivas e recusava o UPDATE directo.
+            const { error } = await hrRpc("rpc_hr_planeado_retirar", { _id: bloco.id });
             if (error) {
               if (ehErroDeImutabilidadeDoPlaneado(error)) {
                 return { tipo: "erro", mensagem: getLocalizedFallback("hr.afectacoes.erroAparaJaDecorrido") };

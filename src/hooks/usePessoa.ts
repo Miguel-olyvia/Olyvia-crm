@@ -690,9 +690,8 @@ export function usePessoa(pessoaId: string | undefined) {
    * (20261130190000) impoe isto de qualquer forma -- esta funcao existe para
    * o utilizador nunca ver o erro de servidor por tentar o caminho errado.
    *
-   * O soft delete continua a ser um UPDATE, nao um DELETE: o DELETE esta
-   * bloqueado por politica e a politica de UPDATE nao exige
-   * `deleted_at IS NULL` no USING, exactamente para isto ser possivel.
+   * Retirar uma linha faz-se por `rpc_hr_planeado_retirar`, nunca por UPDATE directo: a politica de SELECT so mostra
+   * linhas com `deleted_at IS NULL`, e a base recusa um UPDATE que deixe a linha fora dessa vista.
    */
   const savePlaneado = useCallback(
     (todas: LinhaPlaneadoParaGravar[], desde?: string, opcoes?: { soExcecoes?: boolean }) =>
@@ -715,11 +714,9 @@ export function usePessoa(pessoaId: string | undefined) {
 
         // O que ja foi alterado nesta gravacao, para repor se o resto falhar. A sequencia (alterar as antigas,
         // inserir as novas) nao e transacional: sem isto, um insert falhado deixava a pessoa SEM horario.
-        const alteradas: Array<{ id: string; reposicao: Record<string, unknown> }> = [];
+        const alteradas: Array<{ id: string; reposicao: Record<string, unknown> | "repor" }> = [];
 
-        // CONTAR, nao `.select()`: a politica de SELECT exige `deleted_at IS NULL`, e um UPDATE ... RETURNING de uma
-        // linha que acaba de ser apagada falharia por RLS. Com `count: "exact"` a base diz quantas linhas
-        // alterou sem as devolver. Uma RLS que filtre a linha dava 0 linhas e `error: null` -- e o ecra dizia
+        // CONTAR: com `count: "exact"` a base diz quantas linhas alterou. Uma RLS que filtre a linha dava 0 linhas e `error: null` -- e o ecra dizia
         // "versao gravada" com o horario antigo ainda aberto por baixo do novo.
         const alterarLinha = async (
           id: string,
@@ -739,13 +736,20 @@ export function usePessoa(pessoaId: string | undefined) {
           return null;
         };
 
+        const retirarLinha = async (id: string): Promise<unknown> => {
+          const { error } = await hrRpc("rpc_hr_planeado_retirar", { _id: id });
+          if (error) return error;
+          alteradas.push({ id, reposicao: "repor" });
+          return null;
+        };
+
         // Repoe, da mais recente para a mais antiga, o que ja foi alterado. Devolve true se alguma reposicao falhou.
         const reporAlteradas = async (): Promise<boolean> => {
           let falhou = false;
           for (const alterada of [...alteradas].reverse()) {
-            const { error } = await hrFrom("pessoas_horario_planeado")
-              .update({ ...alterada.reposicao, updated_by: autorId })
-              .eq("id", alterada.id);
+            const { error } = alterada.reposicao === "repor"
+              ? await hrRpc("rpc_hr_planeado_retirar", { _id: alterada.id, _repor: true })
+              : await hrFrom("pessoas_horario_planeado").update({ ...alterada.reposicao, updated_by: autorId }).eq("id", alterada.id);
             if (error) falhou = true;
           }
           return falhou;
@@ -769,11 +773,7 @@ export function usePessoa(pessoaId: string | undefined) {
           if (linhaPlaneadaDecorrida(linha, hoje) || (soExcecoes && linha.data === null)) continue;
 
           if (linha.data !== null || !linhaRecorrenteJaEmCurso(linha, inicio)) {
-            const erro = await alterarLinha(
-              linha.id,
-              { deleted_at: new Date().toISOString(), deleted_by: autorId },
-              { deleted_at: null, deleted_by: null },
-            );
+            const erro = await retirarLinha(linha.id);
             if (erro) return falhar(erro);
             continue;
           }
