@@ -1,6 +1,6 @@
 /**
- * `useTranslation` com o hook REAL e o `LanguageProvider` real (sem visitante
- * com lingua guardada, arranca em ingles). O ecra publico do convite de
+ * `useTranslation` com o hook REAL e o `LanguageProvider` real (com o
+ * ingles guardado; sem lingua guardada arranca em portugues). O ecra publico do convite de
  * admissao envolve a sua arvore em `IdiomaForcadoProvider`: qualquer filho que
  * chame `useTranslation()` sem argumento passa a usar a lingua do navegador,
  * sem mexer na lingua da aplicacao nem no armazenamento do visitante.
@@ -21,9 +21,19 @@ function Filho({ idioma }: { idioma?: "pt" | "es" | "fr" | "de" | "en" }) {
 }
 
 describe("useTranslation e a lingua forcada do ecra publico", () => {
-  beforeEach(() => localStorage.clear());
+  beforeEach(() => { localStorage.clear(); localStorage.setItem("language", "en"); });
 
-  it("fora do ecra publico usa a lingua do contexto (ingles por omissao)", () => {
+  it("sem lingua guardada, arranca em portugues", () => {
+    localStorage.clear();
+    render(
+      <LanguageProvider>
+        <Filho />
+      </LanguageProvider>,
+    );
+    expect(screen.getByTestId("filho").textContent).toBe("pt|Obrigatório");
+  });
+
+  it("fora do ecra publico usa a lingua do contexto (aqui, ingles)", () => {
     render(
       <LanguageProvider>
         <Filho />

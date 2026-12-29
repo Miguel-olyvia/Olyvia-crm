@@ -88,6 +88,7 @@ async function selectOption(labelText: string, optionText: string) {
 }
 
 beforeEach(() => {
+  localStorage.setItem("language", "en"); // os textos esperados abaixo estao em ingles
   h.rpcMock.mockReset();
   h.getSessionMock.mockReset();
   h.toastMock.mockReset();
