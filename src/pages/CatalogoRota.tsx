@@ -3,12 +3,24 @@
 // O que não vem da rota (?criar=…, ?consumivel=…) lê-se da pesquisa do endereço: sem o EnderecoAtivo a página guardava-o só em memória, e as
 // ligações que o RedirectCatalogo traduz (/catalogo-custos?criar=produto) perdiam-no.
 import { useMemo } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Navigate, useNavigate, useParams } from "react-router-dom";
+import { useCompany } from "@/contexts/CompanyContext";
+import { useOrgContexto } from "@/hooks/useOrgContexto";
+import { moduloVisivel } from "@/lib/modulosOrg";
 import { EnderecoAtivo } from "@/lib/paramUrl";
 import { type RotaCatalogo, type SeccaoCatalogo } from "@/emylia/catalogoRotas";
 import CatalogoCustos from "./CatalogoCustos";
 
+/** 29/12: a BMG Services tem o seu catálogo, com os serviços da ficha da lead. Quem lá chegar por um endereço ou atalho daqui vai para esse. */
+const NA_BMG: Partial<Record<SeccaoCatalogo, string>> = { equipamentos: "?v=equipamentos", consumiveis: "?v=consumiveis", tecnicos: "?v=tecnicos", ligacoes: "?v=ligacoes" };
+
 export default function CatalogoRota({ seccao }: { seccao: SeccaoCatalogo }) {
+  const { modulos } = useOrgContexto(useCompany().activeCompany?.id);
+  if (moduloVisivel("bmg_catalogo", modulos)) return <Navigate to={seccao === "produtos" ? "/bmg/produtos" : `/bmg/servicos${NA_BMG[seccao] ?? ""}`} replace />;
+  return <CatalogoDasObras seccao={seccao} />;
+}
+
+function CatalogoDasObras({ seccao }: { seccao: SeccaoCatalogo }) {
   const navigate = useNavigate();
   const { id, sid } = useParams();
   const rota = useMemo<RotaCatalogo>(

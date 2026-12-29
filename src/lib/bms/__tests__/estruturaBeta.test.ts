@@ -81,6 +81,8 @@ describe("menu das empresas Beta", () => {
     expect(rotaBloqueada("/bmg/cobrancas", MAE)).toBeNull();
     expect(rotaBloqueada("/bmg/cobrancas", FILHA)).not.toBeNull();
     expect(rotaBloqueada("/catalogo/servicos", MAE)).toBeNull();
+    expect(rotaBloqueada("/bmg/servicos", MAE)).toBeNull();
+    expect(rotaBloqueada("/bmg/servicos", FILHA)).not.toBeNull();
     expect(rotaBloqueada("/catalogo/produtos", MAE)).not.toBeNull();
     expect(rotaBloqueada("/equipas-obra", MAE)).toBeNull();
     // 18/12: o Overview do Beta é /bmg/overview (o ecrã «Técnicos» da Mudelar, /tecnicos, fica fechado nas empresas Beta).

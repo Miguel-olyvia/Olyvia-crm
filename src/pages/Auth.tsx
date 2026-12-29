@@ -258,7 +258,7 @@ const Auth = () => {
           throw new Error("Resposta inesperada do servidor de autenticação.");
         }
 
-        // 4/12: cada login começa na empresa por omissão (a Mudelar, CompanyContext › empresaPorOmissao), não na da sessão anterior.
+        // 4/12: cada login começa na empresa por omissão (a BMG Services, CompanyContext › empresaPorOmissao), não na da sessão anterior.
         // Antes de setSession: o SIGNED_IN que ele dispara já lê a empresa guardada.
         localStorage.removeItem("activeCompanyId");
         const { error: sessionError } = await supabase.auth.setSession({

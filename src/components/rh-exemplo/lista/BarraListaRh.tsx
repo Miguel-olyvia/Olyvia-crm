@@ -4,10 +4,11 @@
 import { useId } from "react";
 import { Check, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 import { chipRh, FOCO_RH, numeroDoChip } from "@/components/rh-exemplo/visual/estilos";
 import { useTranslation } from "@/hooks/useTranslation";
 import { cn } from "@/lib/utils";
-import { FILTROS, type FiltroAcesso } from "./filtros";
+import { FILTROS, type FiltroAcesso, type FiltroContrato } from "./filtros";
 
 interface BarraListaRhProps {
   pesquisa: string;
@@ -15,11 +16,13 @@ interface BarraListaRhProps {
   filtro: FiltroAcesso;
   aoFiltrar: (filtro: FiltroAcesso) => void;
   contagens: Record<FiltroAcesso, number>;
+  /** O estado do contrato: só para quem pode ver contratos. */
+  contrato?: { valor: FiltroContrato; opcoes: { valor: FiltroContrato; n: number }[]; aoMudar: (contrato: FiltroContrato) => void };
   /** Quantas pessoas a lista mostra agora. */
   total: number;
 }
 
-export function BarraListaRh({ pesquisa, aoPesquisar, filtro, aoFiltrar, contagens, total }: BarraListaRhProps) {
+export function BarraListaRh({ pesquisa, aoPesquisar, filtro, aoFiltrar, contagens, contrato, total }: BarraListaRhProps) {
   const { t } = useTranslation();
   const idPesquisa = useId();
   return (
@@ -33,6 +36,15 @@ export function BarraListaRh({ pesquisa, aoPesquisar, filtro, aoFiltrar, contage
           onChange={(e) => aoPesquisar(e.target.value)}
         />
       </div>
+      {contrato && (
+        <div className="w-full sm:w-auto">
+          <NativeSelect
+            aria-label={t("rhForm.lista.contrato")} value={contrato.valor} onValueChange={(v) => contrato.aoMudar(v as FiltroContrato)}
+            className={cn("h-[46px] rounded-full border-transparent bg-muted pl-4 pr-9 font-semibold", FOCO_RH)}
+            options={contrato.opcoes.map((o) => ({ value: o.valor, label: `${t(o.valor === "todos" ? "rhForm.lista.contrato.todos" : `hr.estadoContrato.${o.valor}`)} (${o.n})` }))}
+          />
+        </div>
+      )}
       <div role="group" aria-label={t("rhForm.lista.filtros")} className="flex flex-wrap gap-1.5">
         {FILTROS.map((f) => (
           <button key={f} type="button" aria-pressed={filtro === f} className={chipRh(filtro === f)} onClick={() => aoFiltrar(f)}>

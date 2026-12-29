@@ -29,7 +29,7 @@ import { ContratosATerminarTab } from "@/components/rh-exemplo/fimContrato/Contr
 import { ehAbaFicha } from "@/components/rh-exemplo/ficha/abas";
 import { FichaPessoaRh } from "@/components/rh-exemplo/ficha/FichaPessoaRh";
 import { BarraListaRh } from "@/components/rh-exemplo/lista/BarraListaRh";
-import { contagens, filtrar, type FiltroAcesso } from "@/components/rh-exemplo/lista/filtros";
+import { contagens, contratoPorOmissao, filtrar, opcoesContrato, porContrato, procurar, type FiltroAcesso, type FiltroContrato } from "@/components/rh-exemplo/lista/filtros";
 import { TabelaPessoasRh } from "@/components/rh-exemplo/lista/TabelaPessoasRh";
 import { caminhoDaFicha } from "@/components/rh-exemplo/lista/urlFicha";
 import { NovaPessoaDialogo } from "@/components/rh-exemplo/NovaPessoaDialogo";
@@ -157,6 +157,8 @@ export default function PessoasRh({ pessoaIdInicial }: { pessoaIdInicial?: strin
 
   const [procura, setProcura] = useState("");
   const [filtro, setFiltro] = useState<FiltroAcesso>("todas");
+  // `null` = ainda ninguém escolheu: a lista abre nos contratos em curso (Rúben, 29/12).
+  const [contratoEscolhido, setContratoEscolhido] = useState<FiltroContrato | null>(null);
   const [novaAberta, setNovaAberta] = useState(false);
   const [ficha, setFicha] = useState<FichaAberta>({ id: pessoaIdInicial ?? null, aberta: pessoaIdInicial !== undefined });
 
@@ -165,8 +167,12 @@ export default function PessoasRh({ pessoaIdInicial }: { pessoaIdInicial?: strin
     if (pessoaIdInicial !== undefined) setFicha({ id: pessoaIdInicial, aberta: true });
   }, [pessoaIdInicial]);
 
-  const filtradas = useMemo(() => filtrar(pessoas, procura, filtro), [pessoas, procura, filtro]);
-  const contagemDosChips = useMemo(() => contagens(pessoas, procura), [pessoas, procura]);
+  // Sem permissão para ver contratos o estado não vem na lista: não se filtra por ele.
+  const contrato: FiltroContrato = !podeVerVinculos ? "todos" : (contratoEscolhido ?? contratoPorOmissao(pessoas));
+  const doContrato = useMemo(() => porContrato(pessoas, contrato), [pessoas, contrato]);
+  const filtradas = useMemo(() => filtrar(doContrato, procura, filtro), [doContrato, procura, filtro]);
+  const contagemDosChips = useMemo(() => contagens(doContrato, procura), [doContrato, procura]);
+  const contratos = useMemo(() => opcoesContrato(procurar(pessoas, procura), contrato), [pessoas, procura, contrato]);
   const idsVisiveis = useMemo(() => filtradas.map((p) => p.id), [filtradas]);
 
   /**
@@ -219,6 +225,7 @@ export default function PessoasRh({ pessoaIdInicial }: { pessoaIdInicial?: strin
     const haviaOrganizacao = organizacaoAnterior.current !== undefined;
     organizacaoAnterior.current = organizacaoId;
     if (!haviaOrganizacao) return;
+    setContratoEscolhido(null);
     setNovaAberta(false);
     fecharFicha();
   }, [organizacaoId]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -239,6 +246,7 @@ export default function PessoasRh({ pessoaIdInicial }: { pessoaIdInicial?: strin
   const limpar = () => {
     setProcura("");
     setFiltro("todas");
+    setContratoEscolhido("todos");
   };
 
   return (
@@ -264,6 +272,7 @@ export default function PessoasRh({ pessoaIdInicial }: { pessoaIdInicial?: strin
             <BarraListaRh
               pesquisa={procura} aoPesquisar={setProcura} filtro={filtro} aoFiltrar={setFiltro}
               contagens={contagemDosChips} total={filtradas.length}
+              {...(podeVerVinculos ? { contrato: { valor: contrato, opcoes: contratos, aoMudar: setContratoEscolhido } } : {})}
             />
             {(error || admissoes.erro || admissoes.incompleto) && (
               <div className="space-y-1 border-b border-border/70 px-5 py-3 sm:px-6">

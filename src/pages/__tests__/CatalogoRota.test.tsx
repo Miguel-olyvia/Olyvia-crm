@@ -20,10 +20,14 @@ vi.mock("../CatalogoCustos", () => {
   return { default: CatalogoFalso };
 });
 
+const x = vi.hoisted(() => ({ modulos: {} as Record<string, boolean> }));
+vi.mock("@/contexts/CompanyContext", () => ({ useCompany: () => ({ activeCompany: { id: "o1" } }) }));
+vi.mock("@/hooks/useOrgContexto", () => ({ useOrgContexto: () => ({ modulos: x.modulos }) }));
+
 import CatalogoRota from "../CatalogoRota";
 
-const Sitio = () => <p data-testid="sitio">{useLocation().pathname}</p>;
-afterEach(cleanup);
+const Sitio = () => <p data-testid="sitio">{useLocation().pathname + useLocation().search}</p>;
+afterEach(() => { cleanup(); x.modulos = {}; });
 
 function abrir(url: string) {
   render(
@@ -61,5 +65,13 @@ describe("CatalogoRota", () => {
     abrir("/catalogo/produtos");
     fireEvent.click(screen.getByRole("button", { name: "ir" }));
     expect(screen.getByTestId("sitio")).toHaveTextContent("/catalogo/ligacoes");
+  });
+  it("na BMG Services, os endereços daqui levam ao catálogo dela", () => {
+    x.modulos = { bmg_catalogo: true };
+    for (const [de, para] of [["/catalogo/servicos/s-1", "/bmg/servicos"], ["/catalogo/servicos/equipamentos", "/bmg/servicos?v=equipamentos"], ["/catalogo/produtos", "/bmg/produtos"]]) {
+      render(<MemoryRouter initialEntries={[de]}><Routes><Route path="/catalogo/produtos" element={<CatalogoRota seccao="produtos" />} /><Route path="/catalogo/servicos/equipamentos" element={<CatalogoRota seccao="equipamentos" />} /><Route path="/catalogo/servicos/:sid" element={<CatalogoRota seccao="servicos" />} /><Route path="*" element={<Sitio />} /></Routes></MemoryRouter>);
+      expect(screen.getByTestId("sitio").textContent).toBe(para);
+      cleanup();
+    }
   });
 });

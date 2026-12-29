@@ -69,7 +69,8 @@ describe("ListaClientes", () => {
   it("a demonstração fica à parte: não conta, tem o seu filtro e aparece a quem a procura", () => {
     f.clientes = [...f.clientes, { id: "d", nome: "DEMONSTRAÇÃO (não é um cliente)" }]; f.edificios = [...(f.edificios as unknown[]), { id: "e9", cliente_id: "d", nome: "Demonstração: Torre", morada: null }];
     const { unmount } = abrir(); expect(nomes()).toHaveLength(3); expect(screen.getByText("3 clientes · 2 edifícios")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /^Demonstração\s*1$/ })); expect(nomes()).toEqual(["DEMONSTRAÇÃO (não é um cliente)"]); unmount();
+    const mostra = screen.getByRole("region", { name: "Edifícios de demonstração" }); expect(within(mostra).getByRole("link", { name: /^Torre/ })).toHaveAttribute("href", "/bmg/edificios/e9?ver=3d"); expect(within(mostra).getByRole("link", { name: /Abrir a ficha/ })).toHaveAttribute("href", "/bmg/clientes/d");
+    fireEvent.click(screen.getByRole("button", { name: /^Demonstração\s*1$/ })); expect(screen.queryByRole("region", { name: "Edifícios de demonstração" })).toBeNull(); expect(nomes()).toEqual(["DEMONSTRAÇÃO (não é um cliente)"]); unmount();
     abrir("/bmg/clientes?q=torre"); expect(nomes()).toEqual(["DEMONSTRAÇÃO (não é um cliente)"]);
   });
   it("o endereço guarda o filtro e a ordem", () => { abrir("/bmg/clientes?ver=venda&ordem=nome"); expect(nomes()).toEqual(["Beta Lda"]); expect(screen.getByRole("button", { name: "Ordenar: De A a Z" })).toBeInTheDocument(); });

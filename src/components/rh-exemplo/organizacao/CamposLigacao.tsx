@@ -36,13 +36,16 @@ export function BlocoVinculo({ f, est }: Props) {
   return (
     <fieldset className="space-y-3 rounded-2xl cartao p-4">
       <legend className="px-1 text-sm font-medium">{t("rhOrg.form.vinculo")}</legend>
-      <div className="space-y-1.5">
-        <Label htmlFor="rhOrg-empresa">{t("rhOrg.form.empresa")}</Label>
-        <NativeSelect
-          id="rhOrg-empresa" className="min-h-11" value={f.empresaId} onValueChange={f.escolherEmpresa}
-          placeholder={t("rhOrg.form.empresaPlaceholder")} options={opcoes(est.empresas, (e) => e.id, (e) => e.nome)}
-        />
-      </div>
+      {/* Com uma só empresa já está escolhida: não se pergunta. */}
+      {est.empresas.length > 1 && (
+        <div className="space-y-1.5">
+          <Label htmlFor="rhOrg-empresa">{t("rhOrg.form.empresa")}</Label>
+          <NativeSelect
+            id="rhOrg-empresa" className="min-h-11" value={f.empresaId} onValueChange={f.escolherEmpresa}
+            placeholder={t("rhOrg.form.empresaPlaceholder")} options={opcoes(est.empresas, (e) => e.id, (e) => e.nome)}
+          />
+        </div>
+      )}
       <div className="space-y-1.5">
         <Label htmlFor="rhOrg-filial">{t("rhOrg.form.filial")}</Label>
         <NativeSelect

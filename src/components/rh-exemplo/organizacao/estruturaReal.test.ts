@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { construirArvore } from "@/components/rh-exemplo/organizacao/arvore";
+import { construirArvore, juntarRepetidos, tiposDaArvore } from "@/components/rh-exemplo/organizacao/arvore";
 import {
   construirEstruturaReal,
   ligacoesReais,
@@ -160,5 +160,25 @@ describe("construirEstruturaReal: NIF, morada e hierarquia da base", () => {
     expect(fora.filiais.find((x) => x.id === "org-2")!.paiFilialId).toBeNull();
     const ids = construirArvore(e, [], []).filhos[0]!.filhos.map((f) => f.id);
     expect(ids).toEqual(["org-1", "org-2", "org-3"]);
+  });
+});
+
+describe("juntarRepetidos", () => {
+  const locais = [{ id: "l1", nome: "Pontinha", organograma_node_id: "m", morada: null, cidade: null }];
+  const raiz = (filiais: { id: string; name: string }[]) =>
+    juntarRepetidos(construirArvore(construirEstruturaReal({ empresa: { id: "m", name: "Mãe" }, filiais, locais }), [], []));
+  it("o grupo, a empresa e a filial própria são a mesma organização: aparece uma só vez, com o centro logo por baixo", () => {
+    const r = raiz([]);
+    expect([r.id, r.tipo, r.nome]).toEqual(["empresa:m", "empresa", "Mãe"]);
+    expect(r.filhos.map((f) => f.nome)).toEqual(["Pontinha"]);
+    expect([...tiposDaArvore(r)]).toEqual(["empresa", "centro"]);
+  });
+  it("as outras empresas continuam lá, por baixo", () => {
+    expect(raiz([{ id: "a", name: "Filha A" }, { id: "b", name: "Filha B" }]).filhos.map((f) => f.nome)).toEqual(["Pontinha", "Filha A", "Filha B"]);
+  });
+  it("um grupo a sério, com nome próprio, fica como está", () => {
+    const est = construirEstruturaReal({ empresa: { id: "m", name: "Mãe" }, filiais: [], locais });
+    const grupo = juntarRepetidos(construirArvore({ ...est, grupo: { ...est.grupo, id: "grupo:outro", nome: "Grupo" } }, [], []));
+    expect(grupo.tipo).toBe("grupo");
   });
 });

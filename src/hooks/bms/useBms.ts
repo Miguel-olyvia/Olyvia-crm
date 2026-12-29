@@ -216,7 +216,8 @@ export function useSubempresas() {
       );
       const tipo = new Map(perfis.map((p) => [p.organization_id, p.tipo_negocio]));
       const nomes = new Map(companies.map((c) => [c.id, c.name]));
-      return ids.map((id) => ({ id, nome: nomes.get(id) ?? "Empresa", tipoNegocio: tipo.get(id) ?? null }));
+      // A BMInvest («holding») está dentro da BMG Services mas não presta serviços: não se escolhe para rotinas, equipamentos nem técnicos.
+      return ids.filter((id) => id === org || tipo.get(id) !== "holding").map((id) => ({ id, nome: nomes.get(id) ?? "Empresa", tipoNegocio: tipo.get(id) ?? null }));
     },
   });
 }

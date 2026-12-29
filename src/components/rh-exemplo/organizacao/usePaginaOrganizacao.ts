@@ -1,6 +1,6 @@
 /** O estado da página «Organização»: árvore real (com as pessoas), pesquisa, nó aberto, painel de ligação, confirmação de «Desligar» e aviso. */
 import { useMemo, useState } from "react";
-import { construirArvore, ehNoOrg, filtrarArvore, idsExpansiveis } from "@/components/rh-exemplo/organizacao/arvore";
+import { construirArvore, ehNoOrg, filtrarArvore, idsExpansiveis, juntarRepetidos } from "@/components/rh-exemplo/organizacao/arvore";
 import { useOrganizacaoReal } from "@/components/rh-exemplo/organizacao/useOrganizacaoReal";
 import { useTranslation } from "@/hooks/useTranslation";
 import type { NoArvore, NoOrg, PedidoLigacao, ResultadoGravacao } from "@/components/rh-exemplo/organizacao/tipos";
@@ -17,7 +17,7 @@ export function usePaginaOrganizacao() {
   const real = useOrganizacaoReal();
   const { est, estado, pessoas } = real;
   const porId = useMemo(() => new Map(pessoas.map((p) => [p.id, p])), [pessoas]);
-  const arvore = useMemo(() => construirArvore(est, estado.ligacoes, pessoas), [est, estado.ligacoes, pessoas]);
+  const arvore = useMemo(() => juntarRepetidos(construirArvore(est, estado.ligacoes, pessoas)), [est, estado.ligacoes, pessoas]);
   const todos = useMemo(() => idsExpansiveis(arvore), [arvore]);
 
   // Guardam-se os FECHADOS: um nó que passa a ter filhos (a primeira pessoa de um centro) nasce aberto.

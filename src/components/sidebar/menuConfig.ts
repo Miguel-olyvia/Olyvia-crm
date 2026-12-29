@@ -363,11 +363,11 @@ export const menuSections: MenuSection[] = [
     modulo: "bmg_catalogo",
     icon: Package,
     labelKey: "sidebar.catalogoCustos",
-    paths: ["/catalogo/servicos", "/bmg/produtos"],
+    paths: ["/bmg/servicos", "/bmg/produtos"],
     permissions: ["services.view"],
     items: [
+      { to: "/bmg/servicos", icon: Wrench, labelKey: "sidebar.catalogoServicos", permission: "services.view" },
       { to: "/bmg/produtos", icon: Package, labelKey: "sidebar.bmgProdutos", permission: "services.view" },
-      { to: "/catalogo/servicos", icon: Wrench, labelKey: "sidebar.catalogoServicos", permission: "services.view" },
     ],
   },
   {

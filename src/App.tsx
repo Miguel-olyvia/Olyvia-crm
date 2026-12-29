@@ -526,6 +526,8 @@ const App = () => (
                       <Route element={<GuardaModuloBmg modulo="bmg_catalogo"><Outlet /></GuardaModuloBmg>}>
                         {/* 28/12: o nosso inventário de produtos, no menu Catálogo e custos. Só a BMG Services o lê (RLS). */}
                         <Route path="/bmg/produtos" element={<ProtectedRoute permission="services.view"><Bms key="produtos" ecra="produtos" /></ProtectedRoute>} />
+                        {/* 29/12: os serviços da ficha da lead, com preços, equipamentos, consumíveis, técnicos e ligações. */}
+                        <Route path="/bmg/servicos" element={<ProtectedRoute permission="services.view"><Bms key="catalogo" ecra="catalogo" /></ProtectedRoute>} />
                       </Route>
                       <Route path="/bmg/edificios/:id" element={<GuardaModuloBmgAlgum modulos={["bmg_crm", "bmg_edificios_trabalho"]}><ProtectedRoute permissions={["bmg.edificios.ver", "hr.pessoas.view", "pessoas.view"]}><Bms key="edificio" ecra="edificio" /></ProtectedRoute></GuardaModuloBmgAlgum>} />
                       <Route element={<GuardaModuloBmg modulo="bmg_edificios_trabalho"><Outlet /></GuardaModuloBmg>}>

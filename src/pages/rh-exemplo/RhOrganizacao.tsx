@@ -19,6 +19,7 @@ import { UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CabecalhoPagina } from "@/components/negocio-metas/CabecalhoPagina";
 import { ArvoreOrganizacao } from "@/components/rh-exemplo/organizacao/ArvoreOrganizacao";
+import { tiposDaArvore } from "@/components/rh-exemplo/organizacao/arvore";
 import { BarraOrganizacao } from "@/components/rh-exemplo/organizacao/BarraOrganizacao";
 import { DesligarDialogo } from "@/components/rh-exemplo/organizacao/DesligarDialogo";
 import { FormularioLigacao } from "@/components/rh-exemplo/organizacao/FormularioLigacao";
@@ -107,7 +108,7 @@ function PaginaOrganizacao() {
               <p className="py-10 text-center text-muted-foreground">{t("rhOrg.semResultados")}</p>
             )}
           </CartaoRh>
-          <LegendaOrganizacao />
+          <LegendaOrganizacao tipos={tiposDaArvore(p.arvore)} />
         </div>
         <PainelNo
           est={p.est} estado={p.estado} pessoas={p.porId} no={p.noAberto} aoFechar={() => p.setSeleccionado(null)}

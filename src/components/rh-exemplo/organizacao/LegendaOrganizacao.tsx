@@ -1,4 +1,4 @@
-/** A legenda das cores e dos ícones da página «Organização»: os quatro tipos de nó, «Chefia», o aviso de outro centro e os contadores. */
+/** A legenda das cores e dos ícones da página «Organização»: os tipos de nó que a árvore tem, «Chefia», o aviso de outro centro e os contadores. */
 import { Users } from "lucide-react";
 import { ChipChefia, ChipNoutroCentro, ChipTipo } from "@/components/rh-exemplo/organizacao/Chips";
 import type { TipoNo } from "@/components/rh-exemplo/organizacao/tipos";
@@ -8,13 +8,13 @@ import { cn } from "@/lib/utils";
 
 const TIPOS: TipoNo[] = ["grupo", "empresa", "filial", "centro"];
 
-export function LegendaOrganizacao() {
+export function LegendaOrganizacao({ tipos }: { tipos: ReadonlySet<TipoNo> }) {
   const { t } = useTranslation();
   return (
     <section aria-label={t("rhOrg.legenda")} className={cn(CARTAO, "flex flex-col gap-3 p-4 text-xs text-muted-foreground lg:sticky lg:top-4")}>
       <span className="text-[11px] font-bold uppercase tracking-[0.08em] text-muted-foreground">{t("rhOrg.legenda")}</span>
       <ul className="flex flex-wrap items-center gap-2 lg:flex-col lg:items-start">
-        {TIPOS.map((tipo) => (
+        {TIPOS.filter((tipo) => tipos.has(tipo)).map((tipo) => (
           <li key={tipo}><ChipTipo tipo={tipo} /></li>
         ))}
         <li className="flex items-center gap-1.5"><ChipChefia /> {t("rhOrg.legendaChefia")}</li>

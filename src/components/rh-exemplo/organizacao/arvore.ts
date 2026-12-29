@@ -1,6 +1,6 @@
 /** Funções puras da árvore da organização: construir (com as pessoas dentro), contar, comparar vínculo legal e centro, pesquisar. */
 import { contarNos, idsDeChefias, noDaPessoa, organizarPorChefia } from "@/components/rh-exemplo/organizacao/arvorePessoas";
-import type { CentroOrg, EstruturaOrg, Ligacao, NoArvore, NoOrg, NoSemCentro, PessoaOrg } from "@/components/rh-exemplo/organizacao/tipos";
+import type { CentroOrg, EstruturaOrg, Ligacao, NoArvore, NoOrg, NoSemCentro, PessoaOrg, TipoNo } from "@/components/rh-exemplo/organizacao/tipos";
 
 export interface Contagem {
   legais: number;
@@ -65,6 +65,27 @@ export function construirArvore(est: EstruturaOrg, ligs: readonly Ligacao[], pes
     ],
   }));
   return { id: est.grupo.id, tipo: "grupo", nome: est.grupo.nome, filhos: empresas, legais: cont(est.grupo.id).legais, locais: null };
+}
+
+/** A organização por trás de um nó: na base, o grupo, a empresa e a filial «própria» são a mesma (`grupo:X`, `empresa:X` e `X`). */
+const orgDoNo = (id: string): string => id.replace(/^(grupo|empresa):/, "");
+
+/**
+ * Junta num só os níveis que são a MESMA organização (grupo, empresa e filial própria): fica a empresa, com tudo o que estava dentro
+ * dos outros. Uma estrutura com várias empresas, ou com um grupo a sério, fica como está.
+ */
+export function juntarRepetidos(raiz: NoOrg): NoOrg {
+  const unica = raiz.tipo === "grupo" && raiz.filhos.length === 1 ? raiz.filhos[0]! : null;
+  const topo = unica && ehNoOrg(unica) && unica.tipo === "empresa" && orgDoNo(unica.id) === orgDoNo(raiz.id) ? unica : raiz;
+  if (topo.tipo !== "empresa") return topo;
+  return { ...topo, filhos: topo.filhos.flatMap((f) => (f.tipo === "filial" && f.id === orgDoNo(topo.id) ? f.filhos : [f])) };
+}
+
+/** Os tipos de nó que a árvore tem mesmo: a legenda só explica esses. */
+export function tiposDaArvore(no: NoArvore): Set<TipoNo> {
+  const tipos = new Set<TipoNo>(ehNoOrg(no) ? [no.tipo] : []);
+  for (const f of no.filhos) for (const t of tiposDaArvore(f)) tipos.add(t);
+  return tipos;
 }
 
 /** O centro onde a pessoa trabalha não é um dos centros da filial do seu vínculo legal. */

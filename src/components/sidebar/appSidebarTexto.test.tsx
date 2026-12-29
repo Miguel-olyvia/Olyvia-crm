@@ -94,7 +94,11 @@ describe("menu lateral com texto", () => {
 });
 
 describe("a empresa por omissão ao entrar", () => {
-  it("é a Mudelar quando a conta a tem; senão nenhuma (fica a primeira, como antes)", () => {
+  it("é a BMG Services quando a conta a tem, mesmo que também tenha a Mudelar", () => {
+    const L = [{ id: "a", name: "BM24 Beta" }, { id: "b", name: "Mudelar" }, { id: "c", name: "BMG Services Beta" }];
+    expect(empresaPorOmissao(L)?.id).toBe("c");
+  });
+  it("sem a BMG Services, é a Mudelar quando a conta a tem; senão nenhuma (fica a primeira, como antes)", () => {
     const L = [{ id: "a", name: "Grupo BMLar" }, { id: "b", name: "Mudelar" }, { id: "c", name: "BM24" }];
     expect(empresaPorOmissao(L)?.id).toBe("b");
     expect(empresaPorOmissao([{ id: "x", name: "nike" }])).toBeNull();

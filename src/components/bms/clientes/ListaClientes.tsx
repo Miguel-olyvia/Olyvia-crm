@@ -22,6 +22,7 @@ import { ArquivoGeral } from "./ArquivoGeral";
 import { Procurar } from "./ClientesDaEmpresa";
 import { Escolha } from "./Escolha";
 import { Paginas } from "./Paginas";
+import { ParaMostrar } from "./ParaMostrar";
 import { TabelaClientes } from "./TabelaClientes";
 import { TabelaEdificios } from "./TabelaEdificios";
 import { casaCom } from "./regrasClientes";
@@ -75,6 +76,7 @@ export function ListaClientes({ aoCriar }: { /** Só quem pode criar clientes o 
     return pesquisa.trim() ? [...l].sort((x, y) => Number(casaCom(pesquisa, [y.nome])) - Number(casaCom(pesquisa, [x.nome]))) : l;
   }, [procurados, resumos, filtro, porOrdem, pesquisa, aProcurar, arquivo.data, passa]);
   const deDemo = useMemo(() => new Set((clientes.data ?? []).filter(ehDemonstracao).map((c) => c.id)), [clientes.data]);
+  const mostras = useMemo(() => (edificios.data ?? []).filter((e) => deDemo.has(e.cliente_id)).sort((a, b) => b.nome.localeCompare(a.nome, "pt")), [edificios.data, deDemo]);
   const nomeCliente = useMemo(() => new Map((clientes.data ?? []).map((c) => [c.id, c.nome])), [clientes.data]);
   const casas = useMemo(() => (vista === "edificios" ? (edificios.data ?? []).filter((e) => (aProcurar || !deDemo.has(e.cliente_id)) && (empresa === "todas" || !!deQuem.data?.get(e.cliente_id)?.some((x) => x.empresa_id === empresa)) && casaCom(pesquisa, [e.nome, e.sigla, e.morada, nomeCliente.get(e.cliente_id)])).sort((a, b) => a.nome.localeCompare(b.nome, "pt", { numeric: true })) : []), [vista, edificios.data, empresa, deQuem.data, pesquisa, aProcurar, deDemo, nomeCliente]);
   const anos = useMemo(() => { let de = Infinity, ate = 0; for (const a of arquivo.data?.values() ?? []) { if (a.de) de = Math.min(de, a.de); if (a.ate) ate = Math.max(ate, a.ate); } return ate ? Array.from({ length: ate - de + 1 }, (_, i) => ate - i) : []; }, [arquivo.data]);
@@ -84,6 +86,8 @@ export function ListaClientes({ aoCriar }: { /** Só quem pode criar clientes o 
   // só se escolhe a empresa quando já há clientes ligados a alguma
   const comEmpresas = !!deQuem.data?.size || empresa !== "todas", empresaPorLer = empresa !== "todas" && deQuem.data === undefined, arquivoPorLer = arquivo.data === undefined && !ha(pedido), porPagina = vista === "edificios" ? POR_PAGINA.tabela : POR_PAGINA[modo], total = vista === "edificios" ? casas.length : vistos.length, pagina = Math.min(pedida, Math.max(0, Math.ceil(total / porPagina) - 1)), de = pagina * porPagina;
   const verTodos = <BotaoSecundario type="button" onClick={() => setSp((a) => { const x = new URLSearchParams(); for (const k of ["vista", "modo"]) { const v = a.get(k); if (v) x.set(k, v); } return x; }, { replace: true })}>Ver todos</BotaoSecundario>;
+  // só com a lista inteira à frente: a procurar ou a filtrar, a faixa atrapalhava
+  const faixa = !aProcurar && !pedida && empresa === "todas" && (vista === "edificios" || filtro === "todos") && mostras[0] ? <ParaMostrar edificios={mostras} clienteId={mostras[0].cliente_id} /> : null;
   const erros = [lista.error, deQuem.error, edificios.error, negocios.error, contagem.error, arquivo.error].filter(Boolean).slice(0, 1).map((e, i) => <ErroLeitura key={i} erro={e} />);
 
   return (
@@ -108,6 +112,7 @@ export function ListaClientes({ aoCriar }: { /** Só quem pode criar clientes o 
           ) : vista === "edificios" ? (
             <>
               {erros}
+              {faixa}
               {edificios.error || (empresaPorLer && deQuem.error) ? null : !edificios.data || empresaPorLer ? <Carregando /> : !casas.length ? <Vazio titulo="Nenhum edifício assim" texto="Procura pela morada ou pelo cliente, ou vê todos." acao={verTodos} /> : <TabelaEdificios linhas={casas.slice(de, de + porPagina)} nomeCliente={(id) => nomeCliente.get(id) ?? ""} contagem={contagem.data} />}
               <Paginas total={casas.length} pagina={pagina} porPagina={porPagina} aoMudar={virar} />
             </>
@@ -119,6 +124,7 @@ export function ListaClientes({ aoCriar }: { /** Só quem pode criar clientes o 
                 </div>
               ) : null}
               {erros}
+              {faixa}
               {lista.isLoading ? <Carregando texto="A ver o que está a decorrer…" /> : null}
               {empresaPorLer || arquivoPorLer ? ((empresaPorLer && deQuem.error) || (arquivoPorLer && arquivo.error) ? null : <Carregando />) : vistos.length === 0 ? <Vazio titulo="Nenhum cliente assim" texto="Procura por outro nome, ou vê todos." acao={verTodos} /> : modo === "tabela" ? (
                 <TabelaClientes linhas={vistos.slice(de, de + porPagina).map((c) => ({ c, edificios: porCliente.get(c.id) ?? [], r: resumos?.get(c.id), arquivo: arquivo.data?.get(c.id), empresas: (deQuem.data?.get(c.id) ?? []).map((x) => [nomeEmpresa.get(x.empresa_id) ?? "Outra empresa", x.codigo].filter(Boolean).join(" ")) }))}

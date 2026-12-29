@@ -34,6 +34,8 @@ export const ROTAS_COM_MODULO: readonly { prefixo: string; modulo: string; label
   { prefixo: "/edificios", modulo: "bmg_edificios", labelKey: "sidebar.edificios" },
   // BMLar Beta: a ficha /bmg/edificios/:id abre também pelo CRM da BMG Services (bmg_crm), não só pelos «Edifícios onde trabalham».
   { prefixo: "/bmg/edificios", modulo: "bmg_crm", labelKey: "sidebar.bmgClientes" },
+  // Os atalhos e endereços guardados do catálogo abrem na BMG Services: a rota encaminha-os para /bmg/servicos.
+  { prefixo: "/catalogo/servicos", modulo: "bmg_catalogo", labelKey: "sidebar.catalogoCustos" },
 ];
 
 const semPesquisa = (to: string): string => to.split("?")[0]!.split("#")[0]!;
