@@ -15,7 +15,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { SERVICOS, TIPO_NEGOCIO_DO_SERVICO, euros, type Servico } from "@/lib/bms/tipos";
 import { cn } from "@/lib/utils";
 import { ehDemonstracao } from "../clientes/regrasLista";
-import { fazerMapa } from "../gestao/mapaOrcamento";
+import { TAXAS_DA_CASA, fazerMapa } from "../gestao/mapaOrcamento";
 import { ASPETO_SERVICO, BotaoPrincipal, BotaoSecundario, CARTAO, Cabecalho, Carregando, Chip, ErroLeitura, MaisDetalhes, Pastilhas, TOM, Vazio, ordem } from "../pecas";
 import { dinheiro } from "../percurso/regrasPercurso";
 import { metros } from "../percurso/regrasLevantamento";
@@ -50,7 +50,7 @@ export function PaginaCatalogo() {
   const falha = casa.erro ?? inventario.error ?? ativos.error ?? clientes.error ?? edificios.error ?? negocios.error ?? tecnicos.error ?? empresas.error ?? forn.error;
   if (casa.aLer || !reais || !pessoas || !inventario.data || !negocios.data || !forn.data) return <div className="space-y-6"><Cabecalho titulo="Serviços" />{falha ? <ErroLeitura erro={falha} /> : <Carregando />}</div>;
 
-  const vePrecos = inventario.data.pode, veGestao = vePrecos && (isSystemAdmin || hasPermission("controlo_gestao.view")), { precos, porConfirmar } = precosDoCatalogo(casa.precos), produtos = inventario.data.produtos, f = forn.data;
+  const vePrecos = inventario.data.pode, veGestao = vePrecos && (isSystemAdmin || hasPermission("controlo_gestao.view")), { precos, porConfirmar, abaixo } = precosDoCatalogo(casa.precos, casa.guardados?.taxas), produtos = inventario.data.produtos, f = forn.data;
   const comServico = (s: Servico) => new Set([...f.servicos.filter((x) => x.estado === "aceite" && x.servico === s), ...f.tecnicos.filter((x) => x.estado === "aprovado" && x.servico === s)].map((x) => x.fornecedor_id ?? ""));
   const equipamentos = gruposDeAtivos(reais, "equipamento"), partes = SERVICOS.map(({ id: s, empresa }) => ({
     s, empresa, grupos: gruposDeAtivos(reais, TIPO_DO_SERVICO[s]), consumiveis: gruposDeConsumiveis(produtos, s), pessoas: pessoas.filter((p) => p.servico === s), fornecedores: fornecedoresDoServico(f.fornecedores, s, comServico(s)), leads: leadsDoServico(negocios.data!, s),
@@ -65,7 +65,7 @@ export function PaginaCatalogo() {
         <>
           {vePrecos && porConfirmar.length ? (
             <div role="status" className={cn("flex flex-col gap-3 rounded-[1.75rem] p-5 sm:flex-row sm:items-center", TOM.aviso)}>
-              <p className="min-w-0 flex-1 font-semibold">{porConfirmar.length === SERVICOS.length ? "O custo por hora ainda é o do método da casa." : `O custo por hora de ${porConfirmar.map((s) => NOME[s].toLowerCase()).join(" e ")} ainda é o do método da casa.`} Confirma-o para os orçamentos começarem por ele.</p>
+              <p className="min-w-0 flex-1 font-semibold">O custo por hora ainda não foi confirmado.{abaixo.map((s) => ` ${NOME[s]}: ${euros(precos.taxas[s]!)} é a média das fichas, o método da casa diz ${euros(TAXAS_DA_CASA[s])}.`).join("")}</p>
               <BotaoSecundario type="button" onClick={() => setAcertar(true)}>Confirmar</BotaoSecundario>
             </div>
           ) : null}

@@ -20,9 +20,13 @@ describe("os serviços são os da ficha da lead", () => {
 
 describe("os preços", () => {
   it("onde falta o custo por hora entra o da casa, e diz-se qual", () => {
-    const r = precosDoCatalogo({ taxas: { limpeza: 11 }, ritmo: 250, margem: 30 });
+    const r = precosDoCatalogo({ taxas: { limpeza: 11 }, ritmo: 250, margem: 30 }, { limpeza: 11 });
     expect(r.precos.taxas).toEqual({ ...TAXAS_DA_CASA, limpeza: 11 }); expect(r.porConfirmar).toEqual(["manutencao", "concierge"]);
-    expect(precosDoCatalogo(P).porConfirmar).toEqual([]);
+    expect(precosDoCatalogo(P, P.taxas).porConfirmar).toEqual([]);
+  });
+  it("a média das fichas abaixo do método da casa avisa; um valor gravado pela casa não", () => {
+    const p = { taxas: { limpeza: 7.16, manutencao: 16.82 }, ritmo: 250, margem: 30 };
+    expect(precosDoCatalogo(p).abaixo).toEqual(["limpeza"]); expect(precosDoCatalogo(p, { limpeza: 7.16 }).abaixo).toEqual([]);
   });
   it("a tabela de cada serviço sai das contas do orçamento, sempre acima do custo", () => {
     for (const { id } of SERVICOS) { const t = tabelaDePrecos(id, P); expect(t.length).toBeGreaterThan(2); for (const l of t) { expect(l.custo).toBeGreaterThan(0); expect(l.preco).toBeGreaterThan(l.custo); } }

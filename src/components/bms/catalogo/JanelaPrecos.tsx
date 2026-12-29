@@ -1,10 +1,11 @@
 // Os preços da casa: quanto custa uma hora em cada serviço, quantos metros se limpam numa hora e a margem de partida. São os mesmos com que o
 // orçamento de uma lead começa.
 import { useState } from "react";
-import { SERVICOS } from "@/lib/bms/tipos";
+import { SERVICOS, euros } from "@/lib/bms/tipos";
 import { useGravarModelos } from "@/hooks/bms/useOrcamentoBms";
 import { cn } from "@/lib/utils";
 import { JanelaForm } from "../contratos/JanelaForm";
+import { TAXAS_DA_CASA } from "../gestao/mapaOrcamento";
 import { ASPETO_SERVICO, TOM } from "../pecas";
 import type { Precos } from "../percurso/orcamento/contas";
 import { BarraMargem, Numero } from "../percurso/orcamento/pecasOrcamento";
@@ -26,7 +27,7 @@ export function JanelaPrecos({ precos, fechar }: { precos: Precos; fechar: () =>
           return (
             <div key={s.id} className="flex items-center gap-3">
               <span aria-hidden="true" className={cn("grid h-11 w-11 shrink-0 place-items-center rounded-full", TOM[tom])}><Icone className="h-5 w-5" /></span>
-              <span className="min-w-0 flex-1 font-semibold">{s.nome}</span>
+              <span className="min-w-0 flex-1 font-semibold">{s.nome}<span className="block text-sm font-normal text-muted-foreground">Método da casa: {euros(TAXAS_DA_CASA[s.id])}</span></span>
               <Numero rotulo={rotulo} sufixo="€" max={1000} valor={f.taxas[s.id]} aoMudar={(n) => setF((x) => ({ ...x, taxas: { ...x.taxas, [s.id]: n } }))} />
             </div>
           );

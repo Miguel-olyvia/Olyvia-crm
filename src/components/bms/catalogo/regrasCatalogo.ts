@@ -17,10 +17,11 @@ export const PERGUNTA_DA_LEAD: Record<Servico, { titulo: string; itens: readonly
 export const TIPO_DO_SERVICO: Record<Servico, TipoAtivo> = { limpeza: "espaco", manutencao: "equipamento", concierge: "posto" };
 
 // ---------------------------------------------------------------------------------------------------------------- os preços
-/** Os custos por hora que se usam: os da equipa e, onde faltam, os do método da casa. `porConfirmar` diz quais são estes. */
-export function precosDoCatalogo(p: Precos): { precos: Precos; porConfirmar: Servico[] } {
-  const porConfirmar = SERVICOS.map((s) => s.id).filter((s) => !p.taxas[s]);
-  return { precos: { ...p, taxas: { ...TAXAS_DA_CASA, ...Object.fromEntries(Object.entries(p.taxas).filter(([, v]) => v)) } }, porConfirmar };
+/** Os custos por hora que se usam: os que a casa gravou, a média das fichas dos técnicos e, onde faltam, os do método da casa. `porConfirmar` diz
+ *  quais ainda ninguém gravou; `abaixo`, desses, os que ficam abaixo do método da casa e fariam orçamentos baratos de mais. */
+export function precosDoCatalogo(p: Precos, guardadas: Partial<Record<Servico, number>> = {}): { precos: Precos; porConfirmar: Servico[]; abaixo: Servico[] } {
+  const porConfirmar = SERVICOS.map((s) => s.id).filter((s) => !guardadas[s]), abaixo = porConfirmar.filter((s) => (p.taxas[s] || Infinity) < TAXAS_DA_CASA[s]);
+  return { precos: { ...p, taxas: { ...TAXAS_DA_CASA, ...Object.fromEntries(Object.entries(p.taxas).filter(([, v]) => v)) } }, porConfirmar, abaixo };
 }
 
 export interface LinhaPreco { nome: string; detalhe: string; /** Por mês. */ custo: number; preco: number; margem: number | null }
