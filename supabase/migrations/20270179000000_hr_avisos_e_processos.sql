@@ -71,6 +71,8 @@ CREATE TABLE public.hr_avisos (
   mensagem        text NOT NULL,
   link            text,
   prioridade      text NOT NULL DEFAULT 'medium' CHECK (prioridade IN ('low', 'medium', 'high')),
+  -- A resposta a um pedido, para a própria pessoa: não entra na lista do RH.
+  para_pessoa     boolean NOT NULL DEFAULT false,
   estado          text NOT NULL DEFAULT 'aberto' CHECK (estado IN ('aberto', 'tratado', 'resolvido')),
   nota            text CHECK (length(nota) <= 2000),
   tratado_por     uuid,
@@ -332,7 +334,7 @@ LANGUAGE sql IMMUTABLE SET search_path TO '' AS $f$
               WHEN p_tipo IN ('documento', 'residencia') THEN 'hr.pessoas.documentos.view' ELSE 'hr.pessoas.vinculos.edit' END
 $f$;
 CREATE POLICY hr_avisos_ler ON public.hr_avisos FOR SELECT TO authenticated
-  USING ((SELECT public.has_anew_permission_in_org((SELECT auth.uid()), 'hr.pessoas.vinculos.edit', organization_id))
+  USING (NOT para_pessoa AND (SELECT public.has_anew_permission_in_org((SELECT auth.uid()), 'hr.pessoas.vinculos.edit', organization_id))
      AND (SELECT public.has_anew_permission_in_org((SELECT auth.uid()), public.hr_aviso_permissao(tipo), organization_id)));
 CREATE POLICY pessoas_saidas_ler ON public.pessoas_saidas FOR SELECT TO authenticated
   USING ((SELECT public.has_anew_permission_in_org((SELECT auth.uid()), 'hr.pessoas.vinculos.edit', organization_id)));
@@ -705,6 +707,20 @@ $b$     AND pe.estado = 'atribuido'
 
 -- ------------------------------------------------------------------------------------------------------------------ avisos
 -- O que devia estar na lista hoje. Quem decide se é novo, se mudou ou se já se resolveu é hr_avisos_atualizar.
+-- Os pedidos de ausência por decidir. O motivo não se diz: pode ser de saúde.
+CREATE FUNCTION public.hr_pedidos_por_decidir(p_org uuid)
+RETURNS TABLE (pedido_id uuid, chave text, tipo text, pessoa_id uuid, data_limite date, titulo text, mensagem text, link text, prioridade text)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO '' AS $f$
+  SELECT a.id, 'pedido:' || a.id, 'pedido', a.pessoa_id, least(a.created_at::date + 5, greatest(a.data_inicio, a.created_at::date)),
+         btrim(p.primeiro_nome || ' ' || p.apelido) || ': pedido de ' || CASE WHEN t.codigo = 'FERIAS' THEN 'férias' ELSE 'ausência' END || ' por decidir',
+         CASE WHEN a.data_fim = a.data_inicio THEN 'Dia ' || to_char(a.data_inicio, 'DD/MM/YYYY') ELSE 'De ' || to_char(a.data_inicio, 'DD/MM/YYYY') || ' a ' || to_char(a.data_fim, 'DD/MM/YYYY') END
+           || CASE WHEN a.estado = 'pendente_chefia' THEN '. Falta a resposta do responsável.' ELSE '. Falta a resposta do RH.' END,
+         '/rh-exemplo/assiduidade-e-ausencias?dominio=ausencias&tab=aprovacoes', 'high'
+    FROM public.pessoas_ausencias_pedidos a JOIN public.hr_ausencias_tipos t ON t.id = a.tipo_id
+    JOIN public.pessoas p ON p.id = a.pessoa_id AND p.organization_id = a.organization_id AND p.deleted_at IS NULL
+   WHERE a.organization_id = p_org AND a.estado IN ('pendente_chefia', 'pendente_rh')
+$f$;
+
 CREATE FUNCTION public.hr_avisos_candidatos(p_org uuid, p_hoje date)
 RETURNS TABLE (chave text, tipo text, pessoa_id uuid, data_limite date, titulo text, mensagem text, link text, prioridade text)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO '' AS $f$
@@ -866,6 +882,14 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO '' AS $f$
     SELECT 'cont_saida:' || s.id, 'contabilidade', p.id, s.created_at::date + 1, btrim(p.primeiro_nome || ' ' || p.apelido) || ': comunicar a saída à contabilidade', 'Último dia: ' || to_char(s.data_fim, 'DD/MM/YYYY') || '. Diga o motivo, a iniciativa e o aviso prévio.',
            '/rh-exemplo/pessoas/' || p.id::text || '?aba=processos', 'high'
       FROM public.pessoas_saidas s JOIN public.pessoas p ON p.id = s.pessoa_id AND p.deleted_at IS NULL WHERE s.organization_id = p_org AND s.anulada_em IS NULL AND s.created_at::date >= p_hoje - 60
+    -- pedidos por decidir
+    UNION ALL
+    SELECT d.chave, d.tipo, d.pessoa_id, d.data_limite, d.titulo, d.mensagem, d.link, d.prioridade FROM public.hr_pedidos_por_decidir(p_org) d
+    UNION ALL
+    SELECT 'horas_extra:' || to_char(p_hoje, 'YYYY-MM'), 'pedido', NULL, x.primeiro + 5, CASE WHEN x.n = 1 THEN '1 registo de horas extra por decidir' ELSE x.n || ' registos de horas extra por decidir' END,
+           'Enquanto não se decidem, não entram no pagamento.', '/rh-exemplo/assiduidade-e-ausencias?dominio=assiduidade', 'medium'
+      FROM (SELECT count(*) AS n, min(h.created_at)::date AS primeiro FROM public.pessoas_horas_extra h JOIN gente g ON g.id = h.pessoa_id
+             WHERE h.organization_id = p_org AND h.estado = 'pendente' AND h.data >= p_hoje - 90) x WHERE x.n > 0
     -- todos os meses
     UNION ALL
     SELECT 'mapa:' || to_char(p_hoje, 'YYYY-MM'), 'contabilidade', NULL, date_trunc('month', p_hoje)::date + c.mapa_dia - 1, 'Enviar o mapa do mês à contabilidade', 'Tem de seguir até ao dia ' || c.mapa_dia || '. Está em Processamento salarial, separador «Contabilidade».',
@@ -901,6 +925,31 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO '' AS $f$
    WHERE c.ativo AND t.tipo <> ALL (c.avisos_desligados)
 $f$;
 
+-- O sino de quem trata do RH. No período experimental e nos pedidos, também o do responsável direto.
+CREATE FUNCTION public.hr_aviso_notificar(p_id uuid) RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path TO '' AS $f$
+DECLARE r public.hr_avisos; u record;
+BEGIN
+  SELECT * INTO r FROM public.hr_avisos a WHERE a.id = p_id;
+  IF r.id IS NULL THEN RETURN; END IF;
+  FOR u IN SELECT rh.auth_user_id AS uid, true AS rh FROM public.hr_contratos_utilizadores_rh(r.organization_id) rh
+            WHERE NOT r.para_pessoa AND public.has_anew_permission_in_org(rh.auth_user_id, public.hr_aviso_permissao(r.tipo), r.organization_id)
+           UNION
+           SELECT x.uid, false FROM (SELECT public.hr_contratos_responsavel_user(r.pessoa_id, r.organization_id) AS uid) x
+            WHERE r.tipo IN ('experimental', 'pedido') AND x.uid IS NOT NULL AND x.uid NOT IN (SELECT rh.auth_user_id FROM public.hr_contratos_utilizadores_rh(r.organization_id) rh)
+           UNION
+           SELECT au.auth_user_id, true FROM public.pessoas_contas pc JOIN public.anew_users au ON au.id = pc.anew_user_id
+            WHERE r.para_pessoa AND pc.pessoa_id = r.pessoa_id AND pc.organization_id = r.organization_id AND pc.estado = 'activa' AND au.auth_user_id IS NOT NULL
+  LOOP
+    UPDATE public.notifications n SET is_resolved = true, resolved_at = now(), resolved_reason = 'substituido'
+     WHERE n.type = 'hr_aviso' AND n.entity_id = r.id AND n.user_id = u.uid AND n.is_resolved = false;
+    INSERT INTO public.notifications (user_id, type, title, message, link, data, organization_id, entity_type, entity_id, priority, kind)
+    VALUES (u.uid, 'hr_aviso', r.titulo, r.mensagem, CASE WHEN u.rh OR r.tipo = 'pedido' THEN r.link END, jsonb_build_object('tipo', r.tipo, 'data_limite', r.data_limite),
+            r.organization_id, 'hr_aviso', r.id, r.prioridade, 'alert');
+  END LOOP;
+  UPDATE public.hr_avisos SET notificado_em = now() WHERE id = r.id;
+END $f$;
+
 CREATE FUNCTION public.hr_avisos_atualizar(p_org uuid, p_hoje date) RETURNS integer
 LANGUAGE plpgsql SECURITY DEFINER SET search_path TO '' AS $f$
 DECLARE r record; u record; v_n integer := 0; v_p uuid;
@@ -934,24 +983,12 @@ BEGIN
 
   WITH fechados AS (
     UPDATE public.hr_avisos a SET estado = 'resolvido'
-     WHERE a.organization_id = p_org AND a.estado = 'aberto' AND NOT EXISTS (SELECT 1 FROM pg_temp.hr_avisos_hoje h WHERE h.chave = a.chave) RETURNING a.id)
+     WHERE a.organization_id = p_org AND a.estado = 'aberto' AND NOT a.para_pessoa AND NOT EXISTS (SELECT 1 FROM pg_temp.hr_avisos_hoje h WHERE h.chave = a.chave) RETURNING a.id)
   UPDATE public.notifications n SET is_resolved = true, resolved_at = now(), resolved_reason = 'resolvido' FROM fechados f
    WHERE n.type = 'hr_aviso' AND n.entity_id = f.id AND n.is_resolved = false;
 
-  -- O sino de quem trata do RH; no período experimental, também o do responsável direto.
-  FOR r IN SELECT * FROM public.hr_avisos a WHERE a.organization_id = p_org AND a.estado = 'aberto' AND a.notificado_em IS NULL LOOP
-    FOR u IN SELECT rh.auth_user_id AS uid, true AS rh FROM public.hr_contratos_utilizadores_rh(p_org) rh
-              WHERE public.has_anew_permission_in_org(rh.auth_user_id, public.hr_aviso_permissao(r.tipo), p_org)
-             UNION
-             SELECT x.uid, false FROM (SELECT public.hr_contratos_responsavel_user(r.pessoa_id, p_org) AS uid) x
-              WHERE r.tipo = 'experimental' AND x.uid IS NOT NULL AND x.uid NOT IN (SELECT rh.auth_user_id FROM public.hr_contratos_utilizadores_rh(p_org) rh)
-    LOOP
-      UPDATE public.notifications n SET is_resolved = true, resolved_at = now(), resolved_reason = 'substituido'
-       WHERE n.type = 'hr_aviso' AND n.entity_id = r.id AND n.user_id = u.uid AND n.is_resolved = false;
-      INSERT INTO public.notifications (user_id, type, title, message, link, data, organization_id, entity_type, entity_id, priority, kind)
-      VALUES (u.uid, 'hr_aviso', r.titulo, r.mensagem, CASE WHEN u.rh THEN r.link END, jsonb_build_object('tipo', r.tipo, 'data_limite', r.data_limite), p_org, 'hr_aviso', r.id, r.prioridade, 'alert');
-    END LOOP;
-    UPDATE public.hr_avisos SET notificado_em = now() WHERE id = r.id;
+  FOR r IN SELECT a.id FROM public.hr_avisos a WHERE a.organization_id = p_org AND a.estado = 'aberto' AND a.notificado_em IS NULL AND NOT a.para_pessoa LOOP
+    PERFORM public.hr_aviso_notificar(r.id);
     v_n := v_n + 1;
   END LOOP;
   RETURN v_n;
@@ -1023,7 +1060,7 @@ CREATE FUNCTION public.hr_avisos_email_lote() RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO '' AS $f$
   WITH hoje AS (SELECT (now() AT TIME ZONE 'Europe/Lisbon')::date AS d),
   por_enviar AS (
-    SELECT a.id, a.organization_id, a.tipo, a.data_limite, a.prioridade, c.smtp_organization_id, coalesce(c.smtp_organization_id, c.organization_id) AS grupo, o.name AS empresa,
+    SELECT a.id, a.organization_id, a.pessoa_id, a.para_pessoa, a.tipo, a.data_limite, a.prioridade, c.smtp_organization_id, coalesce(c.smtp_organization_id, c.organization_id) AS grupo, o.name AS empresa,
            a.email_em IS NOT NULL AS lembrete, x.reservado,
            CASE WHEN NOT x.reservado THEN a.titulo WHEN a.tipo IN ('documento', 'residencia') THEN 'Documentos de uma pessoa' ELSE 'Medicina do trabalho, baixas ou acidentes' END AS titulo,
            CASE WHEN x.reservado THEN 'Veja na Olyvia de quem é e o que fazer.' ELSE a.mensagem END AS mensagem,
@@ -1031,16 +1068,28 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO '' AS $f$
       FROM public.hr_avisos a JOIN public.hr_rh_config c ON c.organization_id = a.organization_id AND c.ativo AND c.emails_ativos
       JOIN public.anew_organizations o ON o.id = a.organization_id CROSS JOIN hoje
       CROSS JOIN LATERAL (SELECT a.pessoa_id IS NOT NULL AND public.hr_aviso_permissao(a.tipo) <> 'hr.pessoas.vinculos.edit' AS reservado) x
-     WHERE a.estado = 'aberto' AND (a.email_em IS NULL OR (a.lembrete_em IS NULL AND a.data_limite <= hoje.d + 2 AND a.email_em < now() - interval '2 days'))),
+     WHERE a.estado = 'aberto' AND CASE WHEN a.para_pessoa THEN a.email_em IS NULL AND a.created_at > now() - interval '7 days'
+           ELSE a.email_em IS NULL OR (a.lembrete_em IS NULL AND a.data_limite <= hoje.d + 2 AND a.email_em < now() - interval '2 days') END),
+  rh AS (SELECT e.organization_id, d.email FROM (SELECT DISTINCT p.organization_id FROM por_enviar p) e CROSS JOIN LATERAL public.hr_avisos_destinos(e.organization_id) d),
+  -- Quem recebe cada aviso: o RH, o responsável da pessoa (nos pedidos e no período experimental) ou a própria pessoa (a resposta ao pedido).
+  quem AS (
+    SELECT p.id, rh.email, false AS so_responsavel FROM por_enviar p JOIN rh ON rh.organization_id = p.organization_id WHERE NOT p.para_pessoa
+    UNION ALL
+    SELECT p.id, lower(btrim(au.email)), true FROM por_enviar p JOIN public.anew_users au ON au.auth_user_id = public.hr_contratos_responsavel_user(p.pessoa_id, p.organization_id) AND au.deleted_at IS NULL
+     WHERE NOT p.para_pessoa AND p.tipo IN ('experimental', 'pedido') AND NOT EXISTS (SELECT 1 FROM rh WHERE rh.organization_id = p.organization_id AND rh.email = lower(btrim(au.email)))
+    UNION ALL
+    SELECT p.id, lower(btrim(au.email)), false FROM por_enviar p JOIN public.pessoas_contas pc ON pc.pessoa_id = p.pessoa_id AND pc.organization_id = p.organization_id AND pc.estado = 'activa'
+      JOIN public.anew_users au ON au.id = pc.anew_user_id AND au.deleted_at IS NULL WHERE p.para_pessoa),
   empresas AS (
-    SELECT p.organization_id, p.grupo, p.empresa, p.smtp_organization_id,
-           jsonb_agg(jsonb_build_object('id', p.id, 'tipo', p.tipo, 'titulo', p.titulo, 'mensagem', p.mensagem, 'data_limite', p.data_limite, 'link', p.link, 'prioridade', p.prioridade, 'lembrete', p.lembrete)
+    SELECT q.email, p.para_pessoa, p.organization_id, p.grupo, p.empresa, p.smtp_organization_id,
+           jsonb_agg(jsonb_build_object('id', p.id, 'tipo', p.tipo, 'titulo', p.titulo, 'mensagem', p.mensagem, 'data_limite', p.data_limite,
+                     'link', CASE WHEN q.so_responsavel AND p.tipo <> 'pedido' THEN NULL ELSE p.link END, 'prioridade', p.prioridade, 'lembrete', p.lembrete)
                      ORDER BY p.data_limite NULLS LAST, p.titulo) AS avisos
-      FROM por_enviar p GROUP BY p.organization_id, p.grupo, p.empresa, p.smtp_organization_id)
-  SELECT coalesce(jsonb_agg(jsonb_build_object('email', g.email, 'empresas', g.empresas) ORDER BY g.email, g.grupo), '[]'::jsonb) FROM (
-    SELECT d.email, e.grupo, jsonb_agg(jsonb_build_object('id', e.organization_id, 'nome', e.empresa, 'smtp', e.smtp_organization_id, 'avisos', e.avisos) ORDER BY e.empresa) AS empresas
-      FROM empresas e CROSS JOIN LATERAL public.hr_avisos_destinos(e.organization_id) d
-     GROUP BY d.email, e.grupo) g
+      FROM por_enviar p JOIN quem q ON q.id = p.id WHERE q.email ~* '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$'
+     GROUP BY q.email, p.para_pessoa, p.organization_id, p.grupo, p.empresa, p.smtp_organization_id)
+  SELECT coalesce(jsonb_agg(jsonb_build_object('email', g.email, 'pessoal', g.para_pessoa, 'empresas', g.empresas) ORDER BY g.email, g.para_pessoa, g.grupo), '[]'::jsonb) FROM (
+    SELECT e.email, e.para_pessoa, e.grupo, jsonb_agg(jsonb_build_object('id', e.organization_id, 'nome', e.empresa, 'smtp', e.smtp_organization_id, 'avisos', e.avisos) ORDER BY e.empresa) AS empresas
+      FROM empresas e GROUP BY e.email, e.para_pessoa, e.grupo) g
 $f$;
 
 CREATE FUNCTION public.hr_avisos_email_marcar(p_ids uuid[], p_erro text DEFAULT NULL) RETURNS void
@@ -1048,7 +1097,8 @@ LANGUAGE sql SECURITY DEFINER SET search_path TO '' AS $f$
   UPDATE public.hr_avisos SET
     lembrete_em = CASE WHEN p_erro IS NULL AND email_em IS NOT NULL THEN now() ELSE lembrete_em END,
     email_em    = CASE WHEN p_erro IS NULL AND email_em IS NULL THEN now() ELSE email_em END,
-    email_erro  = left(p_erro, 300)
+    email_erro  = left(p_erro, 300),
+    estado      = CASE WHEN p_erro IS NULL AND para_pessoa THEN 'resolvido' ELSE estado END
    WHERE id = ANY (p_ids)
 $f$;
 
@@ -1058,7 +1108,7 @@ DECLARE v_url text; v_chave text;
 BEGIN
   -- O que não tem como seguir fica escrito no próprio aviso: vê-se em «Avisos e prazos».
   UPDATE public.hr_avisos a SET email_erro = 'Ninguém para receber. Escreva os emails em «Configurar».' FROM public.hr_rh_config c
-   WHERE c.organization_id = a.organization_id AND c.ativo AND c.emails_ativos AND a.estado = 'aberto' AND a.email_em IS NULL
+   WHERE c.organization_id = a.organization_id AND c.ativo AND c.emails_ativos AND a.estado = 'aberto' AND a.email_em IS NULL AND NOT a.para_pessoa
      AND NOT EXISTS (SELECT 1 FROM public.hr_avisos_destinos(c.organization_id));
   SELECT s.decrypted_secret INTO v_url FROM vault.decrypted_secrets s WHERE s.name = 'erp_funcoes_url' LIMIT 1;
   SELECT s.decrypted_secret INTO v_chave FROM vault.decrypted_secrets s WHERE s.name = 'agentes_segredo' LIMIT 1;
@@ -1113,6 +1163,40 @@ END $f$;
 CREATE TRIGGER trg_pessoas_eliminada_fechar_pedidos AFTER UPDATE OF deleted_at ON public.pessoas
   FOR EACH ROW WHEN (OLD.deleted_at IS NULL AND NEW.deleted_at IS NOT NULL) EXECUTE FUNCTION public.hr_pessoa_eliminada_fechar_pedidos();
 
+-- ------------------------------------------------------------------------------------------------- pedidos de ausência: avisar na hora
+-- Um pedido novo avisa logo quem decide; a resposta avisa a pessoa. O email segue na volta da manhã. Se o aviso falhar, o pedido grava na mesma.
+CREATE FUNCTION public.hr_pedido_ausencia_avisar() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path TO '' AS $f$
+DECLARE v_cfg public.hr_rh_config; v_id uuid; v_o_que text;
+BEGIN
+  SELECT * INTO v_cfg FROM public.hr_rh_config c WHERE c.organization_id = NEW.organization_id AND c.ativo;
+  IF v_cfg.organization_id IS NULL THEN RETURN NULL; END IF;
+  IF NEW.estado IN ('pendente_chefia', 'pendente_rh') THEN
+    IF 'pedido' = ANY (v_cfg.avisos_desligados) THEN RETURN NULL; END IF;
+    INSERT INTO public.hr_avisos AS a (organization_id, pessoa_id, chave, tipo, data_limite, titulo, mensagem, link, prioridade)
+    SELECT NEW.organization_id, d.pessoa_id, d.chave, d.tipo, d.data_limite, d.titulo, d.mensagem, d.link, d.prioridade FROM public.hr_pedidos_por_decidir(NEW.organization_id) d WHERE d.pedido_id = NEW.id
+    ON CONFLICT (organization_id, chave) DO UPDATE SET mensagem = EXCLUDED.mensagem, estado = 'aberto' RETURNING a.id INTO v_id;
+    IF v_id IS NOT NULL THEN PERFORM public.hr_aviso_notificar(v_id); END IF;
+    RETURN NULL;
+  END IF;
+  WITH f AS (UPDATE public.hr_avisos a SET estado = 'resolvido' WHERE a.organization_id = NEW.organization_id AND a.chave = 'pedido:' || NEW.id AND a.estado = 'aberto' RETURNING a.id)
+  UPDATE public.notifications n SET is_resolved = true, resolved_at = now(), resolved_reason = 'resolvido' FROM f WHERE n.type = 'hr_aviso' AND n.entity_id = f.id AND n.is_resolved = false;
+  IF TG_OP = 'UPDATE' AND OLD.estado IN ('pendente_chefia', 'pendente_rh') AND NEW.estado IN ('aprovado', 'recusado') AND NOT ('decisao' = ANY (v_cfg.avisos_desligados)) THEN
+    SELECT CASE WHEN t.codigo = 'FERIAS' THEN 'férias' ELSE 'ausência' END INTO v_o_que FROM public.hr_ausencias_tipos t WHERE t.id = NEW.tipo_id;
+    INSERT INTO public.hr_avisos (organization_id, pessoa_id, chave, tipo, titulo, mensagem, link, para_pessoa)
+    VALUES (NEW.organization_id, NEW.pessoa_id, 'decisao:' || NEW.id || ':' || NEW.estado, 'decisao', 'O seu pedido de ' || v_o_que || ' foi ' || NEW.estado,
+            CASE WHEN NEW.data_fim = NEW.data_inicio THEN 'Dia ' || to_char(NEW.data_inicio, 'DD/MM/YYYY') ELSE 'De ' || to_char(NEW.data_inicio, 'DD/MM/YYYY') || ' a ' || to_char(NEW.data_fim, 'DD/MM/YYYY') END || '.', NULL, true)
+    ON CONFLICT DO NOTHING RETURNING id INTO v_id;
+    IF v_id IS NOT NULL THEN PERFORM public.hr_aviso_notificar(v_id); END IF;
+  END IF;
+  RETURN NULL;
+EXCEPTION WHEN OTHERS THEN
+  PERFORM public.hr_rh_anotar_erro(NEW.organization_id, 'Aviso do pedido', NEW.pessoa_id, SQLSTATE, SQLERRM);
+  RETURN NULL;
+END $f$;
+CREATE TRIGGER trg_pessoas_ausencias_pedidos_avisar AFTER INSERT OR UPDATE OF estado ON public.pessoas_ausencias_pedidos
+  FOR EACH ROW EXECUTE FUNCTION public.hr_pedido_ausencia_avisar();
+
 -- ------------------------------------------------------------------------------------------------------------- quem pode o quê
 DO $q$
 DECLARE f record;
@@ -1120,7 +1204,8 @@ BEGIN
   FOR f IN SELECT p.oid::regprocedure AS s, p.proname FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND p.proname IN (
       'hr_processos_permissao', 'hr_processos_ficheiro_permitido', 'hr_tarefas_base', 'hr_processo_criar_tarefas', 'hr_admissao_preparar', 'rpc_hr_admissao_preparar',
       'hr_ferias_automaticas', 'rpc_hr_saida_registar', 'rpc_hr_saida_anular', 'hr_saidas_processar', 'hr_saida_fechar', 'hr_conta_protegida', 'hr_rh_anotar_erro', 'hr_aviso_permissao', 'hr_avisos_destinos', 'hr_avisos_candidatos', 'hr_avisos_atualizar', 'rpc_hr_aviso_tratar',
-      'rpc_hr_avisos_atualizar', 'hr_rh_rotina_diaria', 'hr_avisos_email_lote', 'hr_avisos_email_marcar', 'fn_hr_avisos_email_agendado', 'rpc_hr_hora_extra_por_folga', 'hr_pessoa_eliminada_fechar_pedidos')
+      'rpc_hr_avisos_atualizar', 'hr_rh_rotina_diaria', 'hr_avisos_email_lote', 'hr_avisos_email_marcar', 'fn_hr_avisos_email_agendado', 'rpc_hr_hora_extra_por_folga', 'hr_pessoa_eliminada_fechar_pedidos',
+      'hr_aviso_notificar', 'hr_pedidos_por_decidir', 'hr_pedido_ausencia_avisar')
   LOOP
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC, anon, authenticated', f.s);
     IF f.proname LIKE 'rpc\_%' OR f.proname IN ('hr_processos_permissao', 'hr_processos_ficheiro_permitido', 'hr_tarefas_base', 'hr_aviso_permissao') THEN EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO authenticated', f.s); END IF;

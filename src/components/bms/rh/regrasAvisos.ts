@@ -19,6 +19,8 @@ export interface AvisoRh {
 }
 
 export const TIPOS_AVISO: readonly { id: string; nome: string; texto: string }[] = [
+  { id: "pedido", nome: "Pedidos por decidir", texto: "Férias, ausências e horas extra" },
+  { id: "decisao", nome: "Resposta aos pedidos", texto: "Avisa a pessoa quando se aprova ou recusa" },
   { id: "contrato", nome: "Contratos", texto: "Fim do contrato, renovação e motivo do termo" },
   { id: "experimental", nome: "Período experimental", texto: "A meio e antes do fim" },
   { id: "contabilidade", nome: "Contabilidade", texto: "Entradas, saídas, salários e o mapa do mês" },

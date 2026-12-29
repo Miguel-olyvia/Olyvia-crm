@@ -8,7 +8,7 @@ import { useId, type ReactNode } from "react";
 import { Switch } from "@/components/ui/switch";
 import { useTranslation } from "@/hooks/useTranslation";
 import { useNova } from "./contextoNova";
-import type { SeccaoConvite } from "./ids";
+import { SECCOES_CONVITE, type SeccaoConvite } from "./ids";
 
 interface SeccaoNovaProps {
   titulo: string;
@@ -29,6 +29,22 @@ function PedirNoConvite({ seccao }: { seccao: SeccaoConvite }) {
         id={id} checked={ligado}
         className="h-[26px] w-[46px] transition-all duration-200 data-[state=checked]:bg-[image:var(--gradient-primary)] data-[state=checked]:shadow-[0_4px_12px_hsl(var(--primary)/0.3)] motion-reduce:transition-none"
         onCheckedChange={(v) => alterar("extra", { noConvite: { ...valores.extra.noConvite, [seccao]: v } })}
+      />
+    </label>
+  );
+}
+
+/** Um interruptor só para as secções todas: quem ainda não tem os dados não as adia uma a uma. */
+export function PedirTudoNoConvite() {
+  const { t } = useTranslation();
+  const { valores, alterar } = useNova();
+  const ligado = SECCOES_CONVITE.every((s) => valores.extra.noConvite[s] === true);
+  return (
+    <label htmlFor="rh-nova-convite-tudo" className="flex min-h-14 cursor-pointer items-center justify-between gap-4 rounded-2xl bg-muted/50 px-4 py-3">
+      <span className="min-w-0"><span className="block font-semibold">{t("rhNova.pedirTudo")}</span><span className="block text-sm text-muted-foreground">{t("rhNova.pedirTudo.nota")}</span></span>
+      <Switch
+        id="rh-nova-convite-tudo" checked={ligado} className="shrink-0"
+        onCheckedChange={(v) => alterar("extra", { noConvite: Object.fromEntries(SECCOES_CONVITE.map((s) => [s, v])) })}
       />
     </label>
   );

@@ -20,6 +20,14 @@ describe("email dos avisos do RH", () => {
     expect(html).toContain('href="https://x.pt/rh-exemplo/avisos"');
     expect(assunto).toBe("RH: 2 avisos novos");
   });
+  it("a resposta a um pedido vai para a própria pessoa, sem prazo nem botão do RH", () => {
+    const um = { ...lote("a@b.pt", [aviso("1", { tipo: "decisao", titulo: "O seu pedido de férias foi aprovado", mensagem: "Dia 04/01/2027.", data_limite: null, link: null })]), pessoal: true };
+    const { assunto, html, texto } = emailDosAvisos(um, "2027-01-02", "https://x.pt");
+    expect(assunto).toBe("O seu pedido de férias foi aprovado");
+    expect(html).toContain("Dia 04/01/2027.");
+    expect(html).not.toMatch(/Sem prazo|Ver na Olyvia|trata do RH/);
+    expect(texto).toBe("BM24\n- O seu pedido de férias foi aprovado. Dia 04/01/2027.");
+  });
   it("sem o endereço da aplicação, ou com um caminho estranho, não há ligações", () => {
     expect(emailDosAvisos(lote("a@b.pt", [aviso("1")]), "2027-01-05", null).html).not.toContain("href=");
     expect(emailDosAvisos(lote("a@b.pt", [aviso("1", { link: "//mau.pt" })]), "2027-01-05", "https://x.pt").html).not.toContain("mau.pt");

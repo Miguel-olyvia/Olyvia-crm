@@ -10,7 +10,8 @@ export interface AvisoDoEmail {
   lembrete: boolean;
 }
 export interface EmpresaDoEmail { id: string; nome: string; smtp: string | null; avisos: AvisoDoEmail[] }
-export interface LoteDoEmail { email: string; empresas: EmpresaDoEmail[] }
+/** `pessoal`: a resposta a um pedido, para a própria pessoa e não para quem trata do RH. */
+export interface LoteDoEmail { email: string; pessoal?: boolean; empresas: EmpresaDoEmail[] }
 
 const escapar = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] as string);
 const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
@@ -35,7 +36,8 @@ const ligacao = (site: string | null, caminho: string | null): string | null => 
 export function emailDosAvisos(lote: LoteDoEmail, hoje: string, site: string | null): { assunto: string; html: string; texto: string } {
   const total = lote.empresas.reduce((s, e) => s + e.avisos.length, 0);
   const urgentes = lote.empresas.reduce((s, e) => s + e.avisos.filter((a) => prazoPorExtenso(a.data_limite, hoje).urgente).length, 0);
-  const assunto = urgentes > 0
+  const pessoal = lote.pessoal === true;
+  const assunto = pessoal ? (total === 1 ? lote.empresas.flatMap((e) => e.avisos)[0].titulo : `RH: ${total} respostas aos seus pedidos`) : urgentes > 0
     ? `RH: ${urgentes === 1 ? "1 prazo a acabar" : `${urgentes} prazos a acabar`}${total > urgentes ? ` e mais ${total - urgentes}` : ""}`
     : `RH: ${total === 1 ? "1 aviso novo" : `${total} avisos novos`}`;
 
@@ -46,21 +48,21 @@ export function emailDosAvisos(lote: LoteDoEmail, hoje: string, site: string | n
     return `<tr><td style="padding:14px 18px;background:#ffffff;border-radius:16px">
 <div style="font-size:16px;font-weight:700;color:#14213d">${titulo}</div>
 ${SO_TITULO.has(a.tipo) ? "" : `<div style="font-size:14px;line-height:21px;color:#55607a;padding-top:4px">${escapar(a.mensagem)}</div>`}
-<div style="font-size:13px;font-weight:700;padding-top:6px;color:${prazo.urgente ? "#b3261e" : "#2457d6"}">${escapar(prazo.texto)}${a.lembrete ? " (lembrete)" : ""}</div>
+${pessoal ? "" : `<div style="font-size:13px;font-weight:700;padding-top:6px;color:${prazo.urgente ? "#b3261e" : "#2457d6"}">${escapar(prazo.texto)}${a.lembrete ? " (lembrete)" : ""}</div>`}
 </td></tr><tr><td style="height:10px;line-height:10px;font-size:0">&nbsp;</td></tr>`;
   };
-  const botao = ligacao(site, "/rh-exemplo/avisos");
+  const botao = pessoal ? null : ligacao(site, "/rh-exemplo/avisos");
   const html = `<!doctype html><html lang="pt"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${escapar(assunto)}</title></head>
 <body style="margin:0;padding:0;background:#eef2fb;font-family:Segoe UI,Helvetica,Arial,sans-serif">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eef2fb"><tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px">
-<tr><td style="padding:0 6px 16px;font-size:24px;font-weight:700;color:#14213d">Avisos do RH</td></tr>
+<tr><td style="padding:0 6px 16px;font-size:24px;font-weight:700;color:#14213d">${pessoal ? "Resposta do RH" : "Avisos do RH"}</td></tr>
 ${lote.empresas.map((e) => `<tr><td style="padding:8px 6px 10px;font-size:14px;font-weight:700;color:#55607a">${escapar(e.nome)}</td></tr>${e.avisos.map(cartao).join("")}`).join("")}
 ${botao ? `<tr><td style="padding:10px 6px"><a href="${escapar(botao)}" style="display:inline-block;background:#2457d6;color:#ffffff;font-size:15px;font-weight:700;text-decoration:none;padding:13px 26px;border-radius:999px">Ver na Olyvia</a></td></tr>` : ""}
-<tr><td style="padding:14px 6px;font-size:12px;line-height:18px;color:#66708a">Recebe este email porque trata do RH. Escolhe-se quem o recebe em «Avisos e prazos», no botão «Configurar».</td></tr>
+<tr><td style="padding:14px 6px;font-size:12px;line-height:18px;color:#66708a">${pessoal ? "Recebe este email porque fez um pedido ao RH na Olyvia." : "Recebe este email porque trata do RH ou é responsável por esta pessoa. O RH escolhe quem o recebe em «Avisos e prazos», no botão «Configurar»."}</td></tr>
 </table></td></tr></table></body></html>`;
 
-  const texto = lote.empresas.map((e) => `${e.nome}\n${e.avisos.map((a) => `- ${a.titulo}. ${prazoPorExtenso(a.data_limite, hoje).texto}.`).join("\n")}`).join("\n\n") + (botao ? `\n\n${botao}` : "");
+  const texto = lote.empresas.map((e) => `${e.nome}\n${e.avisos.map((a) => `- ${a.titulo}. ${pessoal ? a.mensagem : `${prazoPorExtenso(a.data_limite, hoje).texto}.`}`).join("\n")}`).join("\n\n") + (botao ? `\n\n${botao}` : "");
   return { assunto, html, texto };
 }
 

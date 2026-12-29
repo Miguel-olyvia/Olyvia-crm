@@ -9,7 +9,7 @@ import { CampoConta } from "@/components/rh-exemplo/hooks/novaPessoaReal";
 import { SeccaoAnexos } from "./AnexosNova";
 import { useNova } from "./contextoNova";
 import { opcoes } from "./opcoesNova";
-import { SeccaoNova } from "./SeccaoNova";
+import { PedirTudoNoConvite, SeccaoNova } from "./SeccaoNova";
 
 /** Escolher uma conta de CRM preenche os campos que ela sabe; só com `hr.pessoas.conta.link` a ficha fica ligada a ela. */
 function LigarConta() {
@@ -115,6 +115,7 @@ export function AbaDados() {
   return (
     <div className="space-y-4">
       <LigarConta />
+      <PedirTudoNoConvite />
       <Identificacao />
       <Nascimento />
       <Documentos />
