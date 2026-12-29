@@ -11,7 +11,6 @@ import { useCompany } from "@/contexts/CompanyContext";
 import { useAtivosPorDevolver } from "@/hooks/ativos/useAtivosPorDevolver";
 import { useFeriadosDaOrganizacao } from "@/hooks/useFeriadosDaOrganizacao";
 import { eFeriado } from "@/lib/hr/ausencias";
-import { hrRpc } from "@/lib/hr/hrDb";
 import { hojeEmLisboa } from "@/lib/hr/periodoFolha";
 import { cn } from "@/lib/utils";
 import { Campo } from "../../pecas";
@@ -36,14 +35,9 @@ function useFeriasPorGozar(p: PessoaProcessos, hoje: string, ligada: boolean) {
   return useLeitura<number>(["ferias-por-gozar", p.id], async (org) => {
     const tipos = await lerTudo<{ id: string }>("hr_ausencias_tipos", "id", (q) => q.eq("organization_id", org).eq("codigo", "FERIAS"));
     if (tipos.length === 0) return [];
-    const direitos = await lerTudo<{ id: string; periodo_inicio: string }>("pessoas_ausencias_direitos", "id, periodo_inicio", (q) => q.eq("organization_id", org).eq("pessoa_id", p.id).eq("tipo_id", tipos[0].id).is("deleted_at", null).lte("periodo_inicio", hoje));
-    let total = 0;
-    for (const periodo of new Set(direitos.map((d) => d.periodo_inicio))) {
-      const { data, error } = await hrRpc("hr_ausencias_saldo", { _pessoa_id: p.id, _organization_id: org, _tipo_id: tipos[0].id, _periodo_inicio: periodo });
-      if (error) throw error;
-      total += Number(((data ?? []) as { disponiveis: number | null }[])[0]?.disponiveis ?? 0);
-    }
-    return direitos.length ? [Math.max(0, total)] : [];
+    // A mesma conta que a ficha mostra: também entram os dias acertados à mão, sem direito registado.
+    const saldos = await lerTudo<{ adquiridos: number | null; disponiveis: number | null }>("v_hr_ausencias_saldos", "adquiridos, disponiveis, periodo_inicio", (q) => q.eq("organization_id", org).eq("pessoa_id", p.id).eq("tipo_id", tipos[0].id).lte("periodo_inicio", hoje).order("periodo_inicio"), false);
+    return saldos.some((x) => Number(x.adquiridos ?? 0) > 0) ? [Math.max(0, saldos.reduce((t, x) => t + Number(x.disponiveis ?? 0), 0))] : [];
   }, ligada && p.pode("hr.ausencias.direitos.view"));
 }
 
