@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 import { Predio, type Humor } from "../../Predio";
 import { JANELA, JanelaForm } from "../../contratos/JanelaForm";
 import { hoje } from "../../contratos/regrasContratos";
-import { ASPETO_SERVICO, BotaoLigeiro, BotaoPrincipal, BotaoSecundario, Carregando, Chip, TOM } from "../../pecas";
+import { ASPETO_SERVICO, BotaoLigeiro, BotaoPrincipal, BotaoSecundario, Carregando, Chip, ErroLeitura, TOM } from "../../pecas";
 import { clienteComONome } from "../../regrasFluxo";
 import { TEXTO_FALTA, oQueFalta } from "../regrasLevantamento";
 import { somarDias } from "../../tarefas/regrasTarefas";
@@ -255,6 +255,7 @@ function Guiado({ negocio: n, resposta, fechar, voltar, enviada, combinada, clie
                 : passo === "ver" ? <div className="space-y-8">{conta && trouxe.data ? <QuemVende pessoas={trouxe.data.pessoas} valor={quem} nomes={{ trouxe: escrita?.quem }} preso={!!o.base && !gerencia} erro={gravarTrouxe.error ?? gravarNegocio.error ?? null} mudar={mudarQuem} /> : null}{ja.emVigor ? <ComoAvanca negocioId={n.id} combinado={combinado} mudar={(x) => { setCombinado(x); setErro(null); }} quem={quemDisse} escrever={(x) => { setQuemDisse(x); setErro(null); }} contacto={clientes?.find((c) => c.id === clienteId)?.contacto_nome ?? null} inicio={folha.valor.data_inicio} unico={!!uma} ajuste={ja.ajuste} podeCombinar={ja.combinar && !!combinada} /> : null}{combinado ? null : <PassoVer o={v} folha={folha} contacto={clientes?.find((c) => c.id === clienteId)?.contacto_nome ?? null} tituloNegocio={n.titulo} semSql={semSql} semUnica={semUnica} resposta={!!resposta} />}</div>
                 : passo === "concierge" && v.conta ? <PassoPortaria negocioId={n.id} o={{ ...v, conta: v.conta }} aCalcular={calculo.aCalcular} erro={calculo.erro} mexer={mexer} item={foco} valores={gerencia ? () => setValores(true) : undefined} />
                 : passo === "concierge" && calculo.aCalcular ? <Carregando texto="A fazer as contas…" />
+                : passo === "concierge" && calculo.erro ? <div className="space-y-3"><ErroLeitura erro={calculo.erro} /><BotaoSecundario type="button" onClick={() => void calculo.refetch()}>Tentar outra vez</BotaoSecundario></div>
                 : <PassoServico valores={passo === "concierge" && gerencia && calculo.porPreencher ? () => setValores(true) : undefined} s={passo} o={v} mexer={mexer} margem={precos.margem} item={foco} rever={rever ? () => void sairPara(rever) : undefined} guardarPrecos={mudouPrecos ? () => gravarModelos.mutate({ precos: { taxas: { ...precosGuardados?.taxas, ...o.taxas }, ritmo: o.ritmo, margem: precos.margem } }, { onError: (e) => setErro(mensagemErro(e)) }) : undefined} />}
             </div>
           </fieldset>
