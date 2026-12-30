@@ -38,8 +38,11 @@ export function condicoesDe(o: Orcamento): string {
   return `${CONDICOES_BASE}\n${daPortaria(diz(postos, (i) => i.feriados === true), param.length ? diz(param, (i) => i.almoco !== false) : null)}`;
 }
 
-/** Os feriados decidem-se para o serviço todo. */
-export const mudarFeriados = (o: Orcamento, feriados: boolean): Orcamento => ({ ...o, itens: o.itens.map((i) => (i.servico === "concierge" && i.tipo === "posto" ? { ...i, feriados } : i)) });
+/** O que os feriados custam num turno, por mês. Só a gerência recebe os custos. A base soma-os por hora, por isso repartem-se pelas horas de cada turno. */
+export function custoDosFeriados(o: Orcamento, id: string): number {
+  const horas = (x: string) => { const l = o.conta?.linhas.find((y) => y.id === x); return l ? l.dia + l.noite : 0; }, com = o.itens.filter((i) => i.incluido && i.tipo === "posto" && i.feriados === true), todas = com.reduce((s, i) => s + horas(i.id), 0);
+  return todas && com.some((i) => i.id === id) ? Math.round(((o.conta?.custos?.feriados ?? 0) * horas(id) * 100) / todas) / 100 : 0;
+}
 export const mudarPortaria = (o: Orcamento, d: Partial<PrecoPortaria>): Orcamento => ({ ...o, portaria: { ...SEM_PRECO, ...o.portaria, ...d } });
 /** Acertar um total. Na portaria escreve-se o preço proposto; o resto reparte-se pelas linhas, como sempre. */
 export function acertarTotal(o: Orcamento, total: number, conta: ContaPortaria | null | undefined): Orcamento {

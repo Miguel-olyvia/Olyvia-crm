@@ -1,7 +1,7 @@
 // O modelo da portaria no ecrã. Os valores são inventados: os da casa só existem na base.
 import { describe, expect, it } from "vitest";
 import { linhaLivre, orcamentoLivre, orcamentoNovo, postoNovo, trocarServico, type ContaPortaria, type ItemOrc, type Orcamento } from "./contas";
-import { PARAMETROS, acertarTotal, aplicarConta, condicoesDe, entradaDaConta, estadoDe, mudarFeriados, paraEcra, paraGuardar, problemaDaPortaria, valorEm } from "./portaria";
+import { PARAMETROS, acertarTotal, aplicarConta, condicoesDe, custoDosFeriados, entradaDaConta, estadoDe, paraEcra, paraGuardar, problemaDaPortaria, valorEm } from "./portaria";
 import { dadosDaProposta } from "./unico";
 
 const novo = (servicos: Orcamento["servicos"] = ["concierge"]) => orcamentoLivre(orcamentoNovo({ titulo: "Ensaio", servicos, valor: null, levantado: null, precos: { taxas: {}, ritmo: 250, margem: 20 }, hoje: "2030-01-01" }), 20);
@@ -64,7 +64,11 @@ describe("acertos", () => {
     const o = com([posto(), { ...linhaLivre("limpeza", 0), id: "l", nome: "Limpeza", preco: 100 }], { servicos: ["concierge", "limpeza"] });
     expect(acertarTotal(o, 1320, conta()).itens.find((i) => i.id === "l")!.preco).toBe(300);
   });
-  it("os feriados mudam em todos os turnos", () => expect(mudarFeriados(com([posto(), posto({ id: "q" })]), true).itens.every((i) => i.feriados)).toBe(true));
+  it("o custo dos feriados reparte-se só pelos turnos que os fazem, e só para a gerência", () => {
+    const itens = [posto({ feriados: true }), posto({ id: "q", feriados: true }), posto({ id: "r" })], linhas = [{ id: "p", dia: 100, noite: 0, tabela: 1 }, { id: "q", dia: 0, noite: 300, tabela: 1 }, { id: "r", dia: 50, noite: 0, tabela: 1 }], custos = { feriados: 40 } as never;
+    const o = { ...com(itens), conta: conta({ linhas, custos }) }; expect(["p", "q", "r"].map((x) => custoDosFeriados(o, x))).toEqual([10, 30, 0]);
+    expect(custoDosFeriados({ ...o, conta: conta({ linhas }) }, "p")).toBe(0);
+  });
   it("vale o valor mais recente que já começou", () => {
     const l = [{ id: "1", codigo: "P_X", valor: 1, desde: "2026-01-01" }, { id: "2", codigo: "P_X", valor: 2, desde: "2027-01-01" }];
     expect(valorEm(l, "P_X", "2026-12-31")?.valor).toBe(1); expect(valorEm(l, "P_X", "2027-01-01")?.valor).toBe(2); expect(valorEm(l, "P_X", "2025-01-01")).toBeNull();

@@ -11,7 +11,7 @@ import { ASPETO_SERVICO, BotaoLigeiro, BotaoPrincipal, BotaoSecundario, CARTAO, 
 import { comIva, dinheiro } from "../regrasPercurso";
 import { doServico, linhaLivre, minutosDePausa, mudarItem, podeParar, postoNovo, somaHora, textoRotina, type ContaPortaria, type ItemOrc, type Orcamento } from "./contas";
 import { EditorRotina, Numero, Passador, type Mexer } from "./pecasOrcamento";
-import { estadoDe, mudarFeriados, mudarPortaria, problemaDaPortaria } from "./portaria";
+import { custoDosFeriados, estadoDe, mudarPortaria, problemaDaPortaria } from "./portaria";
 
 const horas = (h: number) => `${h.toLocaleString("pt-PT", { maximumFractionDigits: 1 })} h`, pc = (f: number) => `${(f * 100).toLocaleString("pt-PT", { maximumFractionDigits: 1 })}%`;
 const UTEIS = [1, 2, 3, 4, 5], TODOS = [1, 2, 3, 4, 5, 6, 7];
@@ -27,7 +27,8 @@ export function PassoPortaria({ negocioId, o, aCalcular, erro, mexer, item, valo
   const [aberta, setAberta] = useState<string | null>(item ?? null), [visto, setVisto] = useState(item);
   if (visto !== item) { setVisto(item); if (item) setAberta(item); }
   const c = o.conta, todas = doServico(o, "concierge"), postos = todas.filter((i) => i.tipo === "posto"), extras = todas.filter((i) => i.tipo !== "posto"), { Icone, tom } = ASPETO_SERVICO.concierge;
-  const feriados = postos.length > 0 && postos.every((i) => i.feriados === true), algum = postos.some((i) => i.feriados === true);
+  // um turno novo começa como os que já lá estão
+  const algum = postos.some((i) => i.feriados === true);
   const juntar = (i: ItemOrc) => { mexer((x) => ({ ...x, itens: [...x.itens, i] })); setAberta(i.id); };
   const turno = (t: (typeof TURNOS)[number]) => juntar({ ...postoNovo(0, "Portaria"), rotina: { freq: "diaria", dias: t.dias, hora: t.hora }, min: t.min, feriados: algum });
   const tirar = (id: string) => mexer((x) => ({ ...x, itens: x.itens.filter((i) => i.id !== id) }));
@@ -43,7 +44,6 @@ export function PassoPortaria({ negocioId, o, aCalcular, erro, mexer, item, valo
         <p className="px-1 text-sm font-semibold">{postos.length ? "Juntar um turno" : "Começa por escolher um turno. Depois acertas as horas."}</p>
         <div className="flex flex-wrap gap-2">{TURNOS.map((t) => <BotaoSecundario key={t.nome} type="button" onClick={() => turno(t)}><Plus className="h-4 w-4 shrink-0" aria-hidden="true" />{t.nome}</BotaoSecundario>)}<BotaoLigeiro type="button" onClick={() => juntar({ ...postoNovo(0, "Portaria"), feriados: algum })}><Plus className="h-4 w-4" aria-hidden="true" />Outro horário</BotaoLigeiro></div>
       </div>
-      {postos.length ? <Tique titulo="Trabalha nos feriados" ligado={feriados} aoMudar={(v) => mexer((x) => mudarFeriados(x, v))} ajuda={algum && !feriados ? "Só em alguns turnos. Toca para ser em todos." : "O preço de tabela é o mesmo. O que muda é o custo."} peso={feriados && c.custos?.feriados ? <>+{dinheiro(c.custos.feriados)}<span className="block text-xs font-medium">de custo por mês</span></> : null} /> : null}
       <section aria-label="Extras" className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2 px-1"><div className="min-w-0"><h4 className="text-lg font-bold">Extras</h4><p className="text-sm text-muted-foreground">Equipamento, telemóvel, software… Escreve o que custa por mês.</p></div><BotaoSecundario type="button" onClick={() => juntar({ ...linhaLivre("concierge", 0), nome: "" })}><Plus className="h-4 w-4" aria-hidden="true" />Extra</BotaoSecundario></div>
         {extras.length ? <ul className="space-y-3">{extras.map((i) => <li key={i.id}><LinhaExtra i={i} mexer={mexer} marcada={item === i.id} tirar={() => tirar(i.id)} /></li>)}</ul> : null}
@@ -58,7 +58,7 @@ function LinhaTurno({ negocioId, o, i, mexer, aberta, abrir, marcada, tirar }: {
   const id = useId(), caixa = useRef<HTMLDivElement>(null), l = o.conta.linhas.find((x) => x.id === i.id), mudar = (d: Partial<ItemOrc>) => mexer((x) => mudarItem(x, i.id, d)), para = minutosDePausa(i), fim = i.rotina && i.min ? somaHora(i.rotina.hora, i.min) : "";
   // só para o turno aberto: a mesma conta com a outra escolha, para dizer o que a hora de almoço pesa
   const outra = useMemo((): Orcamento | null => (aberta && i.incluido && podeParar(i) ? { ...o, portaria: undefined, itens: [{ ...i, almoco: i.almoco === false }] } : null), [aberta, i, o]);
-  const comOutra = useContaPortaria(negocioId, outra), peso = l && comOutra.conta && !comOutra.aCalcular ? Math.round(Math.abs(comOutra.conta.tabela - l.tabela) * 100) / 100 : 0;
+  const comOutra = useContaPortaria(negocioId, outra), peso = l && comOutra.conta && !comOutra.aCalcular ? Math.round(Math.abs(comOutra.conta.tabela - l.tabela) * 100) / 100 : 0, emFeriados = custoDosFeriados(o, i.id);
   useEffect(() => { if (marcada) caixa.current?.scrollIntoView({ block: "center", behavior: "smooth" }); }, [marcada]);
   return (
     <div ref={caixa} className={cn("rounded-3xl bg-card shadow-cartao transition-opacity", !i.incluido && "opacity-60", marcada && "ring-[3px] ring-primary")}>
@@ -69,7 +69,7 @@ function LinhaTurno({ negocioId, o, i, mexer, aberta, abrir, marcada, tirar }: {
         <button type="button" aria-expanded={aberta} aria-controls={id} onClick={() => abrir(!aberta)} className="flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-2xl px-1 text-left">
           <span className="min-w-0 flex-1">
             <span className="block break-words text-[15px] font-bold leading-snug">{i.nome || "Turno sem nome"}{i.qtd > 1 ? `, ${i.qtd} pessoas` : ""}</span>
-            <span className="block text-sm leading-snug text-muted-foreground">{i.rotina && i.min ? textoRotina({ ...i.rotina, min: i.min }, true) : "Falta o horário"}{para ? ". Pára ao almoço" : ""}</span>
+            <span className="block text-sm leading-snug text-muted-foreground">{i.rotina && i.min ? textoRotina({ ...i.rotina, min: i.min }, true) : "Falta o horário"}{para ? ". Pára ao almoço" : ""}{i.feriados ? ". Com feriados" : ""}</span>
           </span>
           {i.incluido ? <span className="shrink-0 text-[15px] font-bold tabular-nums">{l ? dinheiro(l.tabela) : "—"}</span> : null}
           <ChevronDown className={cn("h-5 w-5 shrink-0 text-muted-foreground motion-safe:transition-transform motion-safe:duration-300", aberta && "rotate-180")} aria-hidden="true" />
@@ -83,10 +83,11 @@ function LinhaTurno({ negocioId, o, i, mexer, aberta, abrir, marcada, tirar }: {
             <label className="space-y-2"><span className="block text-sm font-semibold">Sai às</span><Input type="time" value={fim} disabled={!i.rotina} onChange={(e) => { if (e.target.value && i.rotina) mudar({ min: (minutos(e.target.value) - minutos(i.rotina.hora) + 1440) % 1440 || 1440 }); }} className="h-12 w-32 rounded-2xl font-bold" /></label>
             <div className="space-y-2"><span className="block text-sm font-semibold">Pessoas ao mesmo tempo</span><Passador rotulo="Pessoas ao mesmo tempo" valor={i.qtd} aoMudar={(n) => mudar({ qtd: n })} /></div>
           </div>
-          {podeParar(i) ? <div className="space-y-2">
-            <Tique titulo="Trabalha à hora de almoço" ligado={i.almoco !== false} aoMudar={(v) => mudar({ almoco: v })} ajuda={i.almoco !== false ? "Há sempre alguém no posto." : "Pára para almoçar. Esse tempo não se paga."} peso={peso ? <>{i.almoco !== false ? "+" : "−"}{dinheiro(peso)}<span className="block text-xs font-medium">por mês</span></> : null} />
-            {i.almoco === false ? <Pastilhas rotulo="Quanto tempo pára" valor={String(para)} opcoes={PAUSAS} aoMudar={(v) => mudar({ pausa: Number(v) })} className="w-full bg-[hsl(var(--cartao-dentro))] shadow-none" /> : null}
-          </div> : null}
+          <div className="space-y-2">
+            {podeParar(i) ? <Tique titulo="Trabalha à hora de almoço" ligado={i.almoco !== false} aoMudar={(v) => mudar({ almoco: v })} ajuda={i.almoco !== false ? "Há sempre alguém no posto." : "Pára para almoçar. Esse tempo não se paga."} peso={peso ? <>{i.almoco !== false ? "+" : "−"}{dinheiro(peso)}<span className="block text-xs font-medium">por mês</span></> : null} /> : null}
+            {podeParar(i) && i.almoco === false ? <Pastilhas rotulo="Quanto tempo pára" valor={String(para)} opcoes={PAUSAS} aoMudar={(v) => mudar({ pausa: Number(v) })} className="w-full bg-[hsl(var(--cartao-dentro))] shadow-none" /> : null}
+            <Tique titulo="Trabalha nos feriados" ligado={i.feriados === true} aoMudar={(v) => mudar({ feriados: v })} ajuda={i.feriados ? "O preço de tabela é o mesmo. O que muda é o custo." : "Nos feriados não vai ninguém."} peso={emFeriados ? <>+{dinheiro(emFeriados)}<span className="block text-xs font-medium">de custo por mês</span></> : null} />
+          </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <Campo id={`${id}n`} rotulo="Nome"><Input id={`${id}n`} value={i.nome} maxLength={200} placeholder="Ex.: Portaria principal" onChange={(e) => mudar({ nome: e.target.value })} className="h-12 font-bold" /></Campo>
             <Campo id={`${id}d`} rotulo="O que inclui, para o cliente ler"><Input id={`${id}d`} value={i.detalhe} maxLength={400} placeholder="Opcional" onChange={(e) => mudar({ detalhe: e.target.value })} className="h-12" /></Campo>
