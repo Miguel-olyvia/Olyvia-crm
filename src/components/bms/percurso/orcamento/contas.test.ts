@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  PRECOS_BASE, acertarLevantamento, arrumarBlocos, comFrequencia, custoDe, horarioDoPosto, incluidos, itemPublico, lerRascunho, linhaLivre, minutosDaLinha, mover, mudarItem, mudarMargem, mudarRotinaComum, orcamentoDaPropostaAnterior, orcamentoNovo,
+  PRECOS_BASE, acertarLevantamento, arrumarBlocos, comFrequencia, custoDe, horarioDoPosto, incluidos, itemPublico, lerRascunho, linhaLivre, minutosDaLinha, mover, mudarItem, mudarMargem, mudarRotinaComum, orcamentoDaAvenca, orcamentoDaPropostaAnterior, orcamentoNovo,
   ordenarItens, paraBase, precoDe, problema, repartir, resumir, textoRotina, trocarServico, vezesPorMes, type Levantado, type Orcamento, type Precos,
 } from "./contas";
 
@@ -53,7 +53,7 @@ describe("custo, margem e preço", () => {
     expect(custoDe(o, rec!)).toBe(43.33); // 21,67 × 0,2 h × 10 €
     expect(precoDe(o, rec!)).toBe(61.9); // 43,33 ÷ 0,7
     expect(custoDe(o, ac!)).toBe(13.33); // 2 h de 3 em 3 meses a 20 €
-    expect(custoDe(o, p!)).toBe(4680); // 2 pessoas × 12 h × 21,67 × 9 €
+    expect(custoDe(o, p!)).toBe(4554); // 2 pessoas × 12 h × 9 €, 260 dias por ano menos os 7 feriados que calham em dias úteis
   });
   it("sem o custo da hora não inventa: diz o que falta", () => {
     const x = novo({ precos: PRECOS_BASE });
@@ -186,5 +186,12 @@ describe("o que falta para enviar", () => {
     expect(lerRascunho({ v: 1 })).toBeNull();
     expect(lerRascunho(null)).toBeNull();
     expect(lerRascunho(JSON.parse(JSON.stringify(novo())))).not.toBeNull();
+  });
+});
+
+describe("mudar a avença de quem não tem proposta na plataforma", () => {
+  it("parte do que o cliente paga hoje, seja qual for o número de serviços", () => {
+    const o = orcamentoDaAvenca({ titulo: "Sede", servicos: ["limpeza", "manutencao", "concierge"], valor: 5400, levantado: LEV, precos: PRECOS, hoje: HOJE }, 5400);
+    expect(resumir(o, incluidos(o)).preco).toBe(5400); expect(o.itens.length).toBeGreaterThan(3);
   });
 });

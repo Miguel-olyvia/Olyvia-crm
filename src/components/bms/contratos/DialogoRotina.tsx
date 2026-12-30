@@ -11,7 +11,7 @@ import { useAgendaTecnicos, useTemTecnicoFixo } from "@/hooks/bms/useTecnicoFixo
 import { SERVICOS, TIPO_NEGOCIO_DO_SERVICO, type Edificio, type Servico } from "@/lib/bms/tipos";
 import { DIAS_SEMANA, FREQUENCIAS, type Frequencia, type Rotina } from "@/lib/bms/tiposOperacao";
 import { cn } from "@/lib/utils";
-import { Campo } from "../pecas";
+import { Campo, Tique } from "../pecas";
 import { ConfirmarRefazer } from "./ConfirmarRefazer";
 import { EscolherTecnico } from "./EscolherTecnico";
 import { JanelaForm } from "./JanelaForm";
@@ -43,6 +43,8 @@ export function DialogoRotina({
     data_fim: rotina?.data_fim ?? "",
     ativa: rotina?.ativa ?? true,
   });
+  // só numa rotina de front desk já criada, e numa base que guarde isto
+  const [presenca, setPresenca] = useState(rotina?.servico === "concierge" && rotina.feriados !== undefined ? { feriados: rotina.feriados, pausa_min: rotina.pausa_min ?? 0 } : null);
   const [nomeManual, setNomeManual] = useState(!!rotina);
   const [empresaManual, setEmpresaManual] = useState(!!rotina?.empresa_responsavel_id);
   const [erro, setErro] = useState<string | null>(null);
@@ -92,7 +94,7 @@ export function DialogoRotina({
     setErro(problema);
     if (problema) return;
     // sem a migração do técnico fixo a coluna não existe: nem vai no pedido
-    const dados = { ...rotinaParaBase(completo), ativa: f.ativa, ...(fixo.tem ? { tecnico_pessoa_id: f.tecnico_pessoa_id || null } : {}) };
+    const dados = { ...rotinaParaBase(completo), ativa: f.ativa, ...(fixo.tem ? { tecnico_pessoa_id: f.tecnico_pessoa_id || null } : {}), ...(presenca && f.servico === "concierge" ? presenca : {}) };
     if (rotina && !soMudouTecnico(rotina, dados) && rotinaMudouAgenda(rotina, dados)) {
       setAContar(true);
       try {
@@ -217,6 +219,12 @@ export function DialogoRotina({
           <Input id="r-duracao" inputMode="numeric" value={f.duracao_min} onChange={(e) => mudar({ duracao_min: e.target.value })} className="h-11" />
         </Campo>
       </div>
+      {presenca && f.servico === "concierge" ? (
+        <div className="space-y-2">
+          <Tique titulo="Trabalha à hora de almoço" ligado={!presenca.pausa_min} aoMudar={(v) => setPresenca({ ...presenca, pausa_min: v ? 0 : 60 })} ajuda={presenca.pausa_min ? "Pára 1 hora para almoço." : undefined} />
+          <Tique titulo="Trabalha nos feriados" ligado={presenca.feriados} aoMudar={(v) => setPresenca({ ...presenca, feriados: v })} ajuda={presenca.feriados ? undefined : "Nos feriados não se marca ninguém."} />
+        </div>
+      ) : null}
       <Campo id="r-esp" rotulo="Especialidade (opcional)">
         <Input id="r-esp" list="r-esp-lista" value={f.especialidade} onChange={(e) => mudar({ especialidade: e.target.value })} className="h-11" />
         <datalist id="r-esp-lista">

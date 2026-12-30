@@ -3,6 +3,7 @@
 import { diaUtil } from "@/lib/bms/feriados";
 import { SERVICOS, euros, type Servico } from "@/lib/bms/tipos";
 import type { Frequencia } from "@/lib/bms/tiposOperacao";
+import { proximoMes } from "../premios/regrasTrouxe";
 import type { TrabalhoUnico } from "./orcamento/contas";
 
 /** «Única»: um trabalho que se faz uma só vez (migração 20270188000000). Não está em `PERIODICIDADES`, que é a lista de onde se escolhe a avença. */
@@ -201,6 +202,15 @@ export interface PropostaAnterior { titulo?: string; trabalho?: TrabalhoUnico | 
 export function inicioDaRenovacao(fim: string | null, dia: string): { data_inicio: string; mensagem: string } {
   const seguinte = fim ? new Date(Date.parse(`${fim}T12:00:00Z`) + 864e5).toISOString().slice(0, 10) : null;
   return seguinte && seguinte > dia ? { data_inicio: seguinte, mensagem: "Esta proposta renova o contrato atual. O serviço continua sem parar." } : { data_inicio: diaUtilDaquiA(dia, 15), mensagem: "Esta proposta renova o contrato anterior." };
+}
+
+/** Com quanto tempo de sobra uma avença ainda se ajusta em vez de se renovar. */
+const DIAS_PARA_RENOVAR = 90;
+/** Mudar o que está num contrato: perto do fim é uma renovação; a meio, a avença nova entra no dia 1 do mês que vem. */
+export function inicioDaMudanca(c: { data_fim: string | null; estado: string } | null, dia: string): { data_inicio: string; mensagem: string } {
+  const longe = !c?.data_fim || (Date.parse(`${c.data_fim}T12:00:00Z`) - Date.parse(`${dia}T12:00:00Z`)) / 864e5 > DIAS_PARA_RENOVAR;
+  if (!c || c.estado === "terminado" || !longe) return inicioDaRenovacao(c?.data_fim ?? null, dia);
+  return { data_inicio: proximoMes(dia), mensagem: "Esta proposta atualiza a avença atual. O serviço continua sem parar." };
 }
 
 /** As condições de partida. São um ponto de partida em linguagem simples: a BMG Services valida-as antes de as usar com clientes. */

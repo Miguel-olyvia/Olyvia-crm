@@ -1,8 +1,9 @@
 // A avença de um contrato a decorrer sobe (ou desce) a partir de um dia, sem contrato novo. Se subiu, pode dizer-se quem conseguiu.
 import { useState } from "react";
-import { ArrowRight, TrendingUp } from "lucide-react";
+import { ArrowRight, ListChecks, TrendingUp } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { useRenovarContrato } from "@/hooks/bms/useHistoricoBms";
 import { useDesmarcarAvenca, useMudarAvenca, useTrouxe } from "@/hooks/bms/useTrouxeBms";
 import { euros } from "@/lib/bms/tipos";
 import type { Contrato } from "@/lib/bms/tiposOperacao";
@@ -18,7 +19,7 @@ import { hoje } from "./regrasContratos";
 const dia = (d: string) => `${diaPorExtenso(d)} de ${d.slice(0, 4)}`;
 
 /** No cartão do contrato: a mudança que está marcada, ou o botão para marcar uma. */
-export function AvencaDoContrato({ contrato: c }: { contrato: Contrato }) {
+export function AvencaDoContrato({ contrato: c, varios, abrir }: { contrato: Contrato; /** O contrato serve vários edifícios: o orçamento é de um só, por isso aqui muda-se só o valor. */ varios?: boolean; /** Abre o orçamento, aqui mesmo. */ abrir?: (negocioId: string) => void }) {
   const trouxe = useTrouxe(), tirar = useDesmarcarAvenca(), [aberta, setAberta] = useState(false), valor = Number(c.valor_avenca);
   if (!trouxe.data || !c.tem_avenca || !(valor > 0) || eUnica(c.periodicidade_pagamento) || (c.estado !== "ativo" && c.estado !== "suspenso")) return null;
   const minhas = trouxe.data.aumentos.filter((a) => a.contrato_id === c.id), marcada = minhas.find((a) => !a.aplicado), ultima = minhas.find((a) => a.aplicado);
@@ -36,12 +37,13 @@ export function AvencaDoContrato({ contrato: c }: { contrato: Contrato }) {
           <BotaoSecundario type="button" onClick={() => setAberta(true)}><TrendingUp className="h-4 w-4" aria-hidden="true" />Mudar a avença</BotaoSecundario>
         </>
       )}
-      {aberta ? <JanelaAvenca contrato={c} fechar={() => setAberta(false)} /> : null}
+      {aberta ? <JanelaAvenca contrato={c} fechar={() => setAberta(false)} varios={varios} abrir={abrir} /> : null}
     </>
   );
 }
 
-export function JanelaAvenca({ contrato: c, fechar }: { contrato: Contrato; fechar: () => void }) {
+export function JanelaAvenca({ contrato: c, fechar, varios, abrir }: { contrato: Contrato; fechar: () => void; varios?: boolean; abrir?: (negocioId: string) => void }) {
+  const rever = useRenovarContrato();
   const trouxe = useTrouxe(), mudar = useMudarAvenca(), antes = Number(c.valor_avenca), [tentou, setTentou] = useState(false);
   const [f, setF] = useState<FormAvenca>(() => ({ valor: "", desde: [proximoMes(hoje()), c.data_inicio].sort()[1]!, nota: "", quem: null })), conta = contaDaAvenca(antes, f.valor), falta = faltaNaAvenca(f, antes, c.data_inicio, c.data_fim);
   const muda = (x: Partial<FormAvenca>) => setF((a) => ({ ...a, ...x })), sobe = !conta || conta.diferenca > 0;
@@ -51,6 +53,11 @@ export function JanelaAvenca({ contrato: c, fechar }: { contrato: Contrato; fech
       figura={<span className={cn("grid h-14 w-14 shrink-0 place-items-center rounded-full", TOM.menta)}><TrendingUp className="h-7 w-7" aria-hidden="true" /></span>}
       aoSubmeter={() => { setTentou(true); if (!falta && conta) return mudar.mutateAsync({ contrato: c.id, valor: conta.valor, desde: f.desde, nota: f.nota, quem: sobe ? f.quem : null }).then(fechar, () => undefined); }}
     >
+      {abrir ? varios ? <p className="rounded-3xl bg-[hsl(var(--cartao-dentro))] px-5 py-4 text-sm">Este contrato serve vários edifícios: aqui muda-se só o valor. Para um serviço a mais, usa «Juntar serviço».</p> : (
+        <button type="button" disabled={rever.isPending} onClick={() => void rever.mutateAsync(c.id).then((id) => { fechar(); abrir(id); }, () => undefined)} className={cn("bms-mola flex w-full items-center gap-4 rounded-3xl px-5 py-4 text-left", TOM.azul)}>
+          <ListChecks className="h-6 w-6 shrink-0" aria-hidden="true" /><span className="min-w-0 flex-1"><span className="block font-bold">{rever.isPending ? "A preparar…" : "Mudar também os serviços"}</span><span className="block text-sm">Abre o orçamento com o que o cliente já tem.</span></span><ArrowRight className="h-5 w-5 shrink-0" aria-hidden="true" />
+        </button>
+      ) : null}
       <div className="space-y-2">
         <Campo id="av-valor" rotulo="Valor novo, sem IVA (€)"><Input id="av-valor" inputMode="decimal" autoComplete="off" value={f.valor} onChange={(e) => muda({ valor: e.target.value })} className="h-12 text-lg font-bold" /></Campo>
         <div role="group" aria-label="Aumentos habituais" className="flex flex-wrap gap-2">{[2, 3, 5, 10].map((p) => { const v = comPercentagem(antes, p); return <button key={p} type="button" aria-pressed={f.valor === v} onClick={() => muda({ valor: v })} className={cn("bms-mola min-h-11 rounded-full px-5 text-sm font-bold", f.valor === v ? "bg-primary text-primary-foreground" : "bg-[hsl(var(--cartao-dentro))] hover:bg-muted")}>+{p} %</button>; })}</div>

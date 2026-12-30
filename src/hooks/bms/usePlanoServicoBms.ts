@@ -1,6 +1,7 @@
 // O plano de serviço de um contrato: lê os ativos dos edifícios do cliente e cria as rotinas todas de uma vez.
 import { useQuery } from "@tanstack/react-query";
 import type { RotinaProposta } from "@/components/bms/contratos/planoServico";
+import { faltaSqlDoPercurso } from "@/components/bms/percurso/regrasPercurso";
 import { mensagemErro, useEscopoBms, useSubempresas } from "@/hooks/bms/useBms";
 import { CHAVE_BMS, dbBms, lerBms, useEscreverBms } from "@/hooks/bms/useOperacao";
 import { TIPO_NEGOCIO_DO_SERVICO, type Ativo } from "@/lib/bms/tipos";
@@ -80,17 +81,21 @@ async function contarEntregues(rotinas: readonly string[]): Promise<number> {
  */
 export function useCriarPlano() {
   const { data: empresas } = useSubempresas();
-  return useEscreverBms<{ contratoId: string; rotinas: readonly RotinaProposta[]; tecnicos?: ReadonlyMap<string, string | null> }, { n: number; entregues: number | null; aviso: string | null }>(async ({ contratoId, rotinas, tecnicos }, org) => {
+  return useEscreverBms<{ contratoId: string; rotinas: readonly RotinaProposta[]; tecnicos?: ReadonlyMap<string, string | null> }, { n: number; entregues: number | null; aviso: string | null; semSql?: boolean }>(async ({ contratoId, rotinas, tecnicos }, org) => {
     const empresa = (s: RotinaProposta["servico"]) => empresas?.find((e) => e.tipoNegocio === TIPO_NEGOCIO_DO_SERVICO[s])?.id ?? null;
-    const l = await lerBms<{ id: string }[]>(dbBms.from("bmg_beta_rotinas").insert(rotinas.map(({ chave, pessoa: _, ...r }) => ({ ...r, organization_id: org, contrato_id: contratoId, empresa_responsavel_id: empresa(r.servico), ativa: true, ...(tecnicos ? { tecnico_pessoa_id: tecnicos.get(chave) ?? null } : {}) }))).select("id"));
+    // num só pedido todas as linhas têm de levar as mesmas colunas: ou vão em todas, ou em nenhuma
+    const comPausas = rotinas.some((r) => r.feriados !== undefined || r.pausa_min !== undefined);
+    const criar = (pausas: boolean) => lerBms<{ id: string }[]>(dbBms.from("bmg_beta_rotinas").insert(rotinas.map(({ chave, pessoa: _, feriados, pausa_min, ...r }) => ({ ...r, ...(pausas ? { feriados: feriados ?? true, pausa_min: pausa_min ?? 0 } : {}), organization_id: org, contrato_id: contratoId, empresa_responsavel_id: empresa(r.servico), ativa: true, ...(tecnicos ? { tecnico_pessoa_id: tecnicos.get(chave) ?? null } : {}) }))).select("id"));
+    let semSql = false;
+    const l = await criar(comPausas).catch((e) => { if (!comPausas || !faltaSqlDoPercurso(e)) throw e; semSql = true; return criar(false); });
     let n: number;
     try {
       n = Number((await lerBms<number | null>(dbBms.rpc("bmg_beta_gerar_tarefas", { p_org: org }))) ?? 0);
     } catch (e) {
-      return { n: l.length, entregues: null, aviso: mensagemErro(e) };
+      return { n: l.length, entregues: null, aviso: mensagemErro(e), semSql: false };
     }
     // a contagem é só para o aviso: se falhar, o plano está feito à mesma
     const entregues = tecnicos ? await contarEntregues(l.map((r) => r.id)).catch((e) => { console.warn("BMG: não se contaram as tarefas entregues.", e); return null; }) : null;
-    return { n, entregues, aviso: null };
-  }, (r) => (r.aviso ? `As rotinas ficaram criadas, mas as tarefas ainda não: ${r.aviso}` : `Plano a andar: ${r.n === 1 ? "1 tarefa marcada" : `${r.n} tarefas marcadas`}${r.entregues == null ? "" : `, ${r.entregues} já na agenda dos técnicos`}`));
+    return { n, entregues, aviso: null, semSql };
+  }, (r) => (r.semSql ? "Plano a andar, mas os feriados também ficaram marcados. Falta correr o SQL «BMG 61B»." : r.aviso ? `As rotinas ficaram criadas, mas as tarefas ainda não: ${r.aviso}` : `Plano a andar: ${r.n === 1 ? "1 tarefa marcada" : `${r.n} tarefas marcadas`}${r.entregues == null ? "" : `, ${r.entregues} já na agenda dos técnicos`}`));
 }

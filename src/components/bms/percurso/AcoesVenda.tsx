@@ -84,12 +84,13 @@ export function AcoesVenda({ v, aberto, mudar, podeEditar, festejar, comecou }: 
     case "visita": return <JanelaVisita negocio={vivo(n)} fechar={fechar} voltar={voltar} comecar={() => trocar("levantamento")} cliente={() => trocar("acesso")} />;
     case "acesso": return <JanelaAcesso negocio={vivo(n)} fechar={fechar} voltar={voltar} visita={() => trocar("visita")} fazer={() => trocar("levantamento")} />;
     case "validar": return <JanelaValidar negocio={vivo(n)} fechar={fechar} voltar={voltar} certo={() => trocar("orcamento")} completar={() => trocar("levantamento")} />;
-    case "levantamento": return <JanelaLevantamento negocio={vivo(n)} fechar={fechar} voltar={voltar} orcamentar={levantado} unico={(id) => seguirPara({ que: "orcamento", unico: true, negocio: { ...vivo(n), edificio_id: id } })} />;
+    case "levantamento": return <JanelaLevantamento negocio={vivo(n)} fechar={fechar} voltar={voltar} orcamentar={levantado} unico={vivo(n).renova_contrato_id ? undefined : (id) => seguirPara({ que: "orcamento", unico: true, negocio: { ...vivo(n), edificio_id: id } })} />;
     case "orcamento": return (
       <JanelaOrcamento
         key={n.id} negocio={n} resposta={respostaDoCliente(x)} anterior={x?.propostaId ?? null} fechar={fechar} voltar={voltar}
         unico={aberto.unico} onde={levantamento.semSql ? undefined : () => trocar("onde")}
         rever={levantamento.semSql ? undefined : () => trocar("levantamento")}
+        combinada={comecou}
         // depois de enviada já não se volta ao orçamento: para emendar, há «Corrigir a proposta»
         enviada={(propostaId) => mudar({ que: "partilhar", negocio: n, propostaId, nova: true })}
       />

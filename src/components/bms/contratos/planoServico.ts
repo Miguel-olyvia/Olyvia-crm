@@ -3,13 +3,14 @@
 import { diaUtil } from "@/lib/bms/feriados";
 import type { Ativo, Edificio, Servico } from "@/lib/bms/tipos";
 import type { Frequencia, Rotina } from "@/lib/bms/tiposOperacao";
-import { textoFrequencia } from "../percurso/orcamento/contas";
+import { PAUSA_ALMOCO, lerDitos, textoFrequencia } from "../percurso/orcamento/contas";
 import type { ItemProposta, LinhaProposta } from "../percurso/regrasPercurso";
 import { descreverDuracao, usaDiasDaSemana } from "./regrasContratos";
 
 export interface RotinaProposta {
   chave: string; edificio_id: string; ativo_id: string | null; servico: Servico; nome: string; frequencia: Frequencia; dias_semana: number[]; hora_inicio: string; duracao_min: number; data_inicio: string; descricao?: string;
   /** O que é feito por pessoas diferentes confirma-se à parte: cada turno e cada posto tem o seu técnico. */ pessoa?: string;
+  /** `false`: nos feriados não se marca ninguém (migração 20270191100000). */ feriados?: boolean; /** A pausa para almoço, em minutos. */ pausa_min?: number;
 }
 const M2_POR_HORA = 250, DIAS_UTEIS = [1, 2, 3, 4, 5];
 const maisDias = (dia: string, n: number): string => new Date(Date.parse(`${dia}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
@@ -90,7 +91,7 @@ export function rotinasDoContrato(d: { contratoId: string; linhas: readonly Linh
       }
     } else {
       for (const [k, i] of comRotina.entries()) {
-        const ids = dele(i), min = Math.min(1440, i.min ?? TURNO), turnos = min > 600 ? Math.ceil(min / TURNO) : 1, comeca = emMinutos(i.hora, TURNO), dura = Math.ceil(min / turnos / 5) * 5, dias = diasDe(i);
+        const ids = dele(i), min = Math.min(1440, i.min ?? TURNO), turnos = min > 600 ? Math.ceil(min / TURNO) : 1, comeca = emMinutos(i.hora, TURNO), ditos = lerDitos(i.detalhe), dura = Math.ceil(min / turnos / 5) * 5, dias = diasDe(i);
         for (let p = 0; p < Math.max(1, i.qtd); p++) {
           const a = ids[p] ?? (ids.length === 1 ? ids[0]! : null);
           for (let t = 0; t < turnos; t++) {
@@ -99,6 +100,7 @@ export function rotinasDoContrato(d: { contratoId: string; linhas: readonly Linh
             out.push({
               chave: `cp:${k}:${p}:${t}`, edificio_id: casa(a), ativo_id: a, servico, nome: curto(`Posto: ${i.nome}${i.qtd > 1 ? ` ${p + 1}` : ""}${turnos > 1 ? ` (turno ${t + 1} de ${turnos})` : ""}`, 200), ...(i.detalhe ? { descricao: curto(i.detalhe, 2000) } : {}),
               frequencia: i.freq!, dias_semana: salto ? dias.map((x) => ((x - 1 + salto) % 7) + 1).sort((x, y) => x - y) : dias, hora_inicio: relogio(ini), duracao_min: Math.min(dura, min - t * dura), data_inicio: maisDias(inicio, salto), pessoa: `${k}:${p}:${t}`,
+              ...(ditos.feriados === false ? { feriados: false } : {}), ...(ditos.almoco === false && t === 0 ? { pausa_min: PAUSA_ALMOCO } : {}),
             });
           }
         }
@@ -108,7 +110,7 @@ export function rotinasDoContrato(d: { contratoId: string; linhas: readonly Linh
   return { ...descontar(out, vivas), tratados };
 }
 
-type JaMarcada = Pick<Rotina, "id" | "edificio_id" | "ativo_id" | "servico" | "ativa" | "contrato_id" | "frequencia" | "dias_semana" | "hora_inicio">;
+type JaMarcada = Pick<Rotina, "id" | "edificio_id" | "ativo_id" | "servico" | "ativa" | "contrato_id" | "frequencia" | "dias_semana" | "hora_inicio" | "feriados">;
 /**
  * O que já está marcado não se propõe outra vez, rotina a rotina: criar só uma parte do plano, ou renovar com mais trabalho, deixa à vista o que
  * falta. Primeiro casam-se as iguais; a que a equipa mudou conta como feita, mas diz-se que difere do contrato.
@@ -116,7 +118,7 @@ type JaMarcada = Pick<Rotina, "id" | "edificio_id" | "ativo_id" | "servico" | "a
 function descontar(propostas: readonly RotinaProposta[], vivas: readonly JaMarcada[]): { rotinas: RotinaProposta[]; diferentes: number } {
   const livres = new Set(vivas), feitas = new Set<RotinaProposta>();
   const lugar = (p: RotinaProposta, r: JaMarcada) => r.edificio_id === p.edificio_id && r.servico === p.servico && r.ativo_id === p.ativo_id;
-  const igual = (p: RotinaProposta, r: JaMarcada) => r.frequencia === p.frequencia && (!usaDiasDaSemana(p.frequencia) || (emMinutos(r.hora_inicio, -1) === emMinutos(p.hora_inicio, -2) && [...(r.dias_semana ?? [])].sort((a, b) => a - b).join("") === p.dias_semana.join("")));
+  const igual = (p: RotinaProposta, r: JaMarcada) => r.frequencia === p.frequencia && (r.feriados === undefined || p.servico !== "concierge" || r.feriados === (p.feriados ?? true)) && (!usaDiasDaSemana(p.frequencia) || (emMinutos(r.hora_inicio, -1) === emMinutos(p.hora_inicio, -2) && [...(r.dias_semana ?? [])].sort((a, b) => a - b).join("") === p.dias_semana.join("")));
   let diferentes = 0;
   for (const certas of [true, false]) for (const p of propostas) {
     if (feitas.has(p)) continue;
@@ -149,7 +151,7 @@ const minuscula = (t: string): string => t.replace(/^./, (c) => c.toLowerCase())
 export function fraseDoGrupo(g: GrupoPlano): string {
   const l = g.rotinas, r = l[0]!, iguais = new Set(l.map(cadaVez)).size === 1;
   if (g.servico === "manutencao") return `${l.length === 1 ? "1 equipamento" : `${l.length} equipamentos`}, ${iguais ? minuscula(cadaVez(r)) : "cada um com a sua rotina"}.`;
-  if (g.servico === "concierge") { const [a, b] = [emMinutos(r.hora_inicio, 0), r.duracao_min]; return `${l.length === 1 ? r.nome.replace(/^Posto: /, "") : `${l.length} postos`}. ${cadaVez(r)}, ${b === 1440 ? "24 horas" : `das ${relogio(a)} às ${relogio(a + b)}`}.`; }
+  if (g.servico === "concierge") { const [a, b] = [emMinutos(r.hora_inicio, 0), r.duracao_min]; return `${l.length === 1 ? r.nome.replace(/^Posto: /, "") : `${l.length} postos`}. ${cadaVez(r)}, ${b === 1440 ? "24 horas" : `das ${relogio(a)} às ${relogio(a + b)}`}${r.pausa_min ? ", com pausa para almoço" : ""}${r.feriados === false ? ", exceto feriados" : ""}.`; }
   if (l.length === 1) return `${r.pessoa && / \(\d+ de \d+\)$/.test(r.nome) ? `Pessoa ${r.nome.match(/\((.+)\)$/)![1]}. ` : ""}${cadaVez(r)}, às ${r.hora_inicio.slice(0, 5)}. ${descreverDuracao(r.duracao_min)} de cada vez.`;
   return `${l.length} rotinas: ${l.slice(0, 3).map((x) => `${minuscula(cadaVez(x))} às ${x.hora_inicio.slice(0, 5)}`).join("; ")}${l.length > 3 ? "…" : "."}`;
 }

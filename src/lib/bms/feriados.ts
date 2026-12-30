@@ -14,6 +14,17 @@ export function eFeriado(dia: string): boolean {
   const p = pascoa(Number(dia.slice(0, 4)));
   return dia === somar(p, -2) || dia === p || dia === somar(p, 60); // Sexta-feira Santa, Páscoa e Corpo de Deus
 }
+const contados = new Map<string, number>();
+/** Quantos feriados calham nestes dias da semana (1 = segunda … 7 = domingo), nos doze meses a partir de `inicio`. */
+export function feriadosPorAno(inicio: string, dias: readonly number[]): number {
+  const k = `${inicio}|${[...new Set(dias)].sort().join("")}`, ja = contados.get(k);
+  if (ja !== undefined) return ja;
+  const t = Date.parse(`${inicio}T00:00:00Z`), fim = `${Number(inicio.slice(0, 4)) + 1}${inicio.slice(4)}`;
+  let n = 0;
+  if (!Number.isNaN(t)) for (let d = inicio; d < fim; d = somar(d, 1)) if (eFeriado(d) && dias.includes(new Date(`${d}T00:00:00Z`).getUTCDay() || 7)) n++;
+  contados.set(k, n);
+  return n;
+}
 /** O próprio dia, ou o dia útil a seguir. */
 export function diaUtil(dia: string): string {
   let d = dia;

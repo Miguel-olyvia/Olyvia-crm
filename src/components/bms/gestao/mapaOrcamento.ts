@@ -1,6 +1,7 @@
 // O mapa de orçamento (28/12/2026): o que cada cliente paga por mês, o que se prevê gastar com ele e a margem que fica. É o plano de agora, com os
 // contratos em vigor e os que começam nos próximos dois meses; o que já aconteceu está em «Clientes». Regras puras, com testes.
 // Cada custo diz de onde vem: escrito à mão, pelas pessoas que lá trabalham, pelas horas das rotinas ou pela regra da casa. O que falta diz-se.
+import { feriadosPorAno } from "@/lib/bms/feriados";
 import { euros, type Servico } from "@/lib/bms/tipos";
 import type { Frequencia } from "@/lib/bms/tiposOperacao";
 import { MARGEM_MAX, precoComMargem, vezesPorMes } from "../percurso/orcamento/contas";
@@ -21,7 +22,7 @@ export const CADA = [{ id: "mes", nome: "Por mês", meses: 1 }, { id: "trimestre
 export type Cada = (typeof CADA)[number]["id"];
 
 export interface CustoPrevisto { id: string; /** Sem cliente é da estrutura da casa. */ cliente_id: string | null; servico: Servico | null; tipo: TipoCusto; nome: string; valor: number; cada: Cada; fornecedor_id: string | null; /** O fornecedor faz o serviço todo, em vez da nossa gente. Sem isto é um extra. */ faz_tudo: boolean; desde: string; ate: string | null; notas: string | null }
-export interface RotinaMapa { contrato_id: string; servico: Servico; frequencia: Frequencia; dias_semana: number[]; duracao_min: number; data_inicio: string; data_fim: string | null }
+export interface RotinaMapa { contrato_id: string; servico: Servico; frequencia: Frequencia; dias_semana: number[]; duracao_min: number; data_inicio: string; data_fim: string | null; feriados?: boolean; pausa_min?: number }
 /** O que a base soma sobre as pessoas. Nunca traz nomes nem salários. */
 export interface CustoPessoas {
   com_lugares: boolean;
@@ -82,7 +83,7 @@ export function fazerMapa(d: DadosMapa, so?: Servico): Mapa {
   for (const r of d.rotinas) {
     const cliente = dono.get(r.contrato_id);
     if (!cliente || !vigora(d.hoje, r.data_inicio, r.data_fim)) continue;
-    const h = (vezesPorMes({ freq: r.frequencia, dias: r.dias_semana, hora: "" }) * r.duracao_min) / 60, m = horasDo.get(r.contrato_id) ?? new Map<Servico, number>();
+    const vezes = vezesPorMes({ freq: r.frequencia, dias: r.dias_semana, hora: "" }) - (r.feriados === false ? feriadosPorAno(`${d.hoje.slice(0, 4)}-01-01`, r.dias_semana) / 12 : 0), h = (Math.max(0, vezes) * Math.max(0, r.duracao_min - (r.pausa_min ?? 0))) / 60, m = horasDo.get(r.contrato_id) ?? new Map<Servico, number>();
     mais(m, r.servico, h); horasDo.set(r.contrato_id, m); mais(de(cliente).horas, r.servico, h);
   }
   for (const c of contratos) {

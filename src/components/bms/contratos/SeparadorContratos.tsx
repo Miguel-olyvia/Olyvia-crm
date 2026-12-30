@@ -1,17 +1,16 @@
 // BMLar Beta: o separador «Contratos» da ficha do cliente (secção 8). Contratos em cartões e, em cada um, as rotinas que geram as tarefas.
 import { useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { ChevronDown, Pencil, Plus, RefreshCw } from "lucide-react";
+import { ChevronDown, Handshake, Pencil, Plus, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAtivos, useEdificios, useEscopoBms, useNegocios, useSubempresas } from "@/hooks/bms/useBms";
 import { useTemCobrancas } from "@/hooks/bms/useCobrancasBms";
 import { contarTarefasAtribuidas, useContratos, useDesativarRotina, useRotinas } from "@/hooks/bms/useContratosBms";
 import { useAgendaTecnicos, useDarTecnicoRotinas, useTemTecnicoFixo } from "@/hooks/bms/useTecnicoFixoBms";
 import { useRenovarContrato } from "@/hooks/bms/useHistoricoBms";
-import { SERVICOS, type Edificio, type Servico } from "@/lib/bms/tipos";
+import { NOME_FASE, SERVICOS, type Edificio, type Servico } from "@/lib/bms/tipos";
 import { cn } from "@/lib/utils";
 import { ESTADOS_CONTRATO, type Contrato, type EstadoContrato, type Rotina } from "@/lib/bms/tiposOperacao";
-import { BotaoPrincipal, BotaoSecundario, Carregando, Chip, ErroLeitura, Vazio } from "../pecas";
+import { BotaoLigeiro, BotaoPrincipal, BotaoSecundario, CARTAO, Carregando, Chip, ErroLeitura, Vazio } from "../pecas";
 import { renovacaoDo } from "../percurso/regrasHistorico";
 import { eUnica } from "../percurso/regrasPercurso";
 import { ConfirmarRefazer } from "./ConfirmarRefazer";
@@ -20,17 +19,21 @@ import { DialogoRotina } from "./DialogoRotina";
 import { EscolherTecnico } from "./EscolherTecnico";
 import { AvencaDoContrato } from "./MudarAvenca";
 import { PlanoDeServico } from "./PlanoDeServico";
+import { VendaNoCliente, type PedidoVenda } from "./VendaNoCliente";
 import { avaliarFixos, tecnicoComum } from "./tecnicoRotina";
-import { textoConfirmarAtribuidas, descreverAvenca, descreverFrequencia, especialidadeUtil, descreverPeriodo, hoje } from "./regrasContratos";
+import { dataPorExtenso, negociosAAndar, textoConfirmarAtribuidas, descreverAvenca, descreverFrequencia, especialidadeUtil, descreverPeriodo, hoje } from "./regrasContratos";
 
 const TOM_ESTADO: Record<EstadoContrato, "neutro" | "ok" | "aviso" | "alerta"> = { rascunho: "neutro", por_assinar: "aviso", assinado: "aviso", ativo: "ok", suspenso: "aviso", terminado: "alerta" };
 const nomeEstado = (e: EstadoContrato) => ESTADOS_CONTRATO.find((x) => x.id === e)?.nome ?? e;
 
-export function SeparadorContratos({ clienteId }: { clienteId: string }) {
+export function SeparadorContratos({ clienteId, festejar }: { clienteId: string; festejar: () => void }) {
   const { ehMae } = useEscopoBms();
   const contratos = useContratos(clienteId);
   const edificios = useEdificios(clienteId);
-  const [aEditar, setAEditar] = useState<Contrato | "novo" | null>(null);
+  const [aEditar, setAEditar] = useState<Contrato | "novo" | null>(null), [venda, setVenda] = useState<PedidoVenda | null>(null);
+  // o que já se começou e ainda não está em serviço: continua-se daqui, sem ir ao Pipeline
+  const negocios = useNegocios(ehMae ? clienteId : undefined), aAndar = ehMae ? negociosAAndar(negocios.data ?? []) : [];
+  const abrir = (id: string) => setVenda({ que: "negocio", id });
 
   return (
     <section className="space-y-4" aria-label="Contratos">
@@ -39,30 +42,42 @@ export function SeparadorContratos({ clienteId }: { clienteId: string }) {
           As rotinas geram as tarefas sozinhas. Mudar a frequência muda as tarefas futuras, não as passadas.
         </p>
         {ehMae ? (
-          <BotaoPrincipal type="button" seta={false} onClick={() => setAEditar("novo")} className="gap-2 self-start">
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            Novo contrato
-          </BotaoPrincipal>
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <BotaoLigeiro type="button" onClick={() => setAEditar("novo")}>Contrato em papel</BotaoLigeiro>
+            <BotaoPrincipal type="button" seta={false} disabled={!edificios.data} onClick={() => setVenda({ que: "juntar" })} className="gap-2"><Plus className="h-4 w-4" aria-hidden="true" />Juntar serviço</BotaoPrincipal>
+          </div>
         ) : null}
       </div>
+
+      {aAndar.length ? (
+        <ul aria-label="A andar" className="space-y-2">
+          {aAndar.map((n) => (
+            <li key={n.id} className={cn(CARTAO, "bms-entra flex flex-wrap items-center gap-x-4 gap-y-2 py-3 pl-5 pr-3")}>
+              <span className="min-w-0 flex-1 basis-48"><span className="block break-words font-bold">{n.titulo}</span><span className="block text-sm text-muted-foreground">{n.renova_contrato_id ? "Mudança da avença" : "Serviço novo"} · {NOME_FASE[n.fase].toLowerCase()}</span></span>
+              <BotaoSecundario type="button" onClick={() => abrir(n.id)}>Continuar</BotaoSecundario>
+            </li>
+          ))}
+        </ul>
+      ) : null}
 
       {contratos.isLoading ? <Carregando texto="A carregar os contratos…" /> : null}
       {contratos.error ? <ErroLeitura erro={contratos.error} /> : null}
       {contratos.data && contratos.data.length === 0 ? (
-        <Vazio titulo="Ainda sem contratos" texto="Cria o contrato deste cliente e junta-lhe as rotinas de limpeza, manutenção e front desk." />
+        <Vazio titulo="Ainda sem contratos" texto="Carrega em «Juntar serviço» para fazer o orçamento. Se já há um contrato assinado, usa «Contrato em papel»." />
       ) : null}
       <div className="space-y-4">
         {(contratos.data ?? []).map((c) => (
-          <CartaoContrato key={c.id} contrato={c} edificiosQ={edificios} podeEditar={ehMae} editar={() => setAEditar(c)} />
+          <CartaoContrato key={c.id} contrato={c} edificiosQ={edificios} podeEditar={ehMae} editar={() => setAEditar(c)} abrir={abrir} />
         ))}
       </div>
 
       {aEditar ? <DialogoContrato contrato={aEditar === "novo" ? null : aEditar} clienteId={clienteId} fechar={() => setAEditar(null)} /> : null}
+      {venda ? <VendaNoCliente key={venda.que === "negocio" ? venda.id : venda.que} clienteId={clienteId} edificios={edificios.data ?? []} pedido={venda} fechar={() => setVenda(null)} festejar={festejar} /> : null}
     </section>
   );
 }
 
-function CartaoContrato({ contrato: c, edificiosQ, podeEditar, editar }: { contrato: Contrato; edificiosQ: { data?: Edificio[]; isLoading: boolean; error: unknown }; podeEditar: boolean; editar: () => void }) {
+function CartaoContrato({ contrato: c, edificiosQ, podeEditar, editar, abrir }: { abrir: (negocioId: string) => void; contrato: Contrato; edificiosQ: { data?: Edificio[]; isLoading: boolean; error: unknown }; podeEditar: boolean; editar: () => void }) {
   const edificios = edificiosQ.data ?? [];
   const rotinas = useRotinas(c.id), uma = eUnica(c.periodicidade_pagamento);
   const [rotinaAberta, setRotinaAberta] = useState<Rotina | "nova" | null>(null);
@@ -81,8 +96,9 @@ function CartaoContrato({ contrato: c, edificiosQ, podeEditar, editar }: { contr
           <p className={cn("text-sm text-muted-foreground", uma && "hidden")}>
             {rotinas.isLoading ? "A contar as rotinas…" : `${ativas} ${ativas === 1 ? "rotina ativa" : "rotinas ativas"}`}
           </p>
+          {c.combinado_em ? <p className="flex items-center gap-1.5 text-sm text-muted-foreground"><Handshake className="h-4 w-4 shrink-0" aria-hidden="true" />Combinado{c.combinado_nome ? ` com ${c.combinado_nome}` : ""} a {dataPorExtenso(c.combinado_em.slice(0, 10))}</p> : null}
           {c.notas ? <p className="whitespace-pre-line text-sm text-muted-foreground">{c.notas}</p> : null}
-          {podeEditar ? <><AvencaDoContrato contrato={c} /><Renovar contrato={c} /></> : null}
+          {podeEditar ? <><AvencaDoContrato contrato={c} varios={new Set((rotinas.data ?? []).map((r) => r.edificio_id)).size > 1} abrir={abrir} /><Renovar contrato={c} abrir={abrir} /></> : null}
         </div>
         {podeEditar ? (
           <Button type="button" variant="outline" size="icon" className="h-11 w-11 shrink-0" onClick={editar} aria-label={`Editar o contrato ${c.titulo}`}>
@@ -137,14 +153,14 @@ function CartaoContrato({ contrato: c, edificiosQ, podeEditar, editar }: { contr
 }
 
 /** Perto do fim, a avença renova-se daqui: abre-se o orçamento já preenchido com o que o cliente tem. */
-function Renovar({ contrato: c }: { contrato: Contrato }) {
-  const tem = useTemCobrancas(), negocios = useNegocios(c.cliente_id), renovar = useRenovarContrato(), navigate = useNavigate();
+function Renovar({ contrato: c, abrir }: { contrato: Contrato; abrir: (negocioId: string) => void }) {
+  const tem = useTemCobrancas(), negocios = useNegocios(c.cliente_id), renovar = useRenovarContrato();
   if (!tem || !negocios.data) return null;
   const r = renovacaoDo(c, negocios.data, hoje());
   if (!r) return null;
   if (r.que === "renovado") return <Chip tom="ok">Renovado</Chip>;
-  const abrir = (id: string) => navigate(`/bmg/pipeline?negocio=${id}`);
-  if (r.que === "a_decorrer") return <BotaoSecundario type="button" onClick={() => abrir(r.negocioId)}>Ver a renovação</BotaoSecundario>;
+  // a que já se começou está na lista de cima, com «Continuar»
+  if (r.que === "a_decorrer") return null;
   return <BotaoSecundario type="button" disabled={renovar.isPending} onClick={() => void renovar.mutateAsync(c.id).then(abrir, () => undefined)}><RefreshCw className="h-4 w-4" aria-hidden="true" />{renovar.isPending ? "A preparar…" : "Renovar"}</BotaoSecundario>;
 }
 

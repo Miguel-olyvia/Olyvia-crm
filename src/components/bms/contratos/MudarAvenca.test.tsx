@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-const m = vi.hoisted(() => ({ trouxe: null as unknown, mudar: vi.fn(), tirar: vi.fn() }));
+const m = vi.hoisted(() => ({ trouxe: null as unknown, mudar: vi.fn(), tirar: vi.fn(), rever: vi.fn() }));
+vi.mock("@/hooks/bms/useHistoricoBms", () => ({ useRenovarContrato: () => ({ mutateAsync: m.rever, isPending: false }) }));
 vi.mock("@/hooks/bms/useTrouxeBms", () => ({ useTrouxe: () => ({ data: m.trouxe }), useMudarAvenca: () => ({ mutateAsync: m.mudar, isPending: false }), useDesmarcarAvenca: () => ({ mutate: m.tirar, isPending: false }) }));
 import type { Contrato } from "@/lib/bms/tiposOperacao";
 import { AvencaDoContrato } from "./MudarAvenca";
@@ -14,6 +15,12 @@ describe("mudar a avença", () => {
     fireEvent.click(screen.getByRole("button", { name: "Marcar" })); expect(m.mudar).not.toHaveBeenCalled(); expect(screen.getByRole("alert")).toHaveTextContent(/valor novo/);
     fireEvent.click(screen.getByRole("button", { name: "+5 %" })); fireEvent.change(screen.getByLabelText(/Quem conseguiu/), { target: { value: "ana" } }); fireEvent.click(screen.getByRole("button", { name: /Ana Silva/ }));
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Marcar" })); }); expect(m.mudar.mock.calls[0]![0]).toMatchObject({ contrato: "k", valor: 1050, quem: "p" }); expect(screen.queryByRole("dialog")).toBeNull();
+  });
+  it("mudar também os serviços abre o orçamento aqui; com vários edifícios só se muda o valor", async () => {
+    const abrir = vi.fn(); m.rever.mockResolvedValue("n9");
+    const { rerender } = render(<AvencaDoContrato contrato={c} abrir={abrir} />); fireEvent.click(screen.getByRole("button", { name: "Mudar a avença" }));
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: /Mudar também os serviços/ })); }); expect(m.rever).toHaveBeenCalledWith("k"); expect(abrir).toHaveBeenCalledWith("n9"); expect(screen.queryByRole("dialog")).toBeNull();
+    rerender(<AvencaDoContrato contrato={c} abrir={abrir} varios />); fireEvent.click(screen.getByRole("button", { name: "Mudar a avença" })); expect(screen.queryByRole("button", { name: /Mudar também os serviços/ })).toBeNull(); expect(screen.getByText(/vários edifícios/)).toBeInTheDocument();
   });
   it("numa descida não há quem ganhe", async () => {
     render(<AvencaDoContrato contrato={c} />); fireEvent.click(screen.getByRole("button", { name: "Mudar a avença" })); fireEvent.click(screen.getByRole("button", { name: "+5 %" }));

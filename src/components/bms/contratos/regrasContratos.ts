@@ -1,7 +1,7 @@
 // BMLar Beta: regras puras dos contratos e das rotinas (sem React nem base de dados), para testar à parte.
 import { DIAS_SEMANA, FREQUENCIAS, type Contrato, type Frequencia, type Rotina } from "@/lib/bms/tiposOperacao";
 import { eUnica } from "../percurso/regrasPercurso";
-import { euros, numeroOuNulo, ouNulo, type Servico, type TipoAtivo } from "@/lib/bms/tipos";
+import { SERVICOS, euros, numeroOuNulo, ouNulo, type Negocio, type Servico, type TipoAtivo } from "@/lib/bms/tipos";
 
 const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 
@@ -102,7 +102,7 @@ const CAMPOS_QUE_REFAZEM = [
   "frequencia", "dias_semana", "hora_inicio", "duracao_min", "data_inicio", "data_fim", "ativa",
   "edificio_id", "ativo_id", "servico", "nome", "descricao", "especialidade", "empresa_responsavel_id",
 ] as const;
-export type DadosRotina = Pick<Rotina, (typeof CAMPOS_QUE_REFAZEM)[number]>;
+export type DadosRotina = Pick<Rotina, (typeof CAMPOS_QUE_REFAZEM)[number] | "feriados">;
 
 const normDias = (d: readonly number[] | null | undefined) => [...new Set(d ?? [])].sort((a, b) => a - b).join(",");
 const norm = (v: string | null | undefined) => (v ?? "").trim();
@@ -113,6 +113,7 @@ export function rotinaMudouAgenda(antes: DadosRotina, depois: DadosRotina): bool
     normDias(antes.dias_semana) !== normDias(depois.dias_semana) ||
     horaCurta(antes.hora_inicio) !== horaCurta(depois.hora_inicio) ||
     antes.duracao_min !== depois.duracao_min ||
+    (depois.feriados !== undefined && antes.feriados !== depois.feriados) ||
     antes.data_inicio !== depois.data_inicio ||
     norm(antes.data_fim) !== norm(depois.data_fim) ||
     antes.ativa !== depois.ativa ||
@@ -232,3 +233,12 @@ export function rotinaParaBase(f: FormRotina) {
     data_fim: ouNulo(f.data_fim),
   };
 }
+
+// ---------------------------------------------------------------------------------------------------------------- mais serviços
+/** «Limpeza e manutenção: Sede». É o nome do negócio, da proposta e do contrato. */
+export function tituloDoServico(servicos: readonly Servico[], onde: string): string {
+  const n = SERVICOS.filter((s) => servicos.includes(s.id)).map((s, i) => (i ? s.nome.charAt(0).toLowerCase() + s.nome.slice(1) : s.nome));
+  return `${n.length > 1 ? `${n.slice(0, -1).join(", ")} e ${n[n.length - 1]}` : n[0] ?? "Serviço"}: ${onde}`;
+}
+/** Os negócios que se começaram com este cliente e ainda não estão em serviço nem perdidos. */
+export const negociosAAndar = (l: readonly Negocio[]): Negocio[] => l.filter((n) => n.fase !== "perdido" && n.fase !== "em_servico" && !n.renovado_por && !n.concluido_em);

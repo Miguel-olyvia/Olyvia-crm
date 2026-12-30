@@ -34,6 +34,9 @@ export interface Contrato {
   created_at: string;
   /** O que o cliente aceitou (só nos contratos que nasceram de uma proposta). */
   conteudo?: { linhas?: unknown } | null;
+  // Começou sem assinatura, porque já estava combinado (migração 20270191000000: faltam enquanto o SQL não correr).
+  combinado_em?: string | null;
+  combinado_nome?: string | null;
 }
 
 // ---------------------------------------------------------------------------------------------------------------- rotinas (secção 8)
@@ -77,6 +80,9 @@ export interface Rotina {
   /** O técnico fixo: as tarefas novas nascem na agenda dele. Não vêm numa base sem a migração 20270169850000. */
   tecnico_pessoa_id?: string | null;
   tecnico_nome?: string | null;
+  /** Marca-se trabalho nos feriados, e quantos minutos pára para almoço. Não vêm numa base sem a migração 20270191100000. */
+  feriados?: boolean;
+  pausa_min?: number;
   data_inicio: string; // date: a primeira ocorrência conta a partir daqui
   data_fim: string | null;
   ativa: boolean;

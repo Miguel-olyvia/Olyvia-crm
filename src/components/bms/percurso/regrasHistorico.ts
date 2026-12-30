@@ -27,7 +27,7 @@ export const horaDeVoltar = (n: Pick<Negocio, "fase" | "perdido_motivo" | "proxi
 export type TipoEvento = "chamada" | "visita" | "pedido_levantamento" | "levantamento_enviado" | "levantamento_validado" | "perdido" | "reaberto" | "passo";
 export interface Evento { id: string; tipo: TipoEvento; dados: { resultado?: string; volta?: string; quando?: string; motivo?: MotivoPerdido; de?: FaseNegocio; para?: FaseNegocio }; quem_nome: string | null; created_at: string }
 export interface PropostaDatas { id: string; created_at: string; respondida_em: string | null; estado: string; motivo_recusa: string | null }
-export interface ContratoDatas { id: string; assinado_em: string | null; bmg_assinado_em?: string | null }
+export interface ContratoDatas { id: string; assinado_em: string | null; bmg_assinado_em?: string | null; proposta_id?: string | null; /** Começou sem assinatura, porque já estava combinado com quem é cliente. */ combinado_em?: string | null; combinado_nome?: string | null }
 export interface PagamentoDatas { id: string; paga_em: string | null; descricao: string }
 export interface LinhaHistorico { id: string; quando: string; texto: string; nota: string | null; tom: Tom }
 
@@ -51,12 +51,15 @@ export function linhasDoHistorico(d: { criado: string; eventos: readonly Evento[
       case "passo": if (x.para && !["proposta", "contrato", "em_servico"].includes(x.para)) junta(`Passou a ${NOME_FASE[x.para].toLowerCase()}`, "neutro"); break;
     }
   }
+  const combinadas = new Set(d.contratos.filter((c) => c.combinado_em).map((c) => c.proposta_id));
   for (const p of d.propostas) {
+    if (combinadas.has(p.id)) continue; // não seguiu para o cliente
     out.push({ id: `p:${p.id}`, quando: p.created_at, texto: "Proposta enviada", nota: null, tom: "lilas" });
     const fim = FIM_PROPOSTA[p.estado];
     if (p.respondida_em && fim) out.push({ id: `r:${p.id}`, quando: p.respondida_em, ...fim, nota: p.motivo_recusa });
   }
   for (const c of d.contratos) {
+    if (c.combinado_em) out.push({ id: `c:${c.id}`, quando: c.combinado_em, texto: "Ficou combinado com o cliente", nota: c.combinado_nome ? `Disse que sim: ${c.combinado_nome}` : null, tom: "ok" });
     if (c.assinado_em) out.push({ id: `a:${c.id}`, quando: c.assinado_em, texto: "O cliente assinou o contrato", nota: null, tom: "ok" });
     if (c.bmg_assinado_em) out.push({ id: `b:${c.id}`, quando: c.bmg_assinado_em, texto: "A BMG Services assinou", nota: null, tom: "ok" });
   }
