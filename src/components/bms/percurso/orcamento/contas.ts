@@ -111,7 +111,7 @@ export interface CustosPortaria { horas: number; noite: number; feriados: number
 /** O que a base devolve. `custos` e o custo de cada linha só vêm para a gerência. */
 export interface ContaPortaria {
   gerencia: boolean; horas_dia: number; horas_noite: number; tabela: number; final: number; desconto: boolean; incompletas: number; iva: number; estado: EstadoPortaria;
-  linhas: { id: string; dia: number; noite: number; tabela: number; /** Quanto do preço é dos feriados. */ feriado?: number; custo?: number }[]; custos?: CustosPortaria; pedido: PedidoAprovacao | null;
+  linhas: { id: string; dia: number; noite: number; tabela: number; /** Quanto do preço é dos feriados. */ feriado?: number; /** Quantos feriados por ano faz. */ dias_feriado?: number; custo?: number }[]; custos?: CustosPortaria; pedido: PedidoAprovacao | null;
 }
 /** Os valores de partida da casa. */
 export interface Precos { taxas: Partial<Record<Servico, number>>; ritmo: number; margem: number }

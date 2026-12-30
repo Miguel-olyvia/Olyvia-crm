@@ -28,7 +28,7 @@ function Editar({ guardados, fechar, voltar }: { guardados: ValorParametro[]; fe
   const base = (p: Parametro) => { const v = valorEm(guardados, p.codigo, desde); return v ? paraEcra(p, v.valor) : null; }, agoraMesmo = (p: Parametro) => (novos.has(p.codigo) ? novos.get(p.codigo)! : base(p));
   const mudados = tudo.filter((p) => novos.has(p.codigo) && novos.get(p.codigo) !== base(p));
   async function submeter() {
-    const vazio = tudo.find((p) => agoraMesmo(p) == null);
+    const vazio = tudo.find((p) => agoraMesmo(p) == null && !(p.opcional && !mudados.includes(p)));
     if (vazio) return setErro(`Falta escrever: ${vazio.nome}.`);
     if (!desde || desde < agora) return setErro("A data tem de ser de hoje em diante.");
     if (!mudados.length) return setErro("Ainda não mudaste nenhum valor.");

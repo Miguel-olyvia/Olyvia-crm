@@ -104,7 +104,7 @@ export function problemaDaPortaria(o: Orcamento): { passo: Passo; texto: string;
 }
 
 /** Os valores que a gerência muda sozinha, pela ordem e com os nomes do modelo. As percentagens guardam-se em fração. */
-export interface Parametro { codigo: string; nome: string; unidade: "€" | "%" | "h" | "dias" | "semanas" | "meses"; por?: string; nota?: string }
+export interface Parametro { codigo: string; nome: string; unidade: "€" | "%" | "h" | "dias" | "semanas" | "meses"; por?: string; nota?: string; /** Pode faltar numa base que ainda não o tenha. */ opcional?: boolean }
 export const PARAMETROS: readonly { grupo: string; itens: readonly Parametro[] }[] = [
   { grupo: "Preço de tabela", itens: [{ codigo: "P_TAB_DIA", nome: "Hora de dia", unidade: "€", por: "por hora" }, { codigo: "P_TAB_NOITE", nome: "Hora de noite", unidade: "€", por: "por hora" }, { codigo: "P_IVA", nome: "IVA", unidade: "%" }] },
   { grupo: "Margem", itens: [{ codigo: "P_MARGEM", nome: "Margem mínima", unidade: "%", por: "do preço", nota: "Depois da estrutura" }, { codigo: "P_ESTRUTURA", nome: "Estrutura da portaria", unidade: "%", por: "do preço", nota: "Gestão, viatura, contabilidade e seguros" }] },
@@ -112,7 +112,7 @@ export const PARAMETROS: readonly { grupo: string; itens: readonly Parametro[] }
     { codigo: "P_SAL_BASE", nome: "Salário base, 40 horas", unidade: "€", por: "por mês", nota: "Sobe com o salário mínimo" }, { codigo: "P_MESES", nome: "Meses pagos por ano", unidade: "meses", nota: "Com férias e Natal" }, { codigo: "P_TSU", nome: "Segurança Social da empresa", unidade: "%" }, { codigo: "P_SEG_AT", nome: "Seguro de acidentes", unidade: "%" },
     { codigo: "P_REF_DIA", nome: "Subsídio de refeição", unidade: "€", por: "por dia" }, { codigo: "P_REF_DIAS", nome: "Dias de refeição por ano", unidade: "dias" }, { codigo: "P_FARDA", nome: "Farda", unidade: "€", por: "por ano" }, { codigo: "P_SST", nome: "Medicina do trabalho e formação", unidade: "€", por: "por ano" }] },
   { grupo: "Horas e substituições", itens: [{ codigo: "P_HORAS_SEM", nome: "Horas por semana", unidade: "h" }, { codigo: "P_SEM_ANO", nome: "Semanas por ano", unidade: "semanas" }, { codigo: "P_FERIAS", nome: "Férias por pessoa", unidade: "semanas" }, { codigo: "P_FALTAS", nome: "Faltas", unidade: "%" }] },
-  { grupo: "Noite e feriados", itens: [{ codigo: "P_NOITE_INI", nome: "A noite começa às", unidade: "h" }, { codigo: "P_NOITE_FIM", nome: "A noite acaba às", unidade: "h" }, { codigo: "P_ACR_NOITE", nome: "A hora de noite custa mais", unidade: "%" }, { codigo: "P_FERIADOS", nome: "Feriados por ano", unidade: "dias" }, { codigo: "P_ACR_FER", nome: "A hora de feriado custa mais", unidade: "%" }] },
+  { grupo: "Noite e feriados", itens: [{ codigo: "P_NOITE_INI", nome: "A noite começa às", unidade: "h" }, { codigo: "P_NOITE_FIM", nome: "A noite acaba às", unidade: "h" }, { codigo: "P_ACR_NOITE", nome: "A hora de noite custa mais", unidade: "%" }, { codigo: "P_FERIADOS", nome: "Feriados por ano", unidade: "dias" }, { codigo: "P_FER_HORA", nome: "Hora de feriado", unidade: "€", por: "por hora", nota: "O que custa. A margem soma-se depois", opcional: true }] },
 ];
 export interface ValorParametro { id: string; codigo: string; valor: number; desde: string }
 /** O valor que conta num dia: o mais recente que já tenha começado. */
