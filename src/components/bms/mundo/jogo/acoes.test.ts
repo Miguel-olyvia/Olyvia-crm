@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Construcao } from "../../tresd/regrasConstrucao";
-import { abrirVao, cheioDe, desenharParede, desenharSala, fachada, mobilar, pousarNaObra, puxarLado } from "./acoes";
+import { abrirVao, arLivre, cheioDe, desenharParede, desenharSala, fachada, mobilar, pousarNaObra, puxarLado } from "./acoes";
 import { fixosAoAbrir, mapaDoEdificio, type Obra } from "./obra";
 import type { AtivoPlanta } from "../../tresd/regrasPlanta";
 
@@ -36,5 +36,13 @@ describe("as ferramentas", () => {
     const at = [{ id: "q", codigo: "q", nome: "Q", tipo: "equipamento", categoria: "AVAC", subcategoria: null, piso: "RC", espaco_id: null, pos_x: null, pos_y: null, pos_z: null, area_m2: null, estado: "ok" } as unknown as AtivoPlanta];
     const a = mapaDoEdificio(o, at), f = fixosAoAbrir(a), n = bom(desenharSala(o, a, 0, { x: 8, z: 0 }, { x: 20, z: 6 }, null)).obra, q = mapaDoEdificio(n, at, f).equip.get("q")!;
     expect(q.x).toBeCloseTo(a.equip.get("q")!.x, 1); expect(q.z).toBeCloseTo(a.equip.get("q")!.z, 1);
+  });
+});
+
+describe("ao ar livre", () => {
+  it("uma sala perde as paredes com as portas que lá estavam, e volta a tê-las", () => {
+    const comPorta = bom(abrirVao(o, 0, "porta", 6, 3, "vidro")).obra, fora = arLivre(comPorta, 0, "s", true), p = fora.c.pisos[0]!;
+    expect(p.salas[0]!.aberta).toBe(true); expect(p.aberturas).toHaveLength(0); expect(comPorta.c.pisos[0]!.aberturas).toHaveLength(1);
+    expect("aberta" in arLivre(fora, 0, "s", false).c.pisos[0]!.salas[0]!).toBe(false);
   });
 });

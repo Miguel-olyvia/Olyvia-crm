@@ -29,6 +29,8 @@ import { PainelSaude } from "./jogo/PainelSaude";
 import { SemanaDoEdificio } from "./jogo/SemanaDoEdificio";
 import { porConfirmar } from "./edificio/regrasServicoEdificio";
 import { ServicoDoEdificio } from "./edificio/ServicoDoEdificio";
+import { useFornecedores } from "@/hooks/bms/useFornecedoresBms";
+import { GuiaDoPosto } from "./edificio/guia/GuiaDoPosto";
 import { AgoraAqui } from "./ordens/AgoraAqui";
 import { DarOrdem } from "./ordens/DarOrdem";
 import { useTarefas } from "@/hooks/bms/useOperacao";
@@ -37,7 +39,7 @@ import type { EstadoTarefa } from "@/lib/bms/tiposOperacao";
 const TOM_ESTADO: Record<EstadoAtivo, Tom> = { ok: "ok", avaria: "alerta", reparacao: "aviso", fora_servico: "neutro" };
 const OPCOES_TIPO = TIPOS_ATIVO.map((t) => ({ id: t.id, nome: t.nome, ...ASPETO_SERVICO[t.servico] }));
 const ASPETO_TIPO = Object.fromEntries(OPCOES_TIPO.map((t) => [t.id, t])) as Record<TipoAtivo, (typeof OPCOES_TIPO)[number]>;
-const VISTAS = ["servico", "3d", "ativos", "saude"] as const;
+const VISTAS = ["servico", "guia", "3d", "ativos", "saude"] as const;
 const POR_ACABAR: readonly EstadoTarefa[] = ["por_atribuir", "atribuida", "em_curso"];
 
 export function FichaEdificio() {
@@ -115,13 +117,17 @@ export function FichaEdificio() {
 
       {aOrdenar ? <DarOrdem edificio={edificio} ativo={(ativos ?? []).find((a) => a.id === aOrdenar.ativoId) ?? null} abertas={abertas.data ?? []} porVer={!!abertas.error} fechar={() => setAOrdenar(null)} /> : null}
       <Tabs value={vista} onValueChange={mudarVista}>
-        <Separadores valor={vista} itens={[{ v: "servico", t: "Serviço" }, { v: "3d", t: "Em 3D" }, { v: "ativos", t: "Ativos" }, { v: "saude", t: "Saúde" }]} />
+        <Separadores valor={vista} itens={[{ v: "servico", t: "Serviço" }, { v: "guia", t: "Guia" }, { v: "3d", t: "Em 3D" }, { v: "ativos", t: "Ativos" }, { v: "saude", t: "Saúde" }]} />
 
         {vista ? null : <div className="mt-5"><Carregando /></div>}
         <TabsContent value="servico" className="mt-5 space-y-8">
           {abertas.data?.length ? <AgoraAqui tarefas={abertas.data} erro={null} aoVerNo3d={verNo3d} aoDarOrdem={podeEditar ? () => setAOrdenar({ ativoId: null }) : undefined} /> : null}
           <ServicoDoEdificio edificio={edificio} cliente={cliente?.nome ?? ""} ativos={ativos ?? []} nomeEmpresa={nomeEmpresa} ehMae={ehMae} aoVerAtivos={() => mudarVista("ativos")}
             acao={podeEditar ? <BotaoSecundario asChild><Link to={`/bmg/clientes/${edificio.cliente_id}?sep=contratos`}>Ver a avença do cliente</Link></BotaoSecundario> : undefined} />
+        </TabsContent>
+
+        <TabsContent value="guia" className="mt-5">
+          <GuiaDoPosto edificioId={edificio.id} ativos={ativos ?? []} podeEditar={podeEditar} aoVerAtivo={verNo3d} />
         </TabsContent>
 
         <TabsContent value="3d" forceMount hidden={vista !== "3d"} className="mt-5 space-y-6">
@@ -222,13 +228,15 @@ function paraForm(a: Ativo | null): Form {
     proxima_inspecao: s(a?.proxima_inspecao), consumiveis: s(a?.consumiveis),
     uso: s(a?.uso), area_m2: s(a?.area_m2), tipo_chao: s(a?.tipo_chao), ocupacao: s(a?.ocupacao), notas_acesso: s(a?.notas_acesso),
     tipo_posto: s(a?.tipo_posto), horario: s(a?.horario), pessoas_por_turno: s(a?.pessoas_por_turno), tarefas_posto: s(a?.tarefas_posto),
-    notas: s(a?.notas),
+    notas: s(a?.notas), fornecedor_id: s(a?.fornecedor_id),
   };
 }
 
 function DialogoAtivo({ ativo, edificioId, espacos, empresas, podeEditar, fechar }: {
   ativo: Ativo | null; edificioId: string; espacos: Ativo[]; empresas: EmpresaGrupo[]; podeEditar: boolean; fechar: () => void;
 }) {
+  // só há a quem ligar depois de a base ter a coluna (os ativos trazem-na, mesmo vazia)
+  const comFornecedor = podeEditar && !!ativo && "fornecedor_id" in ativo, fornecedores = useFornecedores({ ativo: comFornecedor });
   const gravar = useGravarAtivo();
   const retirar = useRetirarAtivo();
   const [f, setF] = useState<Form>(() => {
@@ -305,6 +313,7 @@ function DialogoAtivo({ ativo, edificioId, espacos, empresas, podeEditar, fechar
       pessoas_por_turno: t === "posto" ? inteiro("pessoas_por_turno") : null,
       tarefas_posto: t === "posto" ? ouNulo(str("tarefas_posto")) : null,
       notas: ouNulo(str("notas")),
+      ...(comFornecedor ? { fornecedor_id: t === "equipamento" ? ouNulo(str("fornecedor_id")) : null } : {}),
     };
     // o código gera-se na base (SIGLA-PISO-CATEGORIA-NNN); só se envia se foi escrito à mão num ativo novo
     if (!ativo && ouNulo(str("codigo"))) dados.codigo = str("codigo").trim().toUpperCase();
@@ -388,6 +397,7 @@ function DialogoAtivo({ ativo, edificioId, espacos, empresas, podeEditar, fechar
         <Etiqueta className="pt-2">Serviço</Etiqueta>
         <div className="grid gap-4 sm:grid-cols-2">
           {escolha("empresa_responsavel_id", "Empresa responsável", [{ value: "", label: "Sem empresa" }, ...empresas.map((e) => ({ value: e.id, label: e.nome }))])}
+          {comFornecedor && t === "equipamento" ? escolha("fornecedor_id", "Quem dá assistência", [{ value: "", label: "Por dizer" }, ...(fornecedores.data?.fornecedores ?? []).map((x) => ({ value: x.id, label: x.nome }))]) : null}
           {escolha("criticidade", "Criticidade", CRITICIDADES.map((c) => ({ value: c.id, label: c.nome })))}
           {texto("categoria", "Categoria", { placeholder: t === "equipamento" ? "Ex.: AVAC" : t === "espaco" ? "Ex.: Escritório" : "Ex.: Receção" })}
           {texto("subcategoria", "Subcategoria", { placeholder: t === "equipamento" ? "Ex.: Split mural" : "" })}

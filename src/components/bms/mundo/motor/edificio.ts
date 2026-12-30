@@ -171,7 +171,7 @@ export function malhasDoAndar(c: Construcao, p: PisoC, terreo: boolean): MalhasA
   const rede = redeDoPiso(p, c.fachada ?? null), buracos = buracosDoPiso(c, p.nivel);
   for (const s of p.salas) {
     const chao: Tinta = { cor: cor(corDoChao(s.chao)), pad: padDoChao(s.chao) };
-    for (const r of chaoDaSala(s, buracos)) g.caixa(r.x0, -LAJE, r.z0, r.x1, 0, r.z1, { topo: chao, fundo: LAJE_COR }, { dentro: 0.95 });
+    for (const r of chaoDaSala(s, buracos)) g.caixa(r.x0, -LAJE, r.z0, r.x1, 0, r.z1, { topo: chao, fundo: LAJE_COR }, { dentro: s.aberta ? 0 : 0.95 });
     // a testa da laje, à volta da sala (uma faixa fina, com a espessura das paredes)
     const e = 0.1;
     g.caixa(s.x - e, -LAJE, s.z - e, s.x + s.larg + e, -0.002, s.z + s.prof + e, { xp: LAJE_COR, xn: LAJE_COR, zp: LAJE_COR, zn: LAJE_COR });

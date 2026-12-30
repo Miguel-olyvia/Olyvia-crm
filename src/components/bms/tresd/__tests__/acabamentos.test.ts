@@ -176,3 +176,15 @@ describe("o cliente e as ferramentas", () => {
     expect(dicaDoMomento({ ferramenta: "pintar", papel: "equipa", naMao: null, sel: null })).toMatch(/parede/);
   });
 });
+
+describe("zonas ao ar livre", () => {
+  const rua = sala("rua", 5, 0, 20, 6, { aberta: true });
+  it("não levam telhado", () => expect(zonasATelhar(piso(0, [sala("a", 0, 0, 5, 4), rua]), null)).toEqual([{ x0: 0, z0: 0, x1: 5, z1: 4 }]));
+  it("guardam-se e voltam a ler-se; outra coisa que não «sim» não conta", () => {
+    const salas = lerConstrucao({ v: 1, pisos: [piso(0, [rua, { ...sala("b", 0, 0, 5, 4), aberta: "sim" } as unknown as SalaC])] })!.pisos[0]!.salas;
+    expect(salas[0]!.aberta).toBe(true); expect("aberta" in salas[1]!).toBe(false);
+  });
+  it("abrir uma sala é mexer na planta: quem só arruma não pode", () => {
+    const c = (a: SalaC): Construcao => ({ v: 1, pisos: [piso(0, [a])] }); expect(soMudouOPermitido(c(rua), c(rua))).toBe(true); expect(soMudouOPermitido(c(sala("rua", 5, 0, 20, 6)), c(rua))).toBe(false);
+  });
+});

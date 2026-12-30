@@ -205,7 +205,7 @@ export function ambienteDaSala(p: PisoC, s: SalaC, equipamentos?: readonly Forma
 
 /** O ambiente de todas as salas de um piso (por id). */
 export function ambientesDoPiso(p: PisoC, equipamentos?: ReadonlyMap<string, readonly Forma[]>): Map<string, AmbienteSala> {
-  return new Map(p.salas.map((s) => [s.id, ambienteDaSala(p, s, equipamentos ? equipamentos.get(s.id) ?? [] : undefined)]));
+  return new Map(p.salas.filter((s) => !s.aberta).map((s) => [s.id, ambienteDaSala(p, s, equipamentos ? equipamentos.get(s.id) ?? [] : undefined)]));
 }
 
 /** O ambiente do edifício: a média das salas, pesada pela área (0 se não há salas). */
@@ -214,6 +214,7 @@ export function ambienteDoEdificio(c: Construcao, equipamentosDoPiso?: (p: PisoC
   for (const p of c.pisos) {
     const eq = equipamentosDoPiso?.(p);
     for (const s of p.salas) {
+    if (s.aberta) continue; // o ambiente é o das salas: cá fora não se pedem luzes nem quadros
     const a = ambienteDaSala(p, s, eq ? eq.get(s.id) ?? [] : undefined);
     const peso = Math.max(1, s.larg * s.prof);
     soma += a.pontos * peso;

@@ -213,17 +213,19 @@ function ladoPorNormal(nx: number, nz: number): Lado {
  * retângulos que der (um telhado por retângulo, como no jogo). Os retângulos não se sobrepõem.
  */
 export function zonasATelhar(piso: Pick<PisoC, "salas">, deCima: Pick<PisoC, "salas"> | null): Ret[] {
-  if (!piso.salas.length) return [];
+  // o que está ao ar livre não leva telhado; mas um terraço por cima de uma sala tapa-a
+  const cobertas = piso.salas.filter((s) => !s.aberta);
+  if (!cobertas.length) return [];
   const cima = deCima?.salas ?? [];
-  const xs = [...new Set([...piso.salas, ...cima].flatMap((s) => [s.x, s.x + s.larg]))].sort((a, b) => a - b);
-  const zs = [...new Set([...piso.salas, ...cima].flatMap((s) => [s.z, s.z + s.prof]))].sort((a, b) => a - b);
+  const xs = [...new Set([...cobertas, ...cima].flatMap((s) => [s.x, s.x + s.larg]))].sort((a, b) => a - b);
+  const zs = [...new Set([...cobertas, ...cima].flatMap((s) => [s.z, s.z + s.prof]))].sort((a, b) => a - b);
   const nx = xs.length - 1, nz = zs.length - 1;
   if (nx <= 0 || nz <= 0) return [];
   const dentro = (l: readonly Pick<SalaC, "x" | "z" | "larg" | "prof">[], x: number, z: number) => l.some((s) => x > s.x && x < s.x + s.larg && z > s.z && z < s.z + s.prof);
   const livre = new Uint8Array(nx * nz);
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
     const cx = (xs[i]! + xs[i + 1]!) / 2, cz = (zs[j]! + zs[j + 1]!) / 2;
-    livre[j * nx + i] = dentro(piso.salas, cx, cz) && !dentro(cima, cx, cz) ? 1 : 0;
+    livre[j * nx + i] = dentro(cobertas, cx, cz) && !dentro(cima, cx, cz) ? 1 : 0;
   }
   const out: Ret[] = [];
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {

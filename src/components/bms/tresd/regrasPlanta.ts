@@ -24,6 +24,8 @@ const MARGEM = 1;
 const CORREDOR = 1.2;
 /** A laje nunca passa disto, mesmo com uma posição gravada absurda (essa fica encostada à parede). */
 const LADO_MAX = 200;
+/** O que se construiu à mão pode ser um condomínio inteiro: a laje vai até onde vão as coordenadas de uma construção. */
+const LADO_MAX_CONSTRUIDO = 620;
 const entre = (v: number, min: number, max: number) => Math.min(Math.max(v, min), Math.max(min, max));
 
 /**
@@ -400,8 +402,9 @@ export function gerarPlanta(ativos: readonly AtivoPlanta[], opcoes: OpcoesPlanta
     largura = Math.max(largura, p.x + (r ? r.larg / 2 : 0.5) + MARGEM);
     profundidade = Math.max(profundidade, p.z + (r ? r.prof / 2 : 0.5) + MARGEM);
   }
-  largura = Math.min(LADO_MAX, Math.round(largura * 10) / 10);
-  profundidade = Math.min(LADO_MAX, Math.round(profundidade * 10) / 10);
+  const ladoMax = limC ? LADO_MAX_CONSTRUIDO : LADO_MAX;
+  largura = Math.min(ladoMax, Math.round(largura * 10) / 10);
+  profundidade = Math.min(ladoMax, Math.round(profundidade * 10) / 10);
   // centra a arrumação de cada piso na laje comum
   for (const rets of arrumados.values()) {
     const mx = Math.max(...rets.map((r) => r.x0 + r.larg)) + MARGEM, mz = Math.max(...rets.map((r) => r.z0 + r.prof)) + MARGEM;

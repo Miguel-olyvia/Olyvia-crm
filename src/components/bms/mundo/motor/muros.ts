@@ -44,7 +44,7 @@ export interface Rede { muros: Muro[]; tortos: MuroTorto[]; vaos: Vao[] }
 const E = 1e-4;
 const chave = (v: number) => Math.round(v * 1000);
 const salaEm = (p: PisoC, x: number, z: number): SalaC | undefined =>
-  p.salas.find((s) => x > s.x + E && x < s.x + s.larg - E && z > s.z + E && z < s.z + s.prof - E);
+  p.salas.find((s) => !s.aberta && x > s.x + E && x < s.x + s.larg - E && z > s.z + E && z < s.z + s.prof - E);
 
 interface Linha { eixo: "x" | "z"; c: number; trocos: { de: number; ate: number; solta?: { acab?: readonly [IdAcab | null, IdAcab | null]; inverte: boolean } }[] }
 
@@ -59,6 +59,7 @@ function linhasDoPiso(p: PisoC): { linhas: Linha[]; tortos: MuroTorto[] } {
     l.trocos.push({ de: Math.min(a, b), ate: Math.max(a, b), solta });
   };
   for (const s of p.salas) {
+    if (s.aberta) continue; // uma zona ao ar livre: só o chão
     junta("x", s.z, s.x, s.x + s.larg);
     junta("x", s.z + s.prof, s.x, s.x + s.larg);
     junta("z", s.x, s.z, s.z + s.prof);
