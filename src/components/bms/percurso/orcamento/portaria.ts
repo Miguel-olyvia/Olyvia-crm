@@ -38,11 +38,6 @@ export function condicoesDe(o: Orcamento): string {
   return `${CONDICOES_BASE}\n${daPortaria(diz(postos, (i) => i.feriados === true), param.length ? diz(param, (i) => i.almoco !== false) : null)}`;
 }
 
-/** O que os feriados custam num turno, por mês. Só a gerência recebe os custos. A base soma-os por hora, por isso repartem-se pelas horas de cada turno. */
-export function custoDosFeriados(o: Orcamento, id: string): number {
-  const horas = (x: string) => { const l = o.conta?.linhas.find((y) => y.id === x); return l ? l.dia + l.noite : 0; }, com = o.itens.filter((i) => i.incluido && i.tipo === "posto" && i.feriados === true), todas = com.reduce((s, i) => s + horas(i.id), 0);
-  return todas && com.some((i) => i.id === id) ? Math.round(((o.conta?.custos?.feriados ?? 0) * horas(id) * 100) / todas) / 100 : 0;
-}
 /** A margem do preço que está escrito, e a mínima da casa, em percentagem. A parte da estrutura vem da conta da base. Sem custos (quem não é da gerência), `null`. */
 export function margensDaPortaria(c: ContaPortaria, proposto: number | null): { /** Depois da estrutura: é a que conta para a mínima. */ agora: number; /** Antes de tirar a estrutura. */ antes: number; minima: number; maxima: number } | null {
   const k = c.custos, preco = proposto ?? c.tabela;
@@ -50,12 +45,23 @@ export function margensDaPortaria(c: ContaPortaria, proposto: number | null): { 
   const estrutura = k.estrutura / c.final, de = (p: number) => (1 - estrutura - k.custo / p) * 100;
   return { agora: de(preco), antes: (1 - k.custo / preco) * 100, minima: de(k.minimo), maxima: Math.min(70, Math.floor((1 - estrutura) * 100) - 5) };
 }
+const acima = (p: number): number => (p >= 200 ? Math.ceil(p - 1e-6) : Math.ceil(p * 100 - 1e-6) / 100);
 /** O preço que dá esta margem, já com a estrutura. Arredonda para cima ao euro, para nunca ficar aquém do que se pediu. */
 export function precoDaMargem(c: ContaPortaria, margem: number): number {
   const k = c.custos!, preco = k.custo / (1 - k.estrutura / c.final - margem / 100);
-  return preco >= 200 ? Math.ceil(preco - 1e-6) : Math.ceil(preco * 100 - 1e-6) / 100;
+  return acima(preco);
 }
-export const mudarPortaria = (o: Orcamento, d: Partial<PrecoPortaria>): Orcamento => ({ ...o, portaria: { ...SEM_PRECO, ...o.portaria, ...d } });
+/** A barra da margem: o preço, e quanto ele é do de tabela, para acompanhar os turnos que mudarem depois. */
+export const pelaMargem = (o: Orcamento, c: ContaPortaria, margem: number): Orcamento => { const proposto = precoDaMargem(c, margem); return mudarPortaria(o, { proposto, fator: c.tabela > 0 ? proposto / c.tabela : undefined }); };
+/** Mudaram as horas ou os feriados: o preço que veio da barra muda com o de tabela. O que se escreveu à mão fica. */
+export function acompanhar(o: Orcamento, c: ContaPortaria): Orcamento {
+  const p = o.portaria;
+  if (o.intacto || !p?.fator || p.proposto == null || c.tabela <= 0 || c.incompletas) return o;
+  const proposto = acima(p.fator * c.tabela);
+  return proposto === p.proposto ? o : mudarPortaria(o, { proposto, fator: p.fator });
+}
+/** Um preço escrito à mão deixa de acompanhar os turnos. */
+export const mudarPortaria = (o: Orcamento, d: Partial<PrecoPortaria>): Orcamento => ({ ...o, portaria: { ...SEM_PRECO, ...o.portaria, ...("proposto" in d ? { fator: undefined } : {}), ...d } });
 /** Acertar um total. Na portaria escreve-se o preço proposto; o resto reparte-se pelas linhas, como sempre. */
 export function acertarTotal(o: Orcamento, total: number, conta: ContaPortaria | null | undefined): Orcamento {
   if (!conta || !o.servicos.includes("concierge")) return repartir(o, incluidos(o), total);

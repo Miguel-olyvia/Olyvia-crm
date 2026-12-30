@@ -1,7 +1,7 @@
 // O modelo da portaria no ecrã. Os valores são inventados: os da casa só existem na base.
 import { describe, expect, it } from "vitest";
 import { linhaLivre, orcamentoLivre, orcamentoNovo, postoNovo, trocarServico, type ContaPortaria, type ItemOrc, type Orcamento } from "./contas";
-import { PARAMETROS, acertarTotal, aplicarConta, condicoesDe, custoDosFeriados, entradaDaConta, estadoDe, margensDaPortaria, paraEcra, paraGuardar, precoDaMargem, problemaDaPortaria, valorEm } from "./portaria";
+import { PARAMETROS, acertarTotal, acompanhar, aplicarConta, condicoesDe, entradaDaConta, estadoDe, margensDaPortaria, mudarPortaria, paraEcra, paraGuardar, pelaMargem, precoDaMargem, problemaDaPortaria, valorEm } from "./portaria";
 import { dadosDaProposta } from "./unico";
 
 const novo = (servicos: Orcamento["servicos"] = ["concierge"]) => orcamentoLivre(orcamentoNovo({ titulo: "Ensaio", servicos, valor: null, levantado: null, precos: { taxas: {}, ritmo: 250, margem: 20 }, hoje: "2030-01-01" }), 20);
@@ -64,10 +64,12 @@ describe("acertos", () => {
     const o = com([posto(), { ...linhaLivre("limpeza", 0), id: "l", nome: "Limpeza", preco: 100 }], { servicos: ["concierge", "limpeza"] });
     expect(acertarTotal(o, 1320, conta()).itens.find((i) => i.id === "l")!.preco).toBe(300);
   });
-  it("o custo dos feriados reparte-se só pelos turnos que os fazem, e só para a gerência", () => {
-    const itens = [posto({ feriados: true }), posto({ id: "q", feriados: true }), posto({ id: "r" })], linhas = [{ id: "p", dia: 100, noite: 0, tabela: 1 }, { id: "q", dia: 0, noite: 300, tabela: 1 }, { id: "r", dia: 50, noite: 0, tabela: 1 }], custos = { feriados: 40 } as never;
-    const o = { ...com(itens), conta: conta({ linhas, custos }) }; expect(["p", "q", "r"].map((x) => custoDosFeriados(o, x))).toEqual([10, 30, 0]);
-    expect(custoDosFeriados({ ...o, conta: conta({ linhas }) }, "p")).toBe(0);
+  it("o preço da barra acompanha os turnos, e o que se escreveu à mão fica", () => {
+    const custos = { horas: 600, noite: 0, feriados: 0, extras: 0, custo: 600, minimo: 800, estrutura: 100, margem: 300, margem_pct: 0.3 }, c = conta({ tabela: 1000, final: 1000, custos });
+    const o = pelaMargem(com([posto()]), c, 40); expect(o.portaria!.proposto).toBe(1200); expect(acompanhar(o, c)).toBe(o);
+    const maior = conta({ tabela: 1100, final: 1200 }), y = acompanhar(o, maior); expect(y.portaria!.proposto).toBe(1320); expect(acompanhar(y, maior)).toBe(y); expect(acompanhar(y, c).portaria!.proposto).toBe(1200);
+    const mao = mudarPortaria(o, { proposto: 1150 }); expect(acompanhar(mao, maior)).toBe(mao); expect(acompanhar({ ...o, intacto: true }, maior).portaria!.proposto).toBe(1200);
+    expect(mudarPortaria(o, { motivo: "x" }).portaria!.fator).toBeCloseTo(1.2);
   });
   it("vale o valor mais recente que já começou", () => {
     const l = [{ id: "1", codigo: "P_X", valor: 1, desde: "2026-01-01" }, { id: "2", codigo: "P_X", valor: 2, desde: "2027-01-01" }];

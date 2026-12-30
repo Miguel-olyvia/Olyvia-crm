@@ -104,14 +104,14 @@ export interface Unico {
   /** O cliente vê quantas pessoas vão e quantas horas. */
   mostrarGente: boolean;
 }
-export interface PrecoPortaria { /** Por mês, sem IVA; `null` = o de tabela. */ proposto: number | null; motivo: string; /** Ninguém da equipa trouxe este negócio. */ semAngariador?: boolean }
+export interface PrecoPortaria { /** Por mês, sem IVA; `null` = o de tabela. */ proposto: number | null; /** Veio da barra da margem: quanto é do preço de tabela. O preço acompanha os turnos. */ fator?: number; motivo: string; /** Ninguém da equipa trouxe este negócio. */ semAngariador?: boolean }
 export type EstadoPortaria = "vazio" | "pode" | "aprovacao" | "bloqueado";
 export interface PedidoAprovacao { id: string; preco: number; motivo: string; pedido_nome: string | null; pedido_em: string; aprovado: boolean | null; decidido_nome: string | null; decidido_em: string | null; nota: string | null }
 export interface CustosPortaria { horas: number; noite: number; feriados: number; extras: number; custo: number; minimo: number; estrutura: number; margem: number; margem_pct: number }
 /** O que a base devolve. `custos` e o custo de cada linha só vêm para a gerência. */
 export interface ContaPortaria {
   gerencia: boolean; horas_dia: number; horas_noite: number; tabela: number; final: number; desconto: boolean; incompletas: number; iva: number; estado: EstadoPortaria;
-  linhas: { id: string; dia: number; noite: number; tabela: number; custo?: number }[]; custos?: CustosPortaria; pedido: PedidoAprovacao | null;
+  linhas: { id: string; dia: number; noite: number; tabela: number; /** Quanto do preço é dos feriados. */ feriado?: number; custo?: number }[]; custos?: CustosPortaria; pedido: PedidoAprovacao | null;
 }
 /** Os valores de partida da casa. */
 export interface Precos { taxas: Partial<Record<Servico, number>>; ritmo: number; margem: number }

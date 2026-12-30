@@ -11,7 +11,7 @@ import { ASPETO_SERVICO, BotaoLigeiro, BotaoPrincipal, BotaoSecundario, CARTAO, 
 import { comIva, dinheiro } from "../regrasPercurso";
 import { doServico, linhaLivre, minutosDePausa, mudarItem, podeParar, postoNovo, somaHora, textoRotina, type ContaPortaria, type ItemOrc, type Orcamento } from "./contas";
 import { BarraMargem, EditorRotina, Numero, Passador, type Mexer } from "./pecasOrcamento";
-import { custoDosFeriados, estadoDe, margensDaPortaria, mudarPortaria, precoDaMargem, problemaDaPortaria } from "./portaria";
+import { estadoDe, margensDaPortaria, mudarPortaria, pelaMargem, problemaDaPortaria } from "./portaria";
 
 const horas = (h: number) => `${h.toLocaleString("pt-PT", { maximumFractionDigits: 1 })} h`, pc = (f: number) => `${(f * 100).toLocaleString("pt-PT", { maximumFractionDigits: 1 })}%`;
 const UTEIS = [1, 2, 3, 4, 5], TODOS = [1, 2, 3, 4, 5, 6, 7];
@@ -40,7 +40,7 @@ export function PassoPortaria({ negocioId, o, aCalcular, erro, mexer, item, valo
         {valores ? <BotaoLigeiro type="button" onClick={valores} aria-label="Valores da casa" className="shrink-0 max-sm:w-11 max-sm:px-0"><SlidersHorizontal className="h-4 w-4" aria-hidden="true" /><span className="max-sm:hidden">Valores da casa</span></BotaoLigeiro> : null}
       </div>
       {m ? <section aria-label="A margem" className={cn(CARTAO, "space-y-1 px-5 py-4")}>
-        <BarraMargem valor={m.agora} minima={m.minima - 0.05} maxima={m.maxima} aoMudar={(x) => mexer((y) => mudarPortaria(y, { proposto: precoDaMargem(c, x) }))} />
+        <BarraMargem valor={m.agora} minima={m.minima - 0.05} maxima={m.maxima} aoMudar={(x) => mexer((y) => pelaMargem(y, c, x))} />
         <p className="text-[15px] font-semibold tabular-nums"><span className={cn("mr-1.5 inline-block rounded-full px-2.5 py-0.5", TOM.lilas)}>{Math.round(m.antes)}%</span>antes de tirar a estrutura</p>
         <p className="text-sm text-muted-foreground">Arrasta e o preço acerta-se. A margem da barra já é depois da estrutura. Abaixo de {Math.ceil(m.minima - 0.05)}% precisa de aprovação. Só a gerência vê isto.</p>
       </section> : null}
@@ -63,7 +63,7 @@ function LinhaTurno({ negocioId, o, i, mexer, aberta, abrir, marcada, tirar }: {
   const id = useId(), caixa = useRef<HTMLDivElement>(null), l = o.conta.linhas.find((x) => x.id === i.id), mudar = (d: Partial<ItemOrc>) => mexer((x) => mudarItem(x, i.id, d)), para = minutosDePausa(i), fim = i.rotina && i.min ? somaHora(i.rotina.hora, i.min) : "";
   // só para o turno aberto: a mesma conta com a outra escolha, para dizer o que a hora de almoço pesa
   const outra = useMemo((): Orcamento | null => (aberta && i.incluido && podeParar(i) ? { ...o, portaria: undefined, itens: [{ ...i, almoco: i.almoco === false }] } : null), [aberta, i, o]);
-  const comOutra = useContaPortaria(negocioId, outra), peso = l && comOutra.conta && !comOutra.aCalcular ? Math.round(Math.abs(comOutra.conta.tabela - l.tabela) * 100) / 100 : 0, emFeriados = custoDosFeriados(o, i.id);
+  const comOutra = useContaPortaria(negocioId, outra), peso = l && comOutra.conta && !comOutra.aCalcular ? Math.round(Math.abs(comOutra.conta.tabela - l.tabela) * 100) / 100 : 0, emFeriados = l?.feriado;
   useEffect(() => { if (marcada) caixa.current?.scrollIntoView({ block: "center", behavior: "smooth" }); }, [marcada]);
   return (
     <div ref={caixa} className={cn("rounded-3xl bg-card shadow-cartao transition-opacity", !i.incluido && "opacity-60", marcada && "ring-[3px] ring-primary")}>
@@ -91,7 +91,7 @@ function LinhaTurno({ negocioId, o, i, mexer, aberta, abrir, marcada, tirar }: {
           <div className="space-y-2">
             {podeParar(i) ? <Tique titulo="Trabalha à hora de almoço" ligado={i.almoco !== false} aoMudar={(v) => mudar({ almoco: v })} ajuda={i.almoco !== false ? "Há sempre alguém no posto." : "Pára para almoçar. Esse tempo não se paga."} peso={peso ? <>{i.almoco !== false ? "+" : "−"}{dinheiro(peso)}<span className="block text-xs font-medium">por mês</span></> : null} /> : null}
             {podeParar(i) && i.almoco === false ? <Pastilhas rotulo="Quanto tempo pára" valor={String(para)} opcoes={PAUSAS} aoMudar={(v) => mudar({ pausa: Number(v) })} className="w-full bg-[hsl(var(--cartao-dentro))] shadow-none" /> : null}
-            <Tique titulo="Trabalha nos feriados" ligado={i.feriados === true} aoMudar={(v) => mudar({ feriados: v })} ajuda={i.feriados ? "O preço de tabela é o mesmo. O que muda é o custo." : "Nos feriados não vai ninguém."} peso={emFeriados ? <>+{dinheiro(emFeriados)}<span className="block text-xs font-medium">de custo por mês</span></> : null} />
+            <Tique titulo="Trabalha nos feriados" ligado={i.feriados === true} aoMudar={(v) => mudar({ feriados: v })} ajuda={i.feriados ? emFeriados === undefined ? "Falta correr o SQL «BMG 67» para o preço contar com isto." : "Quem trabalha recebe mais, e o preço sobe para o pagar." : "Nos feriados não vai ninguém."} peso={emFeriados ? <>+{dinheiro(emFeriados)}<span className="block text-xs font-medium">por mês</span></> : null} />
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <Campo id={`${id}n`} rotulo="Nome"><Input id={`${id}n`} value={i.nome} maxLength={200} placeholder="Ex.: Portaria principal" onChange={(e) => mudar({ nome: e.target.value })} className="h-12 font-bold" /></Campo>

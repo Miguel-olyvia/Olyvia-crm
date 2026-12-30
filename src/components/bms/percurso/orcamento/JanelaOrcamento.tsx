@@ -40,7 +40,7 @@ import { QuemVende, type Vende } from "./QuemVende";
 import { acertarLevantamento, incluidos, orcamentoDaPropostaAnterior, orcamentoDaAvenca, orcamentoLivre, orcamentoNovo, resumir, trocarServico, type Levantado, type Orcamento, type Partida, type Passo, type Precos } from "./contas";
 import { ChipMargem, type Mexer } from "./pecasOrcamento";
 import { dadosDaProposta, diasParaResponder, mudarUnico, problemaDoOrcamento, resumirUnico, trocarModo, ultimoDia, unicoAtivo, unicoDaProposta } from "./unico";
-import { aplicarConta, estadoDe, mudarPortaria, problemaDaPortaria } from "./portaria";
+import { acompanhar, aplicarConta, estadoDe, mudarPortaria, problemaDaPortaria } from "./portaria";
 import { VeCustos } from "./veCustos";
 
 export interface PropsOrcamento {
@@ -130,6 +130,8 @@ function Guiado({ negocio: n, resposta, fechar, voltar, enviada, combinada, clie
 
   // a portaria: quem faz as contas é a base; `v` é o orçamento com elas, e `o` é o que se guarda (sem custos lá dentro)
   const gerencia = useGerencia(), calculo = useContaPortaria(n.id, unicoAtivo(o) ? null : o), conta = calculo.conta, v = useMemo(() => aplicarConta(o, unicoAtivo(o) ? null : conta), [o, conta]), [valores, setValores] = useState(false);
+  // a margem que se escolheu na barra mantém-se quando mudam as horas ou os feriados
+  useEffect(() => { if (conta) setO((x) => acompanhar(x, conta)); }, [conta]);
   const ivaPosto = useRef(!nova);
   useEffect(() => { if (!conta || ivaPosto.current) return; ivaPosto.current = true; setO((x) => (x.iva_taxa === conta.iva ? x : { ...x, iva_taxa: conta.iva })); }, [conta]);
   // de quem é o negócio: guarda-se logo que se escolhe
