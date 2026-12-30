@@ -7,7 +7,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { useClientes, useGravarCliente, useGravarNegocio } from "@/hooks/bms/useBms";
 import { useTemCobrancas } from "@/hooks/bms/useCobrancasBms";
 import type { SituacaoVenda } from "@/hooks/bms/usePercursoBms";
-import { CANAIS, NOME_FASE, SERVICOS, numeroInvalido, numeroOuNulo, ouNulo, type Canal, type Cliente, type FaseNegocio, type Negocio, type Servico, type TipoEdificio } from "@/lib/bms/tipos";
+import { CANAIS, NOME_FASE, SERVICOS, euros, numeroInvalido, numeroOuNulo, ouNulo, type Canal, type Cliente, type FaseNegocio, type Negocio, type Servico, type TipoEdificio } from "@/lib/bms/tipos";
 import { cn } from "@/lib/utils";
 import { Predio } from "../Predio";
 import { JanelaForm } from "../contratos/JanelaForm";
@@ -45,6 +45,7 @@ export function JanelaNegocio({ negocio, venda, podeEditar, fechar, voltar, comV
   const mudar = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }));
   const passo = passoDaFase(f.fase);
   // com uma proposta a andar, o passo e o valor vêm dela: mudá-los à mão deixava o cartão a dizer uma coisa e o portal outra
+  const unico = negocio?.valor_unico ?? null;
   const presa = venda?.proposta === "enviada" || venda?.proposta === "ajuste" || venda?.proposta === "aceite";
 
   /** O que impede de gravar; vê-se antes de perguntar porque se perdeu. */
@@ -116,7 +117,7 @@ export function JanelaNegocio({ negocio, venda, podeEditar, fechar, voltar, comV
         <Etiqueta className="pl-1 text-sm text-foreground">De onde veio</Etiqueta>
         <div role="group" aria-label="De onde veio" className="flex flex-wrap gap-2">{CANAIS.map((c) => <button key={c.id} type="button" aria-pressed={f.canal === c.id} onClick={() => mudar("canal", f.canal === c.id ? "" : c.id)} className={cn("bms-mola min-h-11 rounded-full px-4 text-sm font-bold", f.canal === c.id ? "bg-primary text-primary-foreground" : "bg-[hsl(var(--cartao-dentro))] text-muted-foreground hover:text-foreground")}>{c.nome}</button>)}</div>
       </div> : null}
-      {negocio && !presa ? (
+      {unico != null ? <p className={cn("rounded-3xl px-5 py-4 text-[15px]", TOM.pessego)}><span className="font-bold">{euros(Number(unico))}</span> uma só vez, sem IVA</p> : negocio && !presa ? (
         <Campo id="n-valor" rotulo="Valor por mês (€)">
           <Input id="n-valor" inputMode="decimal" value={f.valor_mensal} onChange={(e) => mudar("valor_mensal", e.target.value)} className="h-11" />
         </Campo>

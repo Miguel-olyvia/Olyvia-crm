@@ -54,7 +54,9 @@ export function usePropostaAnterior(id: string | null) {
     enabled: !!id,
     queryFn: async () => {
       const ler = (mais: string) => lerBms<PropostaAnterior | null>(dbBms.from("bmg_beta_propostas").select(`titulo, linhas, periodicidade, data_inicio, iva_taxa, duracao_meses, mensagem, condicoes${mais}`).eq("id", id).maybeSingle());
-      try { return await ler(", documento"); } catch (e) { if (faltaSqlDoPercurso(e)) return ler(""); throw e; }
+      // o que se pede a mais depende dos SQL que a base já tem: pede-se tudo e vai-se tirando
+      for (const mais of [", documento, trabalho", ", documento"]) try { return await ler(mais); } catch (e) { if (!faltaSqlDoPercurso(e)) throw e; }
+      return ler("");
     },
   });
 }

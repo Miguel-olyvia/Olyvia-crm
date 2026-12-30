@@ -199,7 +199,7 @@ function ListaNegocios({ passo, itens, vazio, nomeCliente, podeEditar, seguinte,
               {a ? <span className={cn("mt-2 flex w-fit max-w-full items-center gap-2 rounded-2xl px-2.5 py-1 text-xs font-bold", TOM[a.tom])}>{a.vivo ? <span aria-hidden="true" className="bms-pulsa ml-0.5 h-2.5 w-2.5 shrink-0 rounded-full bg-[hsl(var(--bms-menta-t))]" /> : null}<span className="line-clamp-3 min-w-0 break-words">{a.texto}</span></span> : null}
               <span className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
                 <span className="flex gap-1">{n.servicos.map((x) => <ChipServico key={x} servico={x} curto />)}</span>
-                {n.valor_mensal ? <span className="whitespace-nowrap text-sm font-bold tabular-nums">{euros(n.valor_mensal).replace(",00", "")}<span className="font-medium text-muted-foreground"> /mês</span></span> : null}
+                {n.valor_unico ? <span className="whitespace-nowrap text-sm font-bold tabular-nums">{euros(Number(n.valor_unico)).replace(",00", "")}<span className="font-medium text-muted-foreground"> uma vez</span></span> : n.valor_mensal ? <span className="whitespace-nowrap text-sm font-bold tabular-nums">{euros(n.valor_mensal).replace(",00", "")}<span className="font-medium text-muted-foreground"> /mês</span></span> : null}
               </span>
             </button>
             {podeEditar && s ? (

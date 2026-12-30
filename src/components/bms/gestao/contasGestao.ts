@@ -3,6 +3,7 @@
 // ao check-out; o que ainda não se fez conta pela duração prevista). O que não se sabe diz-se, não se inventa.
 import type { Servico } from "@/lib/bms/tipos";
 import { mesesDaPeriodicidade } from "../cobrancas/regrasCobrancas";
+import { eUnica } from "../percurso/regrasPercurso";
 import { diaLisboa } from "../tarefas/regrasTarefas";
 import type { Mapa } from "./mapaOrcamento";
 
@@ -42,7 +43,7 @@ export const margemTexto = (c: Pick<Conta, "margem" | "semCusto" | "semTrabalho"
 
 /** A avença de um contrato por mês, sem IVA. O valor do contrato é o de cada pagamento, que pode ser de três em três meses; `null` se não se sabe de quanto em quanto tempo se paga. */
 export function avencaPorMes(c: Pick<ContratoGestao, "tem_avenca" | "valor_avenca" | "periodicidade_pagamento">): number | null {
-  if (!c.tem_avenca || !(Number(c.valor_avenca) > 0)) return 0;
+  if (!c.tem_avenca || !(Number(c.valor_avenca) > 0) || eUnica(c.periodicidade_pagamento)) return 0;
   const meses = mesesDaPeriodicidade(c.periodicidade_pagamento);
   return meses ? Number(c.valor_avenca) / meses : null;
 }
@@ -100,6 +101,11 @@ export function contasDoMes(d: DadosGestao, mes: string, so?: Servico): Mes {
   const somar = (lado: Lado, cliente: string, f: (c: Conta) => void) => { if (so && lado !== so) return; f(r.total); f(em(r.porServico, lado)); f(em(r.porCliente, cliente)); };
 
   for (const c of d.contratos) {
+    // um trabalho de uma só vez vale inteiro no mês em que se faz, e não é avença
+    if (eUnica(c.periodicidade_pagamento)) {
+      if (mesDe(c.data_inicio) === mes && (c.estado === "ativo" || c.estado === "terminado")) for (const [lado, p] of partesDoContrato(c.linhas)) somar(lado, c.cliente_id, (x) => { x.extras += Number(c.valor_avenca ?? 0) * p; });
+      continue;
+    }
     const porMes = avencaPorMes(c), parte = parteDoMes(c, mes);
     if (porMes === null && parte > 0) r.semPrazo.push(c);
     const v = paradoSemData(c) ? d.faturas.reduce((s, f) => s + (f.contrato_id === c.id && f.estado !== "anulada" ? faturaNoMes(f, mes) : 0), 0) : (porMes ?? 0) * parte;
@@ -176,7 +182,7 @@ export function decisoes({ d, m, alvo, cliente, dinheiro, emRenovacao, orcamento
   if (atraso.nAtraso) r.push({ peso: 1e5 + atraso.emAtraso, x: { id: "atraso", tom: "alerta", titulo: `${dinheiro(atraso.emAtraso)} em atraso`, detalhe: atraso.nAtraso === 1 ? "Um pagamento passou do prazo" : `${atraso.nAtraso} pagamentos passaram do prazo`, para: "/bmg/cobrancas", valor: atraso.emAtraso } });
   const ate = new Date(Date.parse(`${d.hoje}T12:00:00Z`) + DIAS_DE_RENOVAR * 864e5).toISOString().slice(0, 10);
   for (const c of m.semPrazo) r.push({ peso: 2e4, x: { id: `prazo-${c.id}`, tom: "aviso", titulo: `Falta a periodicidade no contrato de ${cliente(c.cliente_id)}`, detalhe: `Diz ${dinheiro(Number(c.valor_avenca))}, mas não de quanto em quanto tempo. Não entra na receita`, para: `/bmg/clientes/${c.cliente_id}?sep=contratos` } });
-  if (emRenovacao) for (const c of d.contratos) if (c.estado === "ativo" && c.data_fim && c.data_fim >= d.hoje && c.data_fim <= ate && !emRenovacao.has(c.id)) {
+  if (emRenovacao) for (const c of d.contratos) if (c.estado === "ativo" && !eUnica(c.periodicidade_pagamento) && c.data_fim && c.data_fim >= d.hoje && c.data_fim <= ate && !emRenovacao.has(c.id)) {
     const dias = Math.round((Date.parse(c.data_fim) - Date.parse(d.hoje)) / 864e5), porMes = avencaPorMes(c);
     r.push({ peso: (porMes ?? 0) * 12, x: { id: `fim-${c.id}`, tom: "aviso", titulo: `O contrato de ${cliente(c.cliente_id)} acaba ${dias === 0 ? "hoje" : dias === 1 ? "amanhã" : `daqui a ${dias} dias`}`, detalhe: `${porMes ? `São ${dinheiro(porMes)} por mês. ` : ""}A renovação ainda não começou`, para: `/bmg/clientes/${c.cliente_id}?sep=contratos`, valor: porMes ?? undefined } });
   }

@@ -1,7 +1,7 @@
 // O orçamento, passo a passo: o edifício, cada serviço com o que lhe é próprio, todas as linhas com a cobrança, e a proposta. O que se escreve
 // guarda-se sozinho; as contas veem-se sempre em baixo.
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Building2, Check, CloudOff, Eye, FileText, ListChecks, Loader2, Send, type LucideIcon } from "lucide-react";
+import { ArrowLeft, ArrowRight, Building2, Check, CloudOff, Coins, Eye, FileText, ListChecks, Loader2, PackageOpen, Send, UsersRound, type LucideIcon } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { mensagemErro, useClientes } from "@/hooks/bms/useBms";
 import { useContratoRenovado } from "@/hooks/bms/useHistoricoBms";
@@ -17,20 +17,26 @@ import { ASPETO_SERVICO, BotaoLigeiro, BotaoPrincipal, BotaoSecundario, Carregan
 import { clienteComONome } from "../../regrasFluxo";
 import { TEXTO_FALTA, oQueFalta } from "../regrasLevantamento";
 import { somarDias } from "../../tarefas/regrasTarefas";
-import { PERIODICIDADES, comIva, dinheiro, inicioDaRenovacao, type Periodicidade } from "../regrasPercurso";
+import { cadaQuanto, comIva, dinheiro, eUnica, inicioDaRenovacao, mesesDe, type Periodicidade } from "../regrasPercurso";
 import { aArrastar } from "./Arrastar";
 import { PassoDocumento, type FolhaDaProposta } from "./PassoDocumento";
 import { PassoEdificio } from "./PassoEdificio";
+import { PassoEquipa } from "./PassoEquipa";
 import { PassoLinhas } from "./PassoLinhas";
+import { PassoMaterial } from "./PassoMaterial";
+import { PassoPreco } from "./PassoPreco";
 import { PassoServico } from "./PassoServico";
 import { PassoVer } from "./PassoVer";
-import { acertarLevantamento, incluidos, orcamentoDaPropostaAnterior, orcamentoNovo, paraBase, problema, resumir, trocarServico, type Levantado, type Orcamento, type Partida, type Passo, type Precos } from "./contas";
+import { acertarLevantamento, incluidos, orcamentoDaPropostaAnterior, orcamentoNovo, resumir, trocarServico, type Levantado, type Orcamento, type Partida, type Passo, type Precos } from "./contas";
 import { ChipMargem, type Mexer } from "./pecasOrcamento";
+import { dadosDaProposta, diasParaResponder, mudarUnico, problemaDoOrcamento, resumirUnico, trocarModo, ultimoDia, unicoAtivo, unicoDaProposta } from "./unico";
 
 export interface PropsOrcamento {
   negocio: Negocio; fechar: () => void; /** O passo de onde se veio, para o primeiro passo também ter «Voltar». */ voltar?: () => void; enviada: (propostaId: string) => void;
   /** O que o cliente disse da proposta anterior: pediu um ajuste, ou não aceitou. */ resposta?: { ajuste: boolean; texto: string } | null;
   /** Voltar ao levantamento; falta enquanto a base não o tiver. */ rever?: () => void;
+  /** Escolher o edifício de um trabalho de uma só vez, sem passar pelo levantamento. */ onde?: () => void;
+  /** Abriu-se já para um trabalho de uma só vez. */ unico?: boolean;
   /** A proposta que já se enviou neste negócio. */ anterior: string | null;
 }
 const IDS: string[] = [];
@@ -55,29 +61,39 @@ export function JanelaOrcamento({ anterior: ultima, ...props }: PropsOrcamento) 
     const dia = hoje(), inicio = renova ? inicioDaRenovacao(velho.data?.data_fim ?? null, dia) : undefined;
     const d: Partida = { titulo: n.titulo, servicos: n.servicos, valor: n.valor_mensal == null ? null : Number(n.valor_mensal), levantado: lev.levantado, precos: casa.precos, hoje: dia, mudar: inicio };
     const g = rascunho.data?.orcamento;
-    let o = g && (g.base ?? null) === anterior ? g : p.data ? { ...orcamentoDaPropostaAnterior(p.data, d), base: anterior, intacto: true } : orcamentoNovo(d);
+    let o = g && (g.base ?? null) === anterior ? g : p.data && eUnica(p.data.periodicidade) ? daUnica(p.data, d, anterior) : p.data ? { ...orcamentoDaPropostaAnterior(p.data, d), base: anterior, intacto: true } : orcamentoNovo(d);
+    if (props.unico) o = trocarModo(o, true, dia, casa.precos.margem);
     // responde-se a um pedido novo: a mensagem da proposta anterior já não serve
     if (o.intacto && props.resposta) o = { ...o, mensagem: "", intacto: false };
     // um orçamento começado antes de se saberem os custos ganha-os agora
     o = { ...o, taxas: { ...casa.precos.taxas, ...Object.fromEntries(Object.entries(o.taxas).filter(([, v]) => v)) } };
+    // num trabalho de uma só vez as linhas do levantamento não contam: não se fala delas
+    if (unicoAtivo(o)) return { o: acertarLevantamento(o, lev.incerto ? null : lev.levantado, casa.precos.margem).o, nota: null };
     if (lev.incerto) return { o, nota: "Não foi possível ler o desenho em 3D todo. As linhas ficaram como estavam: confere as áreas antes de enviar." };
     const a = acertarLevantamento(o, lev.levantado, casa.precos.margem), veioDeAntes = !!g || !!p.data;
     const partes = [a.entraram ? `${a.entraram === 1 ? "entrou 1 linha nova" : `entraram ${a.entraram} linhas novas`}` : "", a.sairam ? `${a.sairam === 1 ? "saiu 1 que já não existe" : `saíram ${a.sairam} que já não existem`}` : ""].filter(Boolean).join(" e ");
     return { o: a.o, nota: veioDeAntes && partes ? `Pelo levantamento, ${partes}. Confirma os valores.` : null };
   };
-  const antes = props.resposta && p.data ? { total: comIva(p.data.linhas.reduce((t, l) => t + Number(l.valor), 0) * PERIODICIDADES.find((x) => x.id === p.data!.periodicidade)!.meses, Number(p.data.iva_taxa)), periodicidade: p.data.periodicidade } : null;
+  const antes = props.resposta && p.data ? { total: comIva(p.data.linhas.reduce((t, l) => t + Number(l.valor), 0) * mesesDe(p.data.periodicidade), Number(p.data.iva_taxa)), periodicidade: p.data.periodicidade } : null;
   const m = n.edificio_id ? medidas.porEdificio.get(n.edificio_id) : undefined;
   return (
     <Guiado
       {...props} partida={partida} levantado={lev.levantado} precos={casa.precos} precosGuardados={casa.guardados} semSql={!!rascunho.data?.semSql} semModelos={casa.semSql} versao={rascunho.data?.versao ?? null} acaba={velho.data?.data_fim ?? null} antes={antes}
       aviso={medidas.error ? `Não foi possível ler as medidas do edifício. ${mensagemErro(medidas.error)}` : null}
-      faltaLevantar={(o) => { const f = props.rever && lev.levantado && m ? oQueFalta(o.servicos, n.edificio_id, m) : null; return f ? TEXTO_FALTA[f] : null; }}
+      semUnica={n.valor_unico === undefined}
+      faltaLevantar={(o) => { if (unicoAtivo(o)) return n.edificio_id ? null : "Falta dizer onde é."; const f = props.rever && lev.levantado && m ? oQueFalta(o.servicos, n.edificio_id, m) : null; return f ? TEXTO_FALTA[f] : null; }}
     />
   );
 }
 
-function Guiado({ negocio: n, resposta, fechar, voltar, enviada, rever, partida, levantado, precos, precosGuardados, semSql, semModelos, versao, acaba, antes, aviso, faltaLevantar }: Omit<PropsOrcamento, "anterior"> & {
-  partida: () => { o: Orcamento; nota: string | null }; levantado: Levantado | null; precos: Precos; precosGuardados: Partial<Precos> | null; semSql: boolean; semModelos: boolean; versao: number | null; acaba: string | null; antes: { total: number; periodicidade: Periodicidade } | null; aviso: string | null; faltaLevantar: (o: Orcamento) => string | null;
+/** A última proposta foi de uma só vez, e o rascunho dela já não existe: refaz-se a partir do que seguiu. */
+function daUnica(p: NonNullable<ReturnType<typeof usePropostaAnterior>["data"]>, d: Partida, base: string | null): Orcamento {
+  const o = trocarModo({ ...orcamentoNovo(d), base, mensagem: p.mensagem ?? "", iva_taxa: Number(p.iva_taxa) }, true, d.hoje, d.precos.margem);
+  return { ...(p.trabalho ? mudarUnico(o, () => unicoDaProposta({ ...p, trabalho: p.trabalho! }, d.hoje, d.precos.margem)) : o), intacto: true };
+}
+
+function Guiado({ negocio: n, resposta, fechar, voltar, enviada, rever, onde, unico, semUnica, partida, levantado, precos, precosGuardados, semSql, semModelos, versao, acaba, antes, aviso, faltaLevantar }: Omit<PropsOrcamento, "anterior"> & {
+  semUnica: boolean; partida: () => { o: Orcamento; nota: string | null }; levantado: Levantado | null; precos: Precos; precosGuardados: Partial<Precos> | null; semSql: boolean; semModelos: boolean; versao: number | null; acaba: string | null; antes: { total: number; periodicidade: Periodicidade } | null; aviso: string | null; faltaLevantar: (o: Orcamento) => string | null;
 }) {
   const [inicio] = useState(partida), [o, setO] = useState(inicio.o), [nota, setNota] = useState(inicio.nota ?? aviso);
   const [passo, setPasso] = useState<Passo>("edificio"), [vistos, setVistos] = useState<ReadonlySet<Passo>>(new Set(["edificio"])), [foco, setFoco] = useState<string | null>(null), [erro, setErro] = useState<string | null>(null), [aEnviar, setAEnviar] = useState(false);
@@ -86,19 +102,24 @@ function Guiado({ negocio: n, resposta, fechar, voltar, enviada, rever, partida,
   const [clienteEscolhido, setCliente] = useState<string | null>(null), [nome, setNome] = useState(n.titulo);
   const clienteId = n.cliente_id ?? clienteEscolhido ?? clienteComONome(n.titulo, clientes ?? [])?.id ?? "", nomeCliente = clientes?.find((c) => c.id === clienteId)?.nome ?? nome;
 
-  const { guardar } = guarda, primeira = useRef(true);
+  // quem escolheu «uma só vez» antes de abrir já decidiu: isso fica guardado mesmo que feche sem escrever mais nada
+  const { guardar } = guarda, primeira = useRef(!unico);
   // o que mudou guarda-se; abrir e fechar sem mexer não deixa rasto
   useEffect(() => { if (primeira.current) { primeira.current = false; return; } guardar(o); }, [o, guardar]);
   const mexer: Mexer = (f) => { setErro(null); setFoco(null); setO((x) => { const y = f(x); return y === x ? x : { ...y, intacto: false }; }); };
 
-  const passos: { id: Passo; nome: string; Icone: LucideIcon }[] = [
+  const uma = unicoAtivo(o) ? o : null;
+  const passos: { id: Passo; nome: string; Icone: LucideIcon }[] = uma ? [
+    { id: "edificio", nome: "Edifício", Icone: Building2 }, { id: "equipa", nome: "Equipa", Icone: UsersRound }, { id: "material", nome: "Material", Icone: PackageOpen }, { id: "linhas", nome: "Preço", Icone: Coins }, { id: "documento", nome: "Proposta", Icone: FileText }, { id: "ver", nome: "Ver e enviar", Icone: Eye },
+  ] : [
     { id: "edificio", nome: "Edifício", Icone: Building2 }, ...o.servicos.map((s) => ({ id: s as Passo, nome: SERVICOS.find((x) => x.id === s)!.nome, Icone: ASPETO_SERVICO[s].Icone })), { id: "linhas", nome: "Linhas", Icone: ListChecks }, { id: "documento", nome: "Proposta", Icone: FileText }, { id: "ver", nome: "Ver e enviar", Icone: Eye },
   ];
-  const k = Math.max(0, passos.findIndex((p) => p.id === passo)), t = resumir(o, incluidos(o)), meses = PERIODICIDADES.find((p) => p.id === o.periodicidade)!.meses, falta = faltaLevantar(o);
+  const k = Math.max(0, passos.findIndex((p) => p.id === passo)), ru = uma ? resumirUnico(uma) : null, t = ru ? { ...ru, semPreco: 0 } : resumir(o, incluidos(o)), meses = uma ? 1 : mesesDe(o.periodicidade), falta = faltaLevantar(o);
   const problemaDe = (): { passo: Passo; texto: string; item?: string } | null => {
     if (!clienteId && !nome.trim()) return { passo: "edificio", texto: "Escreve o nome do cliente." };
     if (falta) return { passo: "edificio", texto: falta };
-    return problema(o, hoje());
+    if (uma && passo === "ver" && semUnica) return { passo: "ver", texto: "Falta correr o SQL «BMG 58». O que escreveste está guardado." };
+    return problemaDoOrcamento(o, hoje());
   };
   const porResolver = problemaDe(), iFalta = porResolver ? passos.findIndex((p) => p.id === porResolver.passo) : passos.length;
   const humor: Humor = !t.preco ? "dorme" : t.margem == null ? "assim" : t.margem < 10 ? "triste" : t.margem < 20 ? "assim" : "feliz";
@@ -117,7 +138,7 @@ function Guiado({ negocio: n, resposta, fechar, voltar, enviada, rever, partida,
   async function submeter() {
     setAEnviar(true); setErro(null);
     try {
-      const id = await enviar.mutateAsync({ negocioId: n.id, clienteId: clienteId || null, clienteNome: clienteId ? null : nome.trim(), dados: paraBase(o, semSql) });
+      const id = await enviar.mutateAsync({ negocioId: n.id, clienteId: clienteId || null, clienteNome: clienteId ? null : nome.trim(), dados: dadosDaProposta(o, semSql, hoje()) });
       // o rascunho fica preso à proposta que seguiu: se o cliente pedir um ajuste, os custos e as margens ainda cá estão
       guardar({ ...o, base: id, intacto: true });
       await guarda.gravarJa();
@@ -128,9 +149,9 @@ function Guiado({ negocio: n, resposta, fechar, voltar, enviada, rever, partida,
   async function sairPara(ir?: () => void) {
     if (await guarda.gravarJa()) ir?.(); else setErro("Não foi possível guardar o que já escreveste. Tenta outra vez antes de sair daqui.");
   }
-  const mudouPrecos = !semModelos && (o.servicos.some((s) => o.taxas[s] && o.taxas[s] !== precosGuardados?.taxas?.[s]) || (o.servicos.includes("limpeza") && o.ritmo !== (precosGuardados?.ritmo ?? precos.ritmo)));
-  const validade = somarDias(hoje(), o.validade_dias || 30);
-  const folha: FolhaDaProposta = { semente: n.id, cliente: nomeCliente, edificio: levantado?.edificio ?? null, hoje: hoje(), valor: { valor_mes: t.preco, meses, iva_taxa: o.iva_taxa, periodicidade: o.periodicidade, data_inicio: o.data_inicio || hoje(), duracao_meses: o.duracao_meses, validade } };
+  const mudouPrecos = !semModelos && !uma && (o.servicos.some((s) => o.taxas[s] && o.taxas[s] !== precosGuardados?.taxas?.[s]) || (o.servicos.includes("limpeza") && o.ritmo !== (precosGuardados?.ritmo ?? precos.ritmo)));
+  const validade = somarDias(hoje(), diasParaResponder(o, hoje()) || 30);
+  const folha: FolhaDaProposta = { semente: n.id, cliente: nomeCliente, edificio: levantado?.edificio ?? null, hoje: hoje(), valor: { valor_mes: t.preco, meses, iva_taxa: o.iva_taxa, validade, ...(uma ? { periodicidade: "Única" as const, data_inicio: uma.unico.dia || hoje(), data_fim: ultimoDia(uma.unico), duracao_meses: 1 } : { periodicidade: o.periodicidade, data_inicio: o.data_inicio || hoje(), duracao_meses: o.duracao_meses }) } };
   const daResposta = resposta && (passo === "edificio" || passo === "documento" || passo === "ver") ? (
     <div className={cn("rounded-3xl px-5 py-4", resposta.ajuste ? TOM.azul : TOM.aviso)}><p className="text-[13px] font-semibold">{resposta.ajuste ? "O cliente pediu" : "O cliente não aceitou"}</p><p className="whitespace-pre-line break-words text-base font-bold">{resposta.texto}</p></div>
   ) : null;
@@ -147,13 +168,13 @@ function Guiado({ negocio: n, resposta, fechar, voltar, enviada, rever, partida,
             </div>
           </div>
           <nav aria-label="Os passos do orçamento">
-            <ol className="flex gap-1">
+            <ol className="flex sm:gap-1">
               {passos.map((p, i) => {
                 const agora = i === k, feito = vistos.has(p.id) && i < iFalta && !agora;
                 return (
-                  <li key={p.id} className={cn("min-w-0", agora ? "flex-[4]" : "flex-1", "lg:flex-auto")}>
+                  <li key={p.id} className={cn(agora ? "min-w-0 flex-[2]" : "min-w-11 flex-1", "sm:min-w-0 lg:flex-auto", agora && "sm:flex-[4]")}>
                     <button type="button" aria-current={agora ? "step" : undefined} aria-label={`${p.nome}${feito ? ", pronto" : ""}`} onClick={() => ir(p.id)} className={cn("bms-mola flex h-12 w-full min-w-0 items-center justify-center gap-2 rounded-full px-2 text-sm font-bold", agora ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-card")}>
-                      {feito ? <span className={cn("grid h-6 w-6 shrink-0 place-items-center rounded-full", TOM.menta)}><Check className="h-3.5 w-3.5" aria-hidden="true" /></span> : <p.Icone className="h-4 w-4 shrink-0" aria-hidden="true" />}<span className={cn("truncate", !agora && "max-lg:hidden")}>{p.nome}</span>
+                      {feito ? <span className={cn("grid h-6 w-6 shrink-0 place-items-center rounded-full", TOM.menta)}><Check className="h-3.5 w-3.5" aria-hidden="true" /></span> : <p.Icone className={cn("h-4 w-4 shrink-0", agora && "max-sm:hidden")} aria-hidden="true" />}<span className={cn("truncate", !agora && "max-lg:hidden")}>{p.nome}</span>
                     </button>
                   </li>
                 );
@@ -170,12 +191,16 @@ function Guiado({ negocio: n, resposta, fechar, voltar, enviada, rever, partida,
             <div key={passo} className="bms-entra">
               {passo === "edificio" ? (
                 <PassoEdificio
-                  semente={n.id} o={o} levantado={levantado} falta={falta} rever={rever ? () => void sairPara(rever) : undefined} tocar={(s) => mexer((x) => trocarServico(x, s, levantado, precos.margem))}
+                  semente={n.id} o={o} levantado={levantado} falta={falta} rever={rever ? () => void sairPara(rever) : undefined} onde={onde ? () => void sairPara(onde) : undefined} semUnica={semUnica} modo={(v) => { mexer((x) => trocarModo(x, v, hoje(), precos.margem)); setVistos(new Set(["edificio"])); }} tocar={(s) => mexer((x) => trocarServico(x, s, levantado, precos.margem))}
                   cliente={n.cliente_id ? null : { id: clienteId, nome, opcoes: clientes ?? [], escolher: setCliente, escrever: (v) => { setNome(v); setErro(null); } }}
                 />
-              ) : passo === "linhas" ? <PassoLinhas o={o} mexer={mexer} hoje={hoje()} acaba={acaba} antes={antes} abrir={ir} />
+              ) : uma && passo === "equipa" ? <PassoEquipa o={uma} mexer={mexer} hoje={hoje()} item={foco} />
+                : uma && passo === "material" ? <PassoMaterial o={uma} mexer={mexer} item={foco} />
+                : uma && passo === "linhas" ? <PassoPreco hoje={hoje()} o={uma} mexer={mexer} abrir={ir} antes={antes?.total ?? null} />
+                : passo === "equipa" || passo === "material" ? null
+                : passo === "linhas" ? <PassoLinhas o={o} mexer={mexer} hoje={hoje()} acaba={acaba} antes={antes} abrir={ir} />
                 : passo === "documento" ? <PassoDocumento o={o} mexer={mexer} resposta={!!resposta} irPara={ir} item={foco} folha={folha} />
-                : passo === "ver" ? <PassoVer o={o} folha={folha} contacto={clientes?.find((c) => c.id === clienteId)?.contacto_nome ?? null} tituloNegocio={n.titulo} semSql={semSql} resposta={!!resposta} />
+                : passo === "ver" ? <PassoVer o={o} folha={folha} contacto={clientes?.find((c) => c.id === clienteId)?.contacto_nome ?? null} tituloNegocio={n.titulo} semSql={semSql} semUnica={semUnica} resposta={!!resposta} />
                 : <PassoServico s={passo} o={o} mexer={mexer} margem={precos.margem} item={foco} rever={rever ? () => void sairPara(rever) : undefined} guardarPrecos={mudouPrecos ? () => gravarModelos.mutate({ precos: { taxas: { ...precosGuardados?.taxas, ...o.taxas }, ritmo: o.ritmo, margem: precos.margem } }, { onError: (e) => setErro(mensagemErro(e)) }) : undefined} />}
             </div>
           </fieldset>
@@ -184,7 +209,7 @@ function Guiado({ negocio: n, resposta, fechar, voltar, enviada, rever, partida,
           {erro ? <p role="alert" className="text-sm font-semibold text-destructive">{erro}</p> : null}
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <div className="flex min-w-0 flex-1 basis-56 items-center gap-3">
-              <p className="min-w-0"><span className="block text-2xl font-bold leading-tight tabular-nums">{t.preco ? dinheiro(t.preco) : "—"}</span><span className="block text-xs text-muted-foreground">por mês, sem IVA{t.semPreco && t.preco ? `. ${t.semPreco === 1 ? "Falta 1 linha" : `Faltam ${t.semPreco} linhas`}` : ""}</span></p>
+              <p className="min-w-0"><span className="block text-2xl font-bold leading-tight tabular-nums">{t.preco ? dinheiro(t.preco) : "—"}</span><span className="block text-xs text-muted-foreground">{uma ? "uma só vez" : "por mês"}, sem IVA{t.semPreco && t.preco ? `. ${t.semPreco === 1 ? "Falta 1 linha" : `Faltam ${t.semPreco} linhas`}` : ""}</span></p>
               {t.preco ? <div className="flex flex-col items-start gap-1"><ChipMargem custo={t.semCusto ? null : t.custo} preco={t.preco} /><span className="text-xs tabular-nums text-muted-foreground">custa {dinheiro(t.custo)}</span></div> : null}
             </div>
             <div className="flex gap-2 max-sm:w-full">

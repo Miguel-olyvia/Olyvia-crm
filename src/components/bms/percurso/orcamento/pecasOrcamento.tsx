@@ -70,7 +70,7 @@ export function EditorRotina({ valor, aoMudar, rotulo, semHora, titulo = "De qua
 const corMargem = (m: number | null) => (m == null ? TOM.neutro : m < 0 ? TOM.alerta : m < 15 ? TOM.aviso : TOM.ok);
 export function ChipMargem({ custo, preco, className }: { custo: number | null; preco: number | null; className?: string }) {
   const m = margemDe(custo, preco);
-  return <span className={cn("inline-flex shrink-0 items-center rounded-full px-2.5 py-1 text-xs font-bold tabular-nums leading-none", corMargem(m), className)}>{m == null ? "sem custo" : <><span className="sr-only">Margem </span>{Math.round(m)}%</>}</span>;
+  return <span className={cn("inline-flex shrink-0 items-center rounded-full px-2.5 py-1 text-xs font-bold tabular-nums leading-none", corMargem(m), className)}>{m == null ? "falta um custo" : <><span className="sr-only">Margem </span>{Math.round(m)}%</>}</span>;
 }
 
 /** A margem de várias linhas ao mesmo tempo, a arrastar. */

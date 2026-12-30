@@ -5,6 +5,7 @@ import type { Pedido, Tarefa } from "@/lib/bms/tiposOperacao";
 import { estadoDaCobranca, porLembrar, situacaoDaCobranca, type Cobranca } from "../cobrancas/regrasCobrancas";
 import type { Entrada } from "../percurso/regrasEntradas";
 import { esperaChamada, haQuanto } from "../percurso/regrasEntradas";
+import { eUnica } from "../percurso/regrasPercurso";
 import { vezDoPedido } from "../pedidos/regrasPedidos";
 import { atrasada, textoAtraso } from "../pulse/regrasPulse";
 import { clienteEspera, type Seguinte, type SituacaoResumo } from "../regrasFluxo";
@@ -19,7 +20,7 @@ export type TipoHoje = "venda" | "entradas" | "avaria" | "pedido" | "equipamento
 export type AcaoHoje = { que: "negocio"; id: string } | { que: "entradas" } | { que: "pedido"; id: string } | { que: "tarefa"; id: string } | { que: "cobranca"; id: string } | { que: "renovar"; contrato: string } | { que: "ir"; para: string };
 export interface ItemHoje { id: string; grupo: GrupoHoje; tipo: TipoHoje; peso: number; tom: Tom; titulo: string; texto: string; botao: string; acao: AcaoHoje; /** Só nas vendas: o que o botão faz. */ passo?: Seguinte["tipo"] }
 
-export interface ContratoCurto { id: string; cliente_id: string; titulo: string; data_fim: string | null }
+export interface ContratoCurto { id: string; cliente_id: string; titulo: string; data_fim: string | null; periodicidade_pagamento?: string | null }
 export interface PedidoDeEquipamento { id: string; edificio_id: string; acao: "juntar" | "apagar"; created_at: string }
 interface VendaHoje { negocio: Negocio; aviso: { texto: string; tom: Tom; urgente: boolean } | null; seguinte: Seguinte | null; situacao: SituacaoResumo | undefined }
 
@@ -73,7 +74,7 @@ export function filaDeHoje(d: {
   }
 
   // um cliente pode ter vários contratos: só falta o plano se nenhum deles tiver trabalho marcado
-  const ativos = d.contratos.filter((c) => !c.data_fim || c.data_fim >= hoje), porCliente = new Map<string, ContratoCurto[]>();
+  const ativos = d.contratos.filter((c) => !eUnica(c.periodicidade_pagamento)).filter((c) => !c.data_fim || c.data_fim >= hoje), porCliente = new Map<string, ContratoCurto[]>();
   for (const c of ativos) porCliente.set(c.cliente_id, [...(porCliente.get(c.cliente_id) ?? []), c]);
   for (const [id, l] of porCliente) {
     const ir = { que: "ir", para: `/bmg/clientes/${id}?sep=contratos` } as const, nome = d.cliente(id) ?? "Um cliente";

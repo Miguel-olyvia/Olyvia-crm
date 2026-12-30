@@ -7,21 +7,24 @@ import { Textarea } from "@/components/ui/textarea";
 import { SERVICOS, type Servico } from "@/lib/bms/tipos";
 import { cn } from "@/lib/utils";
 import { BotaoLigeiro, BotaoSecundario, CARTAO, Pastilhas } from "../../pecas";
-import { BlocoValor, CabecaServico, Capa, type ValorDaProposta } from "../DocumentoProposta";
+import { BlocoValor, CabecaServico, Capa, LinhaDoDocumento, type ValorDaProposta } from "../DocumentoProposta";
 import { dinheiro, type BlocoDocumento } from "../regrasPercurso";
 import { Ordenavel, Peca, PegaArrastar } from "./Arrastar";
 import { custoDe, descricaoAutomatica, incluidos, itemPublico, mudarItem, novoId, ordenarItens, precoDe, repartir, resumir, textoRotina, type Orcamento } from "./contas";
 import { ChipMargem, Numero, type Mexer } from "./pecasOrcamento";
+import { descricaoDoTrabalho, linhasDoTrabalho, mudarUnico, tituloDoTrabalho, unicoAtivo } from "./unico";
 
 const MUITAS = 8;
 const NO_SITIO = "rounded-xl border-0 bg-transparent px-2 shadow-none hover:bg-muted focus-visible:bg-muted";
 const IDEIAS = ["Quem somos", "A nossa equipa", "Como trabalhamos", "Porquê connosco"] as const;
 const PRECOS = [{ id: "itens", nome: "Valor de cada linha" }, { id: "servicos", nome: "Só o de cada serviço" }] as const;
+const GENTE = [{ id: "sim", nome: "Mostrar técnicos e horas" }, { id: "nao", nome: "Só o preço" }] as const;
 
 export interface FolhaDaProposta { semente: string; cliente: string; edificio: string | null; hoje: string; valor: ValorDaProposta }
 
-export function PassoDocumento({ o, mexer, folha, resposta, irPara, item }: { o: Orcamento; mexer: Mexer; folha: FolhaDaProposta; /** Responde-se a um pedido do cliente. */ resposta: boolean; irPara: (p: Servico | "linhas", item?: string) => void; item?: string | null }) {
+export function PassoDocumento({ o, mexer, folha, resposta, irPara, item }: { o: Orcamento; mexer: Mexer; folha: FolhaDaProposta; /** Responde-se a um pedido do cliente. */ resposta: boolean; irPara: (p: Servico | "linhas" | "equipa" | "material", item?: string) => void; item?: string | null }) {
   const id = useId(), [custos, setCustos] = useState(false), [novo, setNovo] = useState<string | null>(null);
+  const u = unicoAtivo(o) ? o.unico : null, linhas = unicoAtivo(o) ? linhasDoTrabalho(o) : [];
   const blocos = o.documento.blocos, porBloco = (b: BlocoDocumento) => (b.tipo === "servico" ? SERVICOS.find((s) => s.id === b.servico)!.nome : b.tipo === "texto" ? b.titulo || "Texto" : b.tipo === "valor" ? "O valor" : "As condições");
   const mudarBlocos = (f: (l: BlocoDocumento[]) => BlocoDocumento[]) => mexer((x) => ({ ...x, documento: { ...x.documento, blocos: f(x.documento.blocos) } }));
   function juntarTexto(titulo: string) {
@@ -33,7 +36,7 @@ export function PassoDocumento({ o, mexer, folha, resposta, irPara, item }: { o:
   const cabeca = (
     <div className="flex flex-wrap items-center justify-between gap-2">
       <div className="min-w-0 flex-1 basis-64"><h3 className="text-2xl font-bold leading-tight">A proposta</h3><p className="text-sm text-muted-foreground">Escreve por cima do que quiseres mudar e arrasta para trocar a ordem.</p></div>
-      <div className="flex flex-wrap gap-2">
+      <div className={cn("flex flex-wrap gap-2", u && "hidden")}>
         <BotaoSecundario type="button" aria-pressed={custos} onClick={() => setCustos((v) => !v)}><TrendingUp className="h-4 w-4" aria-hidden="true" />{custos ? "Esconder margens" : "Ver margens"}</BotaoSecundario>
       </div>
     </div>
@@ -41,14 +44,14 @@ export function PassoDocumento({ o, mexer, folha, resposta, irPara, item }: { o:
   return (
     <div className="space-y-4">
       {cabeca}
-      <Pastilhas rotulo="Que valores vê o cliente" valor={o.documento.precos} opcoes={PRECOS} aoMudar={(v: "itens" | "servicos") => mexer((x) => ({ ...x, documento: { ...x.documento, precos: v } }))} className="w-full" />
+      {u ? <Pastilhas rotulo="O que vê o cliente" valor={u.mostrarGente ? "sim" : "nao"} opcoes={GENTE} aoMudar={(v: "sim" | "nao") => mexer((x) => mudarUnico(x, (y) => ({ ...y, mostrarGente: v === "sim" })))} className="w-full" /> : <Pastilhas rotulo="Que valores vê o cliente" valor={o.documento.precos} opcoes={PRECOS} aoMudar={(v: "itens" | "servicos") => mexer((x) => ({ ...x, documento: { ...x.documento, precos: v } }))} className="w-full" />}
       <Capa
         semente={folha.semente} cima={<>BMG Services para {folha.cliente}</>} baixo={<>{folha.edificio && folha.edificio !== o.titulo ? `${folha.edificio}` : "Hoje"}</>}
-        titulo={<Input aria-label="Título da proposta" value={o.titulo} maxLength={200} onChange={(e) => mexer((x) => ({ ...x, titulo: e.target.value }))} className="-ml-3 h-auto min-h-12 rounded-2xl border-0 !bg-white/15 px-3 py-1.5 text-2xl font-bold text-primary-foreground shadow-none sm:text-3xl md:text-3xl" />}
+        titulo={<Input aria-label="Título da proposta" value={u ? tituloDoTrabalho(u) : o.titulo} maxLength={200} onChange={(e) => mexer((x) => (u ? mudarUnico(x, (y) => ({ ...y, titulo: e.target.value })) : { ...x, titulo: e.target.value }))} className="-ml-3 h-auto min-h-12 rounded-2xl border-0 !bg-white/15 px-3 py-1.5 text-2xl font-bold text-primary-foreground shadow-none sm:text-3xl md:text-3xl" />}
       />
       <section className={cn(CARTAO, "p-4 sm:p-5")}>
         <label htmlFor={`${id}m`} className="text-[15px] font-bold">{resposta ? "O que respondes ao cliente?" : "Mensagem para o cliente"}</label>
-        <Textarea id={`${id}m`} rows={2} maxLength={2000} value={o.mensagem} onChange={(e) => mexer((x) => ({ ...x, mensagem: e.target.value }))} placeholder={resposta ? "Ex.: baixámos para duas limpezas por semana, como pediu." : "Aqui está a nossa proposta. Veja com calma e aceite quando quiser."} className="mt-1.5" />
+        <Textarea id={`${id}m`} rows={2} maxLength={2000} value={o.mensagem} onChange={(e) => mexer((x) => ({ ...x, mensagem: e.target.value }))} placeholder={resposta ? u ? "Ex.: mudámos para o dia que pediu." : "Ex.: baixámos para duas limpezas por semana, como pediu." : "Aqui está a nossa proposta. Veja com calma e aceite quando quiser."} className="mt-1.5" />
       </section>
       <Ordenavel ids={blocos.map((b) => b.id)} nomes={(x) => { const b = blocos.find((y) => y.id === x); return b ? porBloco(b) : "parte"; }} aoOrdenar={(ids) => mudarBlocos((l) => ids.map((x) => l.find((b) => b.id === x)!).filter(Boolean))}>
         <ul className="space-y-3">
@@ -57,10 +60,16 @@ export function PassoDocumento({ o, mexer, folha, resposta, irPara, item }: { o:
               <div className={cn("flex items-start gap-0.5 rounded-[1.75rem]", b.tipo !== "valor" && cn(CARTAO, "py-3 pl-1 pr-3 sm:py-5 sm:pl-2 sm:pr-5"))}>
                 <PegaArrastar nome={porBloco(b)} className={b.tipo === "valor" ? "mt-3" : "mt-0.5"} />
                 <div className="min-w-0 flex-1">
-                  {b.tipo === "servico" ? <Servico_ s={b.servico} o={o} mexer={mexer} custos={custos} irPara={irPara} item={item} />
+                  {b.tipo === "servico" && u ? (() => { const l = linhas.find((x) => x.servico === b.servico); return l ? (
+                    <div className="space-y-2">
+                      <CabecaServico cada={null} servico={b.servico} valor={dinheiro(l.valor)} texto={<Input aria-label={`O que inclui: ${porBloco(b)}`} value={u.descricoes[b.servico] ?? descricaoDoTrabalho(u, b.servico)} maxLength={500} onChange={(e) => mexer((x) => mudarUnico(x, (y) => ({ ...y, descricoes: { ...y.descricoes, [b.servico]: e.target.value } })))} className={cn(NO_SITIO, "-ml-2 h-11 text-sm text-muted-foreground")} />} />
+                      <ul className="divide-y divide-border/60">{(l.itens ?? []).map((i, k) => <li key={k} className="flex items-center gap-2"><div className="min-w-0 flex-1"><LinhaDoDocumento servico={b.servico} i={i} /></div><BotaoLigeiro type="button" aria-label={`Mudar: ${i.nome}`} onClick={() => irPara(i.ativos.length || /^(Produtos|Equipamento)/.test(i.nome) ? "material" : "equipa")} className="w-11 shrink-0 px-0"><Pencil className="h-4 w-4" aria-hidden="true" /></BotaoLigeiro></li>)}</ul>
+                    </div>
+                  ) : null; })()
+                    : b.tipo === "servico" ? <Servico_ s={b.servico} o={o} mexer={mexer} custos={custos} irPara={irPara} item={item} />
                     : b.tipo === "valor" ? <div className="relative"><BlocoValor v={folha.valor} /><BotaoLigeiro type="button" onClick={() => irPara("linhas")} aria-label="Mudar o valor, a cobrança e as datas" className="absolute right-3 top-3 bg-card"><Pencil className="h-4 w-4" aria-hidden="true" />Mudar</BotaoLigeiro></div>
                     : b.tipo === "condicoes" ? (
-                      <div><label htmlFor={`${id}c`} className="block px-2 pt-2 text-lg font-bold">Condições</label><p className="px-2 pb-2 text-sm text-muted-foreground">Passam para o contrato tal como estão.</p><Textarea id={`${id}c`} rows={8} maxLength={20000} value={o.condicoes} onChange={(e) => mexer((x) => ({ ...x, condicoes: e.target.value }))} /></div>
+                      <div><label htmlFor={`${id}c`} className="block px-2 pt-2 text-lg font-bold">Condições</label><p className="px-2 pb-2 text-sm text-muted-foreground">Passam para o contrato tal como estão.</p><Textarea id={`${id}c`} rows={8} maxLength={20000} value={u ? u.condicoes : o.condicoes} onChange={(e) => mexer((x) => (u ? mudarUnico(x, (y) => ({ ...y, condicoes: e.target.value })) : { ...x, condicoes: e.target.value }))} /></div>
                     ) : (
                       <div className="space-y-1">
                         <div className="flex items-center gap-1">

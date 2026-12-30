@@ -153,6 +153,10 @@ export interface Negocio {
   servicos: Servico[];
   fase: FaseNegocio;
   valor_mensal: number | null;
+  /** O preço de um trabalho que se faz uma só vez; nesses, `valor_mensal` fica vazio (migração 20270188000000: faltam enquanto o SQL não correr). */
+  valor_unico?: number | null;
+  /** Esse trabalho já se fez e está pago: deixa de contar em «Em serviço». */
+  concluido_em?: string | null;
   notas: string | null;
   created_at: string;
   updated_at: string;

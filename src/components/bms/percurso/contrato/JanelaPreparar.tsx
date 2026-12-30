@@ -19,8 +19,8 @@ import { BlocoServico } from "../DocumentoProposta";
 import { TextoContrato } from "../PercursoCliente";
 import { Ordenavel, Peca, PegaArrastar, aArrastar } from "../orcamento/Arrastar";
 import { novoId } from "../orcamento/contas";
-import { cadaQuanto, comIva, dinheiro } from "../regrasPercurso";
-import { EMPRESA_BASE, MINUTA_BASE, VARIAVEIS, bocados, clausulasQueEntram, conferirProposta, escrever, nifValido, oQueFaltaNoContrato, paraEscrever, paraGuardar, soNif, valoresDasVariaveis, type Clausula, type Minuta, type OndeFalta, type Partes } from "./minuta";
+import { cadaQuanto, comIva, dinheiro, eUnica } from "../regrasPercurso";
+import { EMPRESA_BASE, MINUTA_BASE, VARIAVEIS, bocados, clausulasQueEntram, conferirProposta, escrever, minutaPara, nifValido, oQueFaltaNoContrato, paraEscrever, paraGuardar, soNif, valoresDasVariaveis, type Clausula, type Minuta, type OndeFalta, type Partes } from "./minuta";
 
 type Passo = "proposta" | "partes" | "clausulas";
 const PASSOS: readonly { id: Passo; nome: string; Icone: LucideIcon }[] = [{ id: "proposta", nome: "Conferir", Icone: ListChecks }, { id: "partes", nome: "As partes", Icone: Users }, { id: "clausulas", nome: "O contrato", Icone: FileText }];
@@ -40,7 +40,7 @@ export function JanelaPreparar({ negocio: n, contratoId, fechar, voltar, feito }
     );
   }
   const k = c.data.conteudo, cl = clientes.data.find((x) => x.id === c.data.cliente_id), e = k.empresa_dados ?? modelos.data.empresa;
-  const minutas = [...modelos.data.minutas, MINUTA_BASE], jaEscrito = k.clausulas?.length ? k.clausulas.map((x) => ({ id: novoId("c"), ...x })) : null;
+  const minutas = [...modelos.data.minutas, MINUTA_BASE].map((m) => minutaPara(m, eUnica(k.periodicidade))), jaEscrito = k.clausulas?.length ? k.clausulas.map((x) => ({ id: novoId("c"), ...x })) : null;
   const inicio: Escrito = aMeio.get(contratoId) ?? {
     partes: {
       empresa: { ...EMPRESA_BASE, ...e },
@@ -143,7 +143,7 @@ function Conferir({ contrato: c, pontos }: { contrato: ContratoAPreparar; pontos
       <ul className={cn(CARTAO, "grid gap-x-6 gap-y-3 p-5 sm:grid-cols-2")}>
         {pontos.map((v) => <li key={v.id} className="flex items-center gap-3 text-[15px] font-semibold"><span className={cn("grid h-8 w-8 shrink-0 place-items-center rounded-full", v.ok ? TOM.menta : TOM.alerta)}>{v.ok ? <Check className="h-4 w-4" aria-hidden="true" /> : <span aria-hidden="true">!</span>}</span><span className="min-w-0 break-words">{v.texto}</span></li>)}
       </ul>
-      {c.conteudo.linhas.map((l, i) => <BlocoServico key={i} l={l} />)}
+      {c.conteudo.linhas.map((l, i) => <BlocoServico key={i} l={l} unica={eUnica(c.conteudo.periodicidade)} />)}
       <details className={cn(CARTAO, "group")}><summary className="flex min-h-14 cursor-pointer list-none items-center justify-between px-5 font-bold [&::-webkit-details-marker]:hidden">Condições<span className="text-sm text-primary group-open:hidden">Ler</span><span className="hidden text-sm text-primary group-open:inline">Fechar</span></summary><p className="whitespace-pre-line break-words px-5 pb-5 text-[15px] leading-relaxed">{c.conteudo.condicoes}</p></details>
       <p className="px-1 text-sm text-muted-foreground">Se alguma coisa não estiver certa, termina este contrato na ficha do cliente e envia uma proposta nova.</p>
     </>

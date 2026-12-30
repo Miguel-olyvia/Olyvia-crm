@@ -32,7 +32,7 @@ import { LigacaoDoPortal } from "./portal/LigacaoDoPortal";
 import { useRotinasAtivas } from "@/hooks/bms/usePlanoServicoBms";
 import { Predio, humorDoEdificio } from "./Predio";
 import { BotaoPrincipal, BotaoSecundario, CARTAO, Cabecalho, Campo, Carregando, Chip, ChipServico, Dados, ErroLeitura, MaisDetalhes, Separadores, Vazio, ordem } from "./pecas";
-import { etapaDoPercurso, percursoAberto, type EtapaCliente } from "./percurso/regrasPercurso";
+import { eUnica, etapaDoPercurso, percursoAberto, type EtapaCliente } from "./percurso/regrasPercurso";
 import { arranqueDoCliente, passoDaFase, type IdArranque } from "./regrasFluxo";
 
 const usePodeEditar = () => useOrgContexto(useOrgAtivaBms()).tipoNegocio === "gestao_fm";
@@ -60,7 +60,7 @@ export function FichaCliente() {
   const { data: negocios, isLoading: aCarregarNegocios, error: erroNegocios } = useNegocios(id);
   const contratos = useContratos(podeEditar ? id : undefined);
   const percursos = usePercursosCliente(podeEditar ? id : undefined);
-  const ativosC = (contratos.data ?? []).filter((c) => c.estado === "ativo"), rotinas = useRotinasAtivas(ativosC.map((c) => c.id));
+  const ativosC = (contratos.data ?? []).filter((c) => c.estado === "ativo" && !eUnica(c.periodicidade_pagamento)), rotinas = useRotinasAtivas(ativosC.map((c) => c.id));
   const contagem = useContagemAtivos((edificios ?? []).map((e) => e.id));
   // 18/12 (secção 20.5): a saúde de cada edifício, numa só leitura para todos
   const saudes = useSaudeDosEdificios((edificios ?? []).map((e) => e.id));
@@ -106,7 +106,9 @@ export function FichaCliente() {
     rotinas: { titulo: "Falta marcar o trabalho", texto: "O plano já está feito pelo que há nos edifícios. É só confirmar e os técnicos recebem as tarefas.", botao: "Ver o plano", fazer: () => mudarSeparador("contratos") },
     servico: { titulo: "Está tudo pronto!", texto: "Já podemos começar a trabalhar neste cliente.", botao: "Pôr em serviço", fazer: () => void porEmServico() },
   };
-  const agora = arranque?.seguinte ? ACOES[arranque.seguinte] : null;
+  // um cliente que só tem um trabalho de uma só vez não precisa de avença, de ativos nem de plano: só se diz o que a venda espera
+  const soUmaVez = ativosC.length === 0 && (vendas.length ? vendas.every((v) => eUnica(v.proposta.periodicidade)) : (contratos.data ?? []).some((c) => eUnica(c.periodicidade_pagamento)));
+  const agora = soUmaVez ? (pronto && vendas[0] ? { ...ACOES.contrato, texto: "É um trabalho de uma só vez. O resto anda sozinho." } : null) : arranque?.seguinte ? ACOES[arranque.seguinte] : null;
 
   return (
     <div className="space-y-6">
@@ -135,7 +137,7 @@ export function FichaCliente() {
         <section aria-label="O que falta fazer" className={cn(CARTAO, "bms-entra flex flex-col gap-5 p-5 sm:p-6 lg:flex-row lg:items-center")}>
           <Predio semente={semAtivos[0]?.id ?? cliente.id} humor={arranque.seguinte === "servico" ? "feliz" : "dorme"} className="hidden h-24 sm:block" />
           <div className="min-w-0 flex-1 space-y-3">
-            <ol className="flex flex-wrap gap-1.5">
+            <ol className={cn("flex flex-wrap gap-1.5", soUmaVez && "hidden")}>
               {arranque.passos.map((p, i) => (
                 <li key={p.id} aria-current={p.id === arranque.seguinte ? "step" : undefined} className={cn("inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold", p.feito ? "bg-[hsl(var(--bms-menta))] text-[hsl(var(--bms-menta-t))]" : p.id === arranque.seguinte ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground")}>
                   {p.feito ? <Check className="h-3 w-3" aria-hidden="true" /> : <span aria-hidden="true">{i + 1}</span>}{p.nome}<span className="sr-only">{p.feito ? " (feito)" : ""}</span>
@@ -147,7 +149,7 @@ export function FichaCliente() {
               <p className="text-[15px] text-muted-foreground">{agora.texto}</p>
             </div>
           </div>
-          {(arranque.seguinte === "rotinas" || (arranque.seguinte === "contrato" && !vendas[0])) && separador === "contratos" ? null : <BotaoPrincipal onClick={agora.fazer} disabled={gravarNegocio.isPending} seta className="shrink-0">{agora.botao}</BotaoPrincipal>}
+          {!soUmaVez && (arranque.seguinte === "rotinas" || (arranque.seguinte === "contrato" && !vendas[0])) && separador === "contratos" ? null : <BotaoPrincipal onClick={agora.fazer} disabled={gravarNegocio.isPending} seta className="shrink-0">{agora.botao}</BotaoPrincipal>}
         </section>
       ) : null}
 
@@ -240,7 +242,7 @@ function LinhaNegocio({ n }: { n: Negocio }) {
       <span className="min-w-0 flex-1 break-words font-bold">{n.titulo}</span>
       {n.servicos.map((s) => <ChipServico key={s} servico={s} curto />)}
       <Chip tom="azul">{NOME_FASE[n.fase]}</Chip>
-      {n.valor_mensal ? <span className="text-sm font-bold tabular-nums">{euros(n.valor_mensal)}/mês</span> : null}
+      {n.valor_unico ? <span className="text-sm font-bold tabular-nums">{euros(Number(n.valor_unico))} uma só vez</span> : n.valor_mensal ? <span className="text-sm font-bold tabular-nums">{euros(n.valor_mensal)}/mês</span> : null}
     </li>
   );
 }

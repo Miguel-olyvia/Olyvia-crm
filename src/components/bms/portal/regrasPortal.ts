@@ -1,6 +1,6 @@
 // BMLar Beta: regras puras do portal do cliente BMG (especificação, secções 9 e 13). Sem React nem base de dados, para testar à parte.
 // Regra de ouro (secção 13): o cliente só vê o que é seu e nenhum preço fora das propostas e do valor da sua própria avença.
-import type { EtapaCliente } from "../percurso/regrasPercurso";
+import { eUnica, type EtapaCliente } from "../percurso/regrasPercurso";
 import { PASSAGENS_PEDIDO, contratoNoPercurso, type Contrato, type EstadoPedido, type Pedido, type Rotina, type TipoPedido } from "@/lib/bms/tiposOperacao";
 import { SERVICOS, TIPOS_ATIVO, type Ativo, type Cliente, type Edificio, type Servico } from "@/lib/bms/tipos";
 
@@ -121,8 +121,8 @@ export const ESTADO_DA_ACAO: Record<AcaoCliente, EstadoPedido> = { aceitar: "ace
  * Ao aceitar (secção 9.1, passo 6): uma rotina nova entra na avença se o cliente tiver um contrato ativo com avença;
  * o resto fatura-se.
  */
-export function destinoAoAceitar(tipo: TipoPedido, contratos: readonly Pick<Contrato, "estado" | "tem_avenca">[]): "avenca" | "fatura" {
-  const temAvenca = contratos.some((c) => c.estado === "ativo" && c.tem_avenca);
+export function destinoAoAceitar(tipo: TipoPedido, contratos: readonly Pick<Contrato, "estado" | "tem_avenca" | "periodicidade_pagamento">[]): "avenca" | "fatura" {
+  const temAvenca = contratos.some((c) => c.estado === "ativo" && c.tem_avenca && !eUnica(c.periodicidade_pagamento));
   return tipo === "rotina_nova" && temAvenca ? "avenca" : "fatura";
 }
 

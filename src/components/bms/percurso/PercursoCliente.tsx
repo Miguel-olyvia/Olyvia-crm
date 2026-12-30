@@ -11,8 +11,9 @@ import { dataPorExtenso } from "../contratos/regrasContratos";
 import { BotaoLigeiro, BotaoPrincipal, BotaoSecundario, CARTAO, Campo, TOM } from "../pecas";
 import type { AcaoPercurso } from "@/hooks/bms/usePercursoBms";
 import { diaLisboa } from "../tarefas/regrasTarefas";
-import { MAX_AJUSTE, PASSOS_CLIENTE, TEMAS_AJUSTE, cadaQuanto, comIva, dinheiro, etapaDoPercurso, oQueMudou, passosFeitos, semCondicoes, textoDoAjuste, type ConteudoContrato, type EtapaCliente, type Percurso } from "./regrasPercurso";
+import { MAX_AJUSTE, PASSOS_CLIENTE, TEMAS_AJUSTE, cadaQuanto, comIva, dinheiro, eUnica, etapaDoPercurso, oQueMudou, passosFeitos, semCondicoes, textoDoAjuste, type ConteudoContrato, type EtapaCliente, type Percurso } from "./regrasPercurso";
 import { BlocoServico, DocumentoProposta, mesesPorExtenso } from "./DocumentoProposta";
+import { diasDoTrabalho } from "./contrato/minuta";
 import { imprimirContrato } from "./imprimirContrato";
 import { textoRotina } from "./orcamento/contas";
 
@@ -64,20 +65,21 @@ export function PercursoCliente({ percurso: p, agir, aAgir, erro, previa }: { pe
 }
 
 function frases(e: EtapaCliente, nome: string, p: Percurso): [string, string] {
+  const uma = eUnica(p.proposta.periodicidade);
   switch (e) {
     case "responder": return p.anteriores?.[0] ? ["Já vimos o que nos disse", p.proposta.mensagem || "Esta é a proposta nova. Veja o que mudou e responda quando quiser."] : [`Olá, ${nome}!`, p.proposta.mensagem || "Aqui está a nossa proposta. Veja com calma e aceite quando quiser."];
     case "assinar": return ["Obrigado! Falta assinar", "O contrato já está pronto, com o que acabou de aceitar. Leia e assine aqui mesmo."];
     case "a_preparar": return ["Obrigado pela confiança!", "Estamos a preparar o contrato com tudo o que aceitou. Aparece nesta mesma página para assinar."];
     case "a_ajustar": return ["Recebemos o seu pedido", "Vamos ajustar a proposta. A nova aparece nesta mesma página."];
-    case "falta_bmg": return ["A sua assinatura já cá está", "Falta só a nossa. Assim que assinarmos, aparece aqui como fazer o primeiro pagamento."];
-    case "pagar": return [p.bmg?.em ? "Está assinado pelos dois" : "Está assinado", "Com o primeiro pagamento, começamos a trabalhar."];
-    case "a_confirmar": return ["Obrigado!", "Assim que o pagamento nos chegar, o serviço fica ativo. Não precisa de fazer mais nada."];
-    case "servico": return ["Está tudo a andar", p.contrato ? `O seu serviço começa a ${dataPorExtenso(p.contrato.data_inicio)}.` : "O seu serviço está ativo."];
+    case "falta_bmg": return ["A sua assinatura já cá está", `Falta só a nossa. Assim que assinarmos, aparece aqui como ${uma ? "pagar" : "fazer o primeiro pagamento"}.`];
+    case "pagar": return [p.bmg?.em ? "Está assinado pelos dois" : "Está assinado", uma ? "Com o pagamento, fica tudo certo para o dia do trabalho." : "Com o primeiro pagamento, começamos a trabalhar."];
+    case "a_confirmar": return ["Obrigado!", `Assim que o pagamento nos chegar, o serviço fica ${uma ? "confirmado" : "ativo"}. Não precisa de fazer mais nada.`];
+    case "servico": return uma ? ["Está tudo certo", p.contrato ? `Vamos aí ${diasDoTrabalho(p.contrato.conteudo)}.` : "O trabalho está confirmado."] : ["Está tudo a andar", p.contrato ? `O seu serviço começa a ${dataPorExtenso(p.contrato.data_inicio)}.` : "O seu serviço está ativo."];
     case "suspenso": return ["O serviço está em pausa", "Para o retomar, fale com a BMG Services."];
     case "fora_de_prazo": return ["Esta proposta já passou do prazo", "Fale com a BMG Services e preparamos uma nova, com os valores de hoje."];
     case "recusada": return p.fechado ? ["Esta proposta ficou por aqui", "Se quiser retomar, fale com a BMG Services."] : ["Obrigado pela resposta", "Vamos ver o que podemos ajustar e voltamos a falar consigo."];
     case "em_revisao": return ["Estamos a preparar uma proposta nova", "Fica disponível nesta mesma página quando estiver pronta."];
-    default: return ["Este contrato terminou", "Se quiser voltar a trabalhar connosco, fale com a BMG Services."];
+    default: return uma ? ["Está feito!", "Obrigado pela confiança. Se precisar de mais alguma coisa, fale com a BMG Services."] : ["Este contrato terminou", "Se quiser voltar a trabalhar connosco, fale com a BMG Services."];
   }
 }
 
@@ -190,7 +192,7 @@ function Proposta({ p, agir, aAgir, erro, aEspera, previa }: Accao & { aEspera: 
     <div className="space-y-4">
       <DocumentoProposta
         semente={p.negocio_id} empresa="BMG Services" cliente={p.cliente.nome} edificio={p.edificio?.nome ?? null} titulo={x.titulo} enviada={diaLisboa(x.enviada_em)} linhas={x.linhas} documento={x.documento} condicoes={x.condicoes}
-        valor={{ valor_mes: Number(x.valor_mes), meses: x.meses, iva_taxa: Number(x.iva_taxa), periodicidade: x.periodicidade, data_inicio: x.data_inicio, duracao_meses: x.duracao_meses, validade: x.validade }}
+        valor={{ valor_mes: Number(x.valor_mes), meses: x.meses, iva_taxa: Number(x.iva_taxa), periodicidade: x.periodicidade, data_inicio: x.data_inicio, data_fim: x.data_fim ?? null, duracao_meses: x.duracao_meses, validade: x.validade }}
       />
       <Erro texto={erro} />
       {modo === "ajustar" && !aEspera ? <PedirAjuste p={p} agir={agir} aAgir={aAgir} voltar={() => setModo(null)} /> : modo === "recusar" ? (
@@ -239,12 +241,12 @@ const Parte = ({ rotulo, nome, nif, morada, representante }: { rotulo: string; n
 function Resumo({ c }: { c: ConteudoContrato }) {
   return (
     <Factos itens={[
-      ["Início", dataPorExtenso(c.data_inicio)], ["Duração", mesesPorExtenso(c.duracao_meses)],
-      [`Valor ${cadaQuanto(c.periodicidade)}`, dinheiro(comIva(Number(c.valor_periodo), Number(c.iva_taxa)))], ["IVA", c.iva_taxa > 0 ? `${c.iva_taxa}%, já incluído` : "Sem IVA"],
+      ...(!eUnica(c.periodicidade) ? [["Início", dataPorExtenso(c.data_inicio)], ["Duração", mesesPorExtenso(c.duracao_meses)]] : c.data_fim && c.data_fim !== c.data_inicio ? [["De", dataPorExtenso(c.data_inicio)], ["Até", dataPorExtenso(c.data_fim)]] : [["Dia do trabalho", dataPorExtenso(c.data_inicio)]]) as [string, ReactNode][],
+      [eUnica(c.periodicidade) ? "Paga uma só vez" : `Valor ${cadaQuanto(c.periodicidade)}`, dinheiro(comIva(Number(c.valor_periodo), Number(c.iva_taxa)))], ["IVA", c.iva_taxa > 0 ? `${c.iva_taxa}%, já incluído` : "Sem IVA"],
     ]} />
   );
 }
-const Anexo = ({ c }: { c: ConteudoContrato }) => <div className="space-y-2">{c.linhas.map((l, i) => <BlocoServico key={`${l.servico}-${i}`} l={l} dentro />)}</div>;
+const Anexo = ({ c }: { c: ConteudoContrato }) => <div className="space-y-2">{c.linhas.map((l, i) => <BlocoServico key={`${l.servico}-${i}`} l={l} dentro unica={eUnica(c.periodicidade)} />)}</div>;
 
 /** O contrato como documento: quem o assina, as cláusulas numeradas e, em anexo, todas as linhas. Os de antes da minuta têm só as condições. */
 export function TextoContrato({ c, aberto = true }: { c: ConteudoContrato; aberto?: boolean }) {
@@ -308,7 +310,7 @@ function Assinar({ p, conteudo, agir, aAgir, erro }: Accao & { conteudo: Conteud
 }
 
 function Pagar({ p, fatura: f, aConfirmar, agir, aAgir, erro }: Accao & { fatura: NonNullable<Percurso["fatura"]>; aConfirmar: boolean }) {
-  const [copiado, setCopiado] = useState<"sim" | "nao" | null>(null);
+  const [copiado, setCopiado] = useState<"sim" | "nao" | null>(null), uma = eUnica(p.proposta.periodicidade);
   async function copiar(texto: string) {
     try { await navigator.clipboard.writeText(texto); setCopiado("sim"); } catch { setCopiado("nao"); }
     window.setTimeout(() => setCopiado(null), 2500);
@@ -316,9 +318,9 @@ function Pagar({ p, fatura: f, aConfirmar, agir, aAgir, erro }: Accao & { fatura
   return (
     <section aria-label="O pagamento" className={cn(CARTAO, "space-y-5 p-5 sm:p-7")}>
       <div className="rounded-3xl bg-secondary px-5 py-5 text-center text-secondary-foreground">
-        <p className="text-sm font-semibold">Primeiro pagamento</p>
+        <p className="text-sm font-semibold">{uma ? "O pagamento" : "Primeiro pagamento"}</p>
         <p className="text-5xl font-bold tabular-nums">{dinheiro(f.total)}</p>
-        <p className="mt-1 text-sm">{dataPorExtenso(f.periodo_inicio)} a {dataPorExtenso(f.periodo_fim)}{f.iva_taxa > 0 ? `, com IVA a ${f.iva_taxa}%` : ""}</p>
+        <p className="mt-1 text-sm">{uma ? "Paga uma só vez" : `${dataPorExtenso(f.periodo_inicio)} a ${dataPorExtenso(f.periodo_fim)}`}{f.iva_taxa > 0 ? `, com IVA a ${f.iva_taxa}%` : ""}</p>
       </div>
       {aConfirmar ? (
         <p className="flex items-center gap-3 rounded-3xl bg-[hsl(var(--bms-menta))] px-4 py-3 text-[15px] font-semibold text-[hsl(var(--bms-menta-t))]"><Check className="h-6 w-6 shrink-0" aria-hidden="true" />Avisou que pagou a {dataPorExtenso(diaLisboa(f.pagamento_avisado_em!))}. Estamos a confirmar.</p>

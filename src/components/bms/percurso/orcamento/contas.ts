@@ -59,6 +59,30 @@ export interface Orcamento {
   duracao_meses: number;
   validade_dias: number;
   documento: DocumentoProposta;
+  /** O trabalho que se faz uma só vez (`unico.ts`). Só conta com `ativo`; desligado fica guardado, e o orçamento por mês também. */
+  unico?: Unico;
+}
+/** Quem vai: tantas pessoas, tantas horas por dia, tantos dias. */
+export interface EquipaUnica { id: string; servico: Servico; nome: string; pessoas: number; /** Por pessoa e por dia. */ min: number; dias: number; /** «HH:MM» */ hora: string; /** O custo de uma hora desta equipa; `null` = o do serviço. */ custoHora: number | null }
+export type TipoMaterial = "consumivel" | "nosso" | "alugado";
+export interface MaterialUnico { id: string; tipo: TipoMaterial; nome: string; qtd: number; unidade: string; /** O produto do inventário. */ produto: string | null; /** De cada um. */ custo: number | null }
+export interface Unico {
+  ativo: boolean;
+  equipas: EquipaUnica[];
+  leva: MaterialUnico[];
+  /** AAAA-MM-DD: o primeiro dia. */
+  dia: string;
+  /** Também se trabalha ao fim de semana. */
+  fds: boolean;
+  margem: number;
+  /** O preço escrito à mão, sem IVA; `null` = calculado pela margem. */
+  preco: number | null;
+  /** `null`: diz-se o que se vai fazer. */
+  titulo: string | null;
+  condicoes: string;
+  descricoes: Partial<Record<Servico, string>>;
+  /** O cliente vê quantas pessoas vão e quantas horas. */
+  mostrarGente: boolean;
 }
 /** Os valores de partida da casa. */
 export interface Precos { taxas: Partial<Record<Servico, number>>; ritmo: number; margem: number }
@@ -321,8 +345,8 @@ function itemDoPublico(s: Servico, x: ItemProposta, margem: number): ItemOrc {
 }
 
 // ---------------------------------------------------------------------------------------------------------------- o que o cliente vê
-const plural = (n: number, um: string, varios: string) => `${n.toLocaleString("pt-PT")} ${n === 1 ? um : varios}`;
-const somaHora = (h: string, min: number) => { const t = (Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5)) + min) % 1440; return `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`; };
+export const plural = (n: number, um: string, varios: string) => `${n.toLocaleString("pt-PT")} ${n === 1 ? um : varios}`;
+export const somaHora = (h: string, min: number) => { const t = (Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5)) + min) % 1440; return `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`; };
 /** «Todos os dias úteis», «3 vezes por semana (seg, qua e sex)», «De 3 em 3 meses». */
 export function textoFrequencia(f: Frequencia, dias: readonly number[]): string {
   const n = new Set(dias).size, quais = n ? ` (${descreverDias(dias)})` : "";
@@ -356,7 +380,9 @@ export function linhasPublicas(o: Orcamento, precos: DocumentoProposta["precos"]
   return o.servicos.map((s) => { const l = incluidos(o, s); return { servico: s, descricao: descricaoDe(o, s), valor: resumir(o, l).preco, itens: l.map((i) => itemPublico(o, i, precos)) }; });
 }
 
-export interface DadosProposta { linhas: LinhaProposta[]; documento?: DocumentoProposta; titulo?: string; periodicidade: Periodicidade; data_inicio: string; iva_taxa: number; duracao_meses: number; validade_dias: number; mensagem: string; condicoes: string }
+/** O que a equipa vai fazer e levar, para a agenda. Nunca leva custos. */
+export interface TrabalhoUnico { equipas: { nome: string; servico: Servico; pessoas: number; min: number; dias: number; hora: string }[]; fds: boolean; leva: { nome: string; qtd: number; unidade: string; tipo: TipoMaterial }[] }
+export interface DadosProposta { trabalho?: TrabalhoUnico; linhas: LinhaProposta[]; documento?: DocumentoProposta; titulo?: string; periodicidade: Periodicidade; data_inicio: string; iva_taxa: number; duracao_meses: number; validade_dias: number; mensagem: string; condicoes: string }
 /** O que se envia. Os valores das linhas vão sempre (a base confere a soma e tira-os se a proposta só mostra os totais). `simples`: numa base que ainda não guarda as linhas. */
 export function paraBase(o: Orcamento, simples = false): DadosProposta {
   const geral = { periodicidade: o.periodicidade, data_inicio: o.data_inicio, iva_taxa: o.iva_taxa, duracao_meses: o.duracao_meses, validade_dias: o.validade_dias, mensagem: o.mensagem.trim(), condicoes: o.condicoes.trim() };
@@ -366,7 +392,7 @@ export function paraBase(o: Orcamento, simples = false): DadosProposta {
   return { ...geral, titulo: o.titulo.trim(), linhas, documento: { ...o.documento, blocos } };
 }
 
-export type Passo = "edificio" | Servico | "linhas" | "documento" | "ver";
+export type Passo = "edificio" | Servico | "equipa" | "material" | "linhas" | "documento" | "ver";
 /** O primeiro problema, e em que passo se resolve. */
 export function problema(o: Orcamento, hoje: string): { passo: Passo; texto: string; item?: string } | null {
   if (!o.servicos.length) return { passo: "edificio", texto: "Escolhe pelo menos um serviço." };

@@ -3,7 +3,7 @@
 import type { Contrato } from "@/lib/bms/tiposOperacao";
 import { euros } from "@/lib/bms/tipos";
 import type { Tom } from "../pecas";
-import { PERIODICIDADES, telefoneLimpo } from "../percurso/regrasPercurso";
+import { PERIODICIDADES, eUnica, telefoneLimpo } from "../percurso/regrasPercurso";
 import { diaLisboa } from "../tarefas/regrasTarefas";
 
 export interface Cobranca {
@@ -90,7 +90,7 @@ export const mesesDaPeriodicidade = (p: string | null | undefined): number | nul
 /** Uma avença ativa que já se cobra sozinha. */
 export const cobraSe = (c: ContratoCobrado): boolean => c.estado === "ativo" && c.tem_avenca && Number(c.valor_avenca) > 0 && (!!c.proposta_id || !!c.cobranca_desde) && mesesDaPeriodicidade(c.periodicidade_pagamento) !== null;
 /** Uma avença ativa, com valor, que ninguém está a cobrar: um contrato em papel. */
-export const porLigar = (c: ContratoCobrado, hoje: string): boolean => c.estado === "ativo" && c.tem_avenca && Number(c.valor_avenca) > 0 && !cobraSe(c) && (!c.data_fim || c.data_fim >= hoje);
+export const porLigar = (c: ContratoCobrado, hoje: string): boolean => c.estado === "ativo" && c.tem_avenca && Number(c.valor_avenca) > 0 && !cobraSe(c) && !eUnica(c.periodicidade_pagamento) && (!c.data_fim || c.data_fim >= hoje);
 
 /** Soma meses como a base: 31 de janeiro mais um mês é o último de fevereiro. */
 export function somarMeses(d: string, n: number): string {

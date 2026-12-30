@@ -3,6 +3,7 @@
 import { SERVICOS, type Negocio, type Servico } from "@/lib/bms/tipos";
 import { diaLisboa } from "../tarefas/regrasTarefas";
 import { DIAS_DE_RENOVAR, avencaPorMes, dinheiroDoMes, faturaNoMes, margemPorSaber, mesDe, minutosFeitos, nomeDoMes, ultimoDia, type Conta, type CustoPessoa, type DadosGestao, type FaturaGestao, type Lado, type Mes } from "./contasGestao";
+import { eUnica } from "../percurso/regrasPercurso";
 import { quantosDoMapa, type Mapa } from "./mapaOrcamento";
 
 export type Estado = "ok" | "aviso" | "alerta" | "neutro";
@@ -29,7 +30,7 @@ export function aHorasDoMes(m: Mes): number | null {
 /** Os contratos em vigor que acabam nos próximos dias sem a renovação começada; `null` enquanto não se sabe quais já a têm. */
 export function contratosAAcabar(d: DadosGestao, emRenovacao: ReadonlySet<string> | null): { id: string; cliente_id: string; dias: number; porMes: number }[] | null {
   if (!emRenovacao) return null;
-  return d.contratos.filter((c) => c.estado === "ativo" && c.data_fim && c.data_fim >= d.hoje && !emRenovacao.has(c.id)).map((c) => ({ id: c.id, cliente_id: c.cliente_id, dias: entre(d.hoje, c.data_fim!), porMes: avencaPorMes(c) ?? 0 })).filter((c) => c.dias <= DIAS_DE_RENOVAR).sort((a, b) => a.dias - b.dias);
+  return d.contratos.filter((c) => c.estado === "ativo" && !eUnica(c.periodicidade_pagamento) && c.data_fim && c.data_fim >= d.hoje && !emRenovacao.has(c.id)).map((c) => ({ id: c.id, cliente_id: c.cliente_id, dias: entre(d.hoje, c.data_fim!), porMes: avencaPorMes(c) ?? 0 })).filter((c) => c.dias <= DIAS_DE_RENOVAR).sort((a, b) => a.dias - b.dias);
 }
 
 /** O que os contratos valem no mês e ainda não se cobrou, sem IVA. */
@@ -98,7 +99,7 @@ export function fraseDaCasa(l: readonly Numero[]): string {
 
 export interface Ponto { id: string; texto: string; destaque: string; para: string }
 /** O que se passa agora: o terreno de hoje, o dinheiro do mês e o que está para entrar. */
-export function pontosDoDia({ d, negocios, agora, dinheiro, so }: { d: DadosGestao; negocios: readonly Pick<Negocio, "fase" | "valor_mensal" | "servicos">[]; agora: Date; dinheiro: Escrever; so?: Servico }): Ponto[] {
+export function pontosDoDia({ d, negocios, agora, dinheiro, so }: { d: DadosGestao; negocios: readonly Pick<Negocio, "fase" | "valor_mensal" | "valor_unico" | "servicos">[]; agora: Date; dinheiro: Escrever; so?: Servico }): Ponto[] {
   const r: Ponto[] = [], hoje = d.tarefas.filter((t) => t.estado !== "cancelada" && (!so || t.servico === so) && diaLisboa(t.inicio_previsto) === d.hoje);
   const feitas = hoje.filter((t) => t.estado === "concluida").length, aDecorrer = hoje.filter((t) => t.estado !== "concluida" && t.checkin_em && !t.checkout_em).length;
   const tarde = hoje.filter((t) => t.estado !== "concluida" && !t.checkin_em && Date.parse(t.inicio_previsto) + 15 * 60_000 < agora.getTime()).length;
@@ -106,7 +107,7 @@ export function pontosDoDia({ d, negocios, agora, dinheiro, so }: { d: DadosGest
   if (tarde) r.push({ id: "tarde", destaque: String(tarde), texto: tarde === 1 ? "serviço devia ter começado e não tem check-in" : "serviços deviam ter começado e não têm check-in", para: "/bmg/overview?v=tecnicos" });
   const recebido = so ? 0 : dinheiroDoMes(d.faturas, mesDe(d.hoje), d.hoje).recebido;
   if (recebido) r.push({ id: "recebido", destaque: dinheiro(recebido), texto: "recebidos este mês, com IVA", para: "/bmg/cobrancas" });
-  const entra = negocios.filter((n) => (n.fase === "proposta" || n.fase === "contrato") && (!so || n.servicos.includes(so))), v = entra.reduce((s, n) => s + Number(n.valor_mensal ?? 0), 0);
+  const entra = negocios.filter((n) => (n.fase === "proposta" || n.fase === "contrato") && !n.valor_unico && (!so || n.servicos.includes(so))), v = entra.reduce((s, n) => s + Number(n.valor_mensal ?? 0), 0);
   if (v) r.push({ id: "entra", destaque: `${dinheiro(v)} por mês`, texto: `podem entrar com ${plural(entra.length, "negócio", "negócios")} por fechar`, para: "/bmg/pipeline" });
   const novos = d.contratos.filter((c) => c.estado === "ativo" && mesDe(c.data_inicio) === mesDe(d.hoje) && c.data_inicio <= d.hoje).length;
   if (novos) r.push({ id: "novos", destaque: String(novos), texto: novos === 1 ? "contrato novo começou este mês" : "contratos novos começaram este mês", para: "/bmg/clientes" });
@@ -147,6 +148,8 @@ export interface Facto { tipo: TipoFacto; dia: string; cliente: string | null; v
 export function oQueAconteceu(d: DadosGestao, mes: string, so?: Servico): { dia: string; factos: Facto[] }[] {
   const l: Facto[] = [], por = (dia: string | null | undefined, f: Omit<Facto, "dia">) => { if (dia && mesDe(dia) === mes && dia <= d.hoje) l.push({ dia, ...f }); };
   for (const c of d.contratos) {
+    // os trabalhos de uma só vez veem-se nos serviços feitos e nas cobranças
+    if (eUnica(c.periodicidade_pagamento)) continue;
     if (c.estado === "ativo" || c.estado === "terminado" || c.estado === "suspenso") por(c.data_inicio, { tipo: "comeca", cliente: c.cliente_id, valor: avencaPorMes(c), n: 1 });
     if (c.estado === "terminado" || (c.estado === "ativo" && c.data_fim && c.data_fim < d.hoje)) por(c.data_fim, { tipo: "acaba", cliente: c.cliente_id, valor: avencaPorMes(c), n: 1 });
   }

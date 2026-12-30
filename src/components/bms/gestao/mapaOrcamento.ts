@@ -4,6 +4,7 @@
 import { euros, type Servico } from "@/lib/bms/tipos";
 import type { Frequencia } from "@/lib/bms/tiposOperacao";
 import { MARGEM_MAX, precoComMargem, vezesPorMes } from "../percurso/orcamento/contas";
+import { eUnica } from "../percurso/regrasPercurso";
 import { avencaPorMes, contaVazia, partesDoContrato, type Conta, type ContratoGestao, type Lado } from "./contasGestao";
 
 export const TIPOS_CUSTO = [
@@ -77,7 +78,7 @@ export function fazerMapa(d: DadosMapa, so?: Servico): Mapa {
   const meios = new Map<string, Meio>(), de = (id: string): Meio => { let m = meios.get(id); if (!m) meios.set(id, (m = { avencas: new Map(), horas: new Map(), pessoas: new Map(), semPrazo: false, semValor: false })); return m; };
   const mais = <K,>(m: Map<K, number>, k: K, v: number) => m.set(k, (m.get(k) ?? 0) + v);
 
-  const contratos = d.contratos.filter((c) => c.estado === "ativo" && vigora(d.hoje, c.data_inicio, c.data_fim)), dono = new Map(contratos.map((c) => [c.id, c.cliente_id])), horasDo = new Map<string, Map<Servico, number>>();
+  const contratos = d.contratos.filter((c) => c.estado === "ativo" && !eUnica(c.periodicidade_pagamento) && vigora(d.hoje, c.data_inicio, c.data_fim)), dono = new Map(contratos.map((c) => [c.id, c.cliente_id])), horasDo = new Map<string, Map<Servico, number>>();
   for (const r of d.rotinas) {
     const cliente = dono.get(r.contrato_id);
     if (!cliente || !vigora(d.hoje, r.data_inicio, r.data_fim)) continue;

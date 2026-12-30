@@ -9,9 +9,11 @@ import { contarTarefasAtribuidas, useContratos, useDesativarRotina, useRotinas }
 import { useAgendaTecnicos, useDarTecnicoRotinas, useTemTecnicoFixo } from "@/hooks/bms/useTecnicoFixoBms";
 import { useRenovarContrato } from "@/hooks/bms/useHistoricoBms";
 import { SERVICOS, type Edificio, type Servico } from "@/lib/bms/tipos";
+import { cn } from "@/lib/utils";
 import { ESTADOS_CONTRATO, type Contrato, type EstadoContrato, type Rotina } from "@/lib/bms/tiposOperacao";
 import { BotaoPrincipal, BotaoSecundario, Carregando, Chip, ErroLeitura, Vazio } from "../pecas";
 import { renovacaoDo } from "../percurso/regrasHistorico";
+import { eUnica } from "../percurso/regrasPercurso";
 import { ConfirmarRefazer } from "./ConfirmarRefazer";
 import { DialogoContrato } from "./DialogoContrato";
 import { DialogoRotina } from "./DialogoRotina";
@@ -61,7 +63,7 @@ export function SeparadorContratos({ clienteId }: { clienteId: string }) {
 
 function CartaoContrato({ contrato: c, edificiosQ, podeEditar, editar }: { contrato: Contrato; edificiosQ: { data?: Edificio[]; isLoading: boolean; error: unknown }; podeEditar: boolean; editar: () => void }) {
   const edificios = edificiosQ.data ?? [];
-  const rotinas = useRotinas(c.id);
+  const rotinas = useRotinas(c.id), uma = eUnica(c.periodicidade_pagamento);
   const [rotinaAberta, setRotinaAberta] = useState<Rotina | "nova" | null>(null);
   const ativas = (rotinas.data ?? []).filter((r) => r.ativa).length, fixo = useTemTecnicoFixo();
 
@@ -75,7 +77,7 @@ function CartaoContrato({ contrato: c, edificiosQ, podeEditar, editar }: { contr
           </div>
           <p className="text-sm text-muted-foreground">{descreverPeriodo(c)}</p>
           <p className="text-sm">{descreverAvenca(c)}</p>
-          <p className="text-sm text-muted-foreground">
+          <p className={cn("text-sm text-muted-foreground", uma && "hidden")}>
             {rotinas.isLoading ? "A contar as rotinas…" : `${ativas} ${ativas === 1 ? "rotina ativa" : "rotinas ativas"}`}
           </p>
           {c.notas ? <p className="whitespace-pre-line text-sm text-muted-foreground">{c.notas}</p> : null}
@@ -88,7 +90,7 @@ function CartaoContrato({ contrato: c, edificiosQ, podeEditar, editar }: { contr
         ) : null}
       </div>
 
-      <div className="space-y-3 px-4 pb-4">
+      {uma ? <p className="px-4 pb-5 text-sm text-muted-foreground">{c.estado === "terminado" ? "Já está feito e pago." : "Um trabalho de uma só vez. As tarefas estão na agenda."}</p> : <div className="space-y-3 px-4 pb-4">
         <div className="flex items-center justify-between gap-3">
           <h4 className="text-[13px] font-semibold text-muted-foreground">Rotinas</h4>
           {podeEditar ? (
@@ -124,7 +126,7 @@ function CartaoContrato({ contrato: c, edificiosQ, podeEditar, editar }: { contr
             </details>
           );
         })}
-      </div>
+      </div>}
 
       {rotinaAberta ? (
         <DialogoRotina rotina={rotinaAberta === "nova" ? null : rotinaAberta} contratoId={c.id} contrato={c} edificios={edificios} fechar={() => setRotinaAberta(null)} />

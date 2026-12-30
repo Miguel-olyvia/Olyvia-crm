@@ -6,13 +6,13 @@ import { SERVICOS, type Servico } from "@/lib/bms/tipos";
 import { cn } from "@/lib/utils";
 import { dataPorExtenso } from "../../contratos/regrasContratos";
 import { ASPETO_SERVICO, CARTAO, Campo, Pastilhas, TOM } from "../../pecas";
-import { PERIODICIDADES, cadaQuanto, comIva, dinheiro, type Periodicidade } from "../regrasPercurso";
+import { PERIODICIDADES, cadaQuanto, comIva, dinheiro, mesesDe, type Periodicidade } from "../regrasPercurso";
 import { Ordenavel, Peca, PegaArrastar } from "./Arrastar";
 import { custoDe, incluidos, margemDe, mudarItem, mudarMargem, ordenarItens, precoDe, repartir, resumir, rotinaPublica, textoRotina, type Orcamento } from "./contas";
 import { BarraMargem, ChipMargem, Numero, type Mexer } from "./pecasOrcamento";
 
 export function PassoLinhas({ o, mexer, hoje, acaba, antes, abrir }: { o: Orcamento; mexer: Mexer; hoje: string; acaba: string | null; antes: { total: number; periodicidade: Periodicidade } | null; abrir: (s: Servico, item: string) => void }) {
-  const id = useId(), tudo = incluidos(o), t = resumir(o, tudo), meses = PERIODICIDADES.find((p) => p.id === o.periodicidade)!.meses, paga = comIva(t.preco * meses, o.iva_taxa);
+  const id = useId(), tudo = incluidos(o), t = resumir(o, tudo), meses = mesesDe(o.periodicidade), paga = comIva(t.preco * meses, o.iva_taxa);
   return (
     <div className="space-y-6">
       <div><h3 className="text-2xl font-bold leading-tight">Todas as linhas</h3><p className="text-sm text-muted-foreground">Muda o custo, a margem ou o preço de qualquer uma. Se escreveres o total, reparte-se por todas.</p></div>

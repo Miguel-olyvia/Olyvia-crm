@@ -19,7 +19,7 @@ export function useHistoricoNegocio(n: Negocio | null, ativo: boolean) {
           lerBms<ContratoDatas[]>(dbBms.from("bmg_beta_contratos").select("id, assinado_em, bmg_assinado_em").eq("negocio_id", n!.id).is("deleted_at", null).limit(20)),
         ]);
         const pagamentos = contratos.length ? await lerBms<PagamentoDatas[]>(dbBms.from("bmg_beta_faturas").select("id, paga_em, descricao").in("contrato_id", contratos.map((c) => c.id)).eq("estado", "paga").order("paga_em").limit(20)) : [];
-        return linhasDoHistorico({ criado: n!.created_at, eventos, propostas, contratos, pagamentos });
+        return linhasDoHistorico({ criado: n!.created_at, eventos, propostas, contratos, pagamentos, unica: n!.valor_unico != null });
       } catch (e) { if (faltaSqlDoPercurso(e)) return null; throw e; }
     },
   });

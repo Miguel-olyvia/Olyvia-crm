@@ -1,7 +1,7 @@
 // O orçamento a meio e os modelos da casa (23/12/2026, migração 20270170600000). O rascunho guarda-se sozinho e tem custos e margens: só o lê
 // quem pode editar na BMG Services, nunca o cliente. Sem o SQL, o orçamento faz-se na mesma e o rascunho fica só neste separador.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { PRECOS_BASE, lerRascunho, type AreaLevantada, type Levantado, type Orcamento, type Precos } from "@/components/bms/percurso/orcamento/contas";
 import type { DadosEmpresa, Minuta } from "@/components/bms/percurso/contrato/minuta";
 import { faltaSqlDoPercurso } from "@/components/bms/percurso/regrasPercurso";
@@ -71,6 +71,18 @@ export function useLevantado(n: Negocio, ativo: boolean) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------- o rascunho
+/** Os negócios com um orçamento de uma só vez a meio: não passam pelo levantamento. */
+export function useNegociosUnicos() {
+  const { org, ehMae, pronto } = useEscopoBms();
+  return useQuery({
+    queryKey: [CHAVE_BMS, org, "unicos"], enabled: pronto && ehMae, staleTime: 15_000,
+    queryFn: async (): Promise<Set<string>> => {
+      try { return new Set((await lerBms<{ negocio_id: string }[]>(dbBms.from("bmg_beta_orcamentos").select("negocio_id").eq("organization_id", org).eq("dados->unico->>ativo", "true").limit(2000))).map((l) => l.negocio_id)); }
+      catch (e) { if (faltaSqlDoPercurso(e)) return new Set(); throw e; }
+    },
+  });
+}
+
 interface LinhaRascunho { dados: unknown; versao: number }
 /** Numa base sem o SQL, o que se escreveu não se perde ao fechar a janela (só ao fechar a página). */
 const emMemoria = new Map<string, Orcamento>();
@@ -100,7 +112,7 @@ export type EstadoRascunho = "guardado" | "a_guardar" | "erro" | "conflito";
 const ESPERA_MS = 900;
 /** Guarda sozinho, um pouco depois de se parar de escrever. Se outra pessoa guardou entretanto, para e avisa em vez de apagar o trabalho dela. */
 export function useGuardarRascunho(negocioId: string, inicio: { semSql: boolean; versao: number | null }) {
-  const { org } = useEscopoBms();
+  const { org } = useEscopoBms(), qc = useQueryClient();
   const [estado, setEstado] = useState<EstadoRascunho>("guardado"), [erro, setErro] = useState<string | null>(null);
   const versao = useRef(inicio.versao), fila = useRef<Orcamento | null>(null), relogio = useRef<number>(), aGravar = useRef<Promise<boolean> | null>(null), parado = useRef(false);
 
@@ -152,9 +164,11 @@ export function useGuardarRascunho(negocioId: string, inicio: { semSql: boolean;
       porGuardar.set(negocioId, { o: fila.current, versao: versao.current });
       toast({ title: "O orçamento não ficou guardado", description: "Volta a abri-lo neste separador para o guardar. Se fechares a página, perde-se o que mudaste.", variant: "destructive" });
     });
+    // o Pipeline tem de saber se este negócio passou a ser (ou deixou de ser) um trabalho de uma só vez
+    void p.finally(() => qc.invalidateQueries({ queryKey: [CHAVE_BMS, org, "unicos"] }));
     aCaminho.set(negocioId, p);
     void p.finally(() => { if (aCaminho.get(negocioId) === p) aCaminho.delete(negocioId); });
-  }, [gravar, negocioId]);
+  }, [gravar, negocioId, org, qc]);
   useEffect(() => {
     const avisar = (e: BeforeUnloadEvent) => { if (fila.current && !inicio.semSql && !parado.current) { void gravar(); e.preventDefault(); } };
     window.addEventListener("beforeunload", avisar);

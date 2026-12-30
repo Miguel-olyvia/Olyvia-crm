@@ -298,6 +298,22 @@ html.tema-bmg-site :is(.bms-janela, .bms-painel) .bg-card :is(input:not([type="c
   .bms-salta { animation: bms-salta 0.5s var(--bms-mola, ease) backwards; animation-delay: calc(min(var(--i, 0), 30) * 25ms + 150ms); }
 }
 
+/* ---------- O trabalho de uma só vez (30/12/2026): os técnicos a trabalhar e o vidro a brilhar ---------- */
+@keyframes bms-trabalha {
+  0%, 100% { transform: rotate(-3deg); }
+  50% { transform: rotate(3deg) translateY(-2px); }
+}
+@keyframes bms-brilho {
+  0%, 35% { transform: translateX(-160%) skewX(-18deg); }
+  80%, 100% { transform: translateX(420%) skewX(-18deg); }
+}
+.bms-trabalha { transform-origin: 50% 100%; }
+.bms-brilho { transform: translateX(-160%) skewX(-18deg); }
+@media (prefers-reduced-motion: no-preference) {
+  .bms-trabalha { animation: bms-trabalha 2.2s ease-in-out infinite; animation-delay: calc(var(--i, 0) * -0.45s); }
+  .bms-brilho { animation: bms-brilho 4.6s var(--bms-suave, ease) infinite; animation-delay: calc(var(--i, 0) * 0.28s); }
+}
+
 /* ---------- As barras de rolar (29/12/2026): uma pastilha azul, sem calha nem setas ----------
    Só com rato: no telemóvel fica a do sistema, que aparece por cima e não rouba espaço. O :where mantém a força no mínimo, para quem
    esconde a barra de propósito continuar a poder fazê-lo. */

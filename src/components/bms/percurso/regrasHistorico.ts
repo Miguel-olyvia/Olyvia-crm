@@ -3,6 +3,7 @@
 import { NOME_FASE, type FaseNegocio, type Negocio } from "@/lib/bms/tipos";
 import { diaMes, somarMeses } from "../cobrancas/regrasCobrancas";
 import type { Tom } from "../pecas";
+import { eUnica } from "./regrasPercurso";
 import { diaLisboa, horaLisboa } from "../tarefas/regrasTarefas";
 
 export type MotivoPerdido = NonNullable<Negocio["perdido_motivo"]>;
@@ -33,7 +34,7 @@ export interface LinhaHistorico { id: string; quando: string; texto: string; not
 const FIM_PROPOSTA: Record<string, { texto: string; tom: Tom } | undefined> = { aceite: { texto: "O cliente aceitou a proposta", tom: "ok" }, recusada: { texto: "O cliente não aceitou a proposta", tom: "aviso" }, ajuste: { texto: "O cliente pediu um ajuste", tom: "azul" } };
 
 /** Tudo o que se passou, do mais recente para o mais antigo. */
-export function linhasDoHistorico(d: { criado: string; eventos: readonly Evento[]; propostas: readonly PropostaDatas[]; contratos: readonly ContratoDatas[]; pagamentos: readonly PagamentoDatas[] }): LinhaHistorico[] {
+export function linhasDoHistorico(d: { criado: string; eventos: readonly Evento[]; propostas: readonly PropostaDatas[]; contratos: readonly ContratoDatas[]; pagamentos: readonly PagamentoDatas[]; /** Um trabalho de uma só vez. */ unica?: boolean }): LinhaHistorico[] {
   const out: LinhaHistorico[] = [{ id: "criado", quando: d.criado, texto: "Entrou no Pipeline", nota: null, tom: "neutro" }];
   const volta = (v?: string) => (v ? `Voltar a falar a ${diaMes(v)}` : null);
   for (const e of d.eventos) {
@@ -61,12 +62,12 @@ export function linhasDoHistorico(d: { criado: string; eventos: readonly Evento[
   }
   // só o primeiro pagamento é da venda; os outros estão nas cobranças
   const primeiro = d.pagamentos.filter((p) => p.paga_em).sort((a, b) => a.paga_em!.localeCompare(b.paga_em!))[0];
-  if (primeiro) out.push({ id: `f:${primeiro.id}`, quando: primeiro.paga_em!, texto: "Primeiro pagamento. O serviço começou", nota: null, tom: "ok" });
+  if (primeiro) out.push({ id: `f:${primeiro.id}`, quando: primeiro.paga_em!, texto: d.unica ? "O cliente pagou" : "Primeiro pagamento. O serviço começou", nota: null, tom: "ok" });
   return out.map((l, i) => ({ l, i })).sort((a, b) => Date.parse(b.l.quando) - Date.parse(a.l.quando) || b.i - a.i).map((x) => x.l);
 }
 
 // ---------------------------------------------------------------------------------------------------------------- os números
-export interface NumerosPipeline { abertos: number; valorAberto: number; semValor: number; ganhos: number; perdidos: number; /** 0 a 100; `null` com menos de cinco negócios fechados. */ fecho: number | null; motivos: { nome: string; n: number }[] }
+export interface NumerosPipeline { abertos: number; valorAberto: number; semValor: number; ganhos: number; perdidos: number; /** O que está em aberto em trabalhos de uma só vez: não se soma ao que é por mês. */ valorUnico: number; /** 0 a 100; `null` com menos de cinco negócios fechados. */ fecho: number | null; motivos: { nome: string; n: number }[] }
 /** Abaixo disto uma percentagem não diz nada. */
 export const MINIMO_FECHADOS = 5;
 /** Os negócios entrados no último ano. As renovações não contam para a taxa de fecho: já eram clientes. Quem se ganhou e já renovou
@@ -78,7 +79,7 @@ export function numerosDoPipeline(negocios: readonly Negocio[], hoje: string): N
   for (const n of perdidosL) if (n.perdido_motivo) conta.set(n.perdido_motivo, (conta.get(n.perdido_motivo) ?? 0) + 1);
   const fechados = ganhos + perdidosL.length;
   return {
-    abertos: abertos.length, valorAberto: Math.round(abertos.reduce((s, n) => s + Number(n.valor_mensal ?? 0) * 100, 0)) / 100, semValor: abertos.filter((n) => !n.valor_mensal).length,
+    abertos: abertos.length, valorAberto: Math.round(abertos.reduce((s, n) => s + Number(n.valor_mensal ?? 0) * 100, 0)) / 100, semValor: abertos.filter((n) => !n.valor_mensal && !n.valor_unico).length, valorUnico: Math.round(abertos.reduce((s, n) => s + Number(n.valor_unico ?? 0) * 100, 0)) / 100,
     ganhos, perdidos: perdidosL.length, fecho: fechados >= MINIMO_FECHADOS ? Math.round((ganhos / fechados) * 100) : null,
     motivos: [...conta].sort((a, b) => b[1] - a[1]).map(([id, n]) => ({ nome: NOME_MOTIVO[id], n })),
   };
@@ -101,7 +102,9 @@ export function procurarNegocios(l: readonly Negocio[], texto: string, cliente: 
 export const DIAS_RENOVAR = 90;
 export type EstadoRenovacao = { que: "renovar" } | { que: "a_decorrer"; negocioId: string } | { que: "renovado" };
 /** O que dizer da renovação de um contrato; `null` enquanto falta muito (ou se não tem fim). */
-export function renovacaoDo(c: { id: string; estado: string; data_fim: string | null }, negocios: readonly Pick<Negocio, "id" | "fase" | "renova_contrato_id">[], hoje: string): EstadoRenovacao | null {
+export function renovacaoDo(c: { id: string; estado: string; data_fim: string | null; periodicidade_pagamento?: string | null }, negocios: readonly Pick<Negocio, "id" | "fase" | "renova_contrato_id">[], hoje: string): EstadoRenovacao | null {
+  // um trabalho de uma só vez acaba e pronto
+  if (eUnica(c.periodicidade_pagamento)) return null;
   const n = negocios.find((x) => x.renova_contrato_id === c.id && x.fase !== "perdido");
   if (n) return n.fase === "em_servico" ? { que: "renovado" } : { que: "a_decorrer", negocioId: n.id };
   if (!c.data_fim || (c.estado !== "ativo" && c.estado !== "suspenso")) return null;

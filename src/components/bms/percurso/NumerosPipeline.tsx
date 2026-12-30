@@ -9,7 +9,7 @@ import { dinheiro } from "./regrasPercurso";
 export function NumerosPipeline({ negocios, dia }: { negocios: readonly Negocio[]; dia: string }) {
   const [aberto, setAberto] = useState(false), n = numerosDoPipeline(negocios, dia), fechados = n.ganhos + n.perdidos;
   const caixas: { nome: string; valor: string; nota: string; tom: Tom }[] = [
-    { nome: "Em aberto, por mês", valor: dinheiro(n.valorAberto), nota: n.semValor ? `${n.semValor} ainda sem preço` : `${n.abertos} ${n.abertos === 1 ? "negócio" : "negócios"}`, tom: "azul" },
+    { nome: "Em aberto, por mês", valor: dinheiro(n.valorAberto), nota: n.valorUnico ? `mais ${dinheiro(n.valorUnico)} de uma só vez` : n.semValor ? `${n.semValor} ainda sem preço` : `${n.abertos} ${n.abertos === 1 ? "negócio" : "negócios"}`, tom: "azul" },
     { nome: "Taxa de fecho", valor: n.fecho === null ? "Ainda não dá" : `${n.fecho}%`, nota: n.fecho === null ? `Só ${fechados} ${fechados === 1 ? "negócio decidido" : "negócios decididos"}` : `${n.ganhos} de ${fechados} no último ano`, tom: "menta" },
     { nome: "Porque se perdem", valor: n.motivos[0]?.nome ?? (n.perdidos ? "Sem motivo" : "Nada perdido"), nota: n.motivos.length ? n.motivos.slice(0, 3).map((m) => `${m.nome} ${m.n}`).join(" · ") : "No último ano", tom: "pessego" },
   ];

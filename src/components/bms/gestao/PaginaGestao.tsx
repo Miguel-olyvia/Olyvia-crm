@@ -164,6 +164,8 @@ function TodasAsDecisoes({ l }: { l: ReturnType<typeof decisoes> }) {
 
 function Caminho({ l }: { l: readonly { id: string; fase: string; valor_mensal: number | null }[] }) {
   const v = l.reduce((x, n) => x + Number(n.valor_mensal ?? 0), 0);
+  // os trabalhos de uma só vez não entram por mês: aqui não contam
+  l = l.filter((n) => n.valor_mensal != null);
   if (!v) return null;
   return (
     <Link to="/bmg/pipeline" className={cn(CARTAO, "bms-mola bms-levanta flex min-h-11 flex-wrap items-center gap-x-4 gap-y-1 p-5")}>

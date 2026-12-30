@@ -1,5 +1,5 @@
 // O primeiro passo do orçamento: o edifício, o que lá há, e os serviços que o cliente quer.
-import { Check, Ruler } from "lucide-react";
+import { CalendarHeart, Check, MapPin, Repeat, Ruler } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { SERVICOS, type Servico } from "@/lib/bms/tipos";
@@ -9,18 +9,41 @@ import { ASPETO_SERVICO, BotaoSecundario, CARTAO, Campo, TOM, ordem } from "../.
 import { dinheiro } from "../regrasPercurso";
 import { metros } from "../regrasLevantamento";
 import { descricaoAutomatica, incluidos, resumir, type Levantado, type Orcamento } from "./contas";
+import { unicoAtivo } from "./unico";
 
 const DITO: Record<Servico, string> = { limpeza: "As áreas e os m²", manutencao: "Os equipamentos", concierge: "Os postos e as horas" };
 
-export function PassoEdificio({ semente, o, levantado, falta, rever, tocar, cliente }: {
-  semente: string; o: Orcamento; levantado: Levantado | null; falta: string | null; rever?: () => void; tocar: (s: Servico) => void;
+export function PassoEdificio({ semente, o, levantado, falta, rever, onde, tocar, cliente, modo, semUnica }: {
+  /** Entre uma avença e um trabalho de uma só vez. */ modo: (uma: boolean) => void; /** A base ainda não aceita os de uma só vez. */ semUnica: boolean;
+  semente: string; o: Orcamento; levantado: Levantado | null; falta: string | null; rever?: () => void; /** Escolher o edifício de um trabalho de uma só vez. */ onde?: () => void; tocar: (s: Servico) => void;
   /** Só num negócio que ainda não tem cliente. */ cliente: { id: string; nome: string; opcoes: readonly { id: string; nome: string }[]; escolher: (id: string) => void; escrever: (n: string) => void } | null;
 }) {
-  const m2 = levantado?.areas.reduce((t, a) => t + (a.m2 ?? 0), 0) ?? 0;
+  const uma = unicoAtivo(o), m2 = levantado?.areas.reduce((t, a) => t + (a.m2 ?? 0), 0) ?? 0;
   const factos: [string, string][] = levantado ? [[String(levantado.areas.length), levantado.areas.length === 1 ? "área" : "áreas"], [m2 ? metros(m2) : "—", "no total"], [String(levantado.equipamentos.length), levantado.equipamentos.length === 1 ? "equipamento" : "equipamentos"], [String(levantado.postos.length), levantado.postos.length === 1 ? "posto" : "postos"]] : [];
   return (
-    <div className="space-y-5">
-      {levantado ? (
+    <div className="space-y-6">
+      <section aria-label="De quanto em quanto tempo" className="space-y-3">
+        <h3 className="px-1 text-2xl font-bold leading-tight">É todos os meses, ou só desta vez?</h3>
+        <div className="grid grid-cols-2 gap-3">
+          {([[false, Repeat, "azul", "Todos os meses", "Avença, com rotinas"], [true, CalendarHeart, "pessego", "Uma só vez", "Um trabalho com dia marcado"]] as const).map(([v, Icone, tom, nome, dito], i) => (
+            <button key={nome} type="button" aria-pressed={uma === v} onClick={() => modo(v)} style={ordem(i)} className={cn("bms-mola bms-levanta bms-entra relative flex min-h-36 flex-col justify-between gap-3 rounded-[1.75rem] bg-card p-4 text-left shadow-cartao sm:p-5", uma === v && "ring-[3px] ring-primary")}>
+              <span className={cn("grid h-14 w-14 place-items-center rounded-full motion-safe:transition-transform motion-safe:duration-500", TOM[tom], uma === v && "scale-110 -rotate-6")}><Icone className="h-7 w-7" aria-hidden="true" /></span>
+              <span><span className="block text-lg font-bold leading-tight">{nome}</span><span className="block text-sm text-muted-foreground">{dito}</span></span>
+              <span aria-hidden="true" className={cn("absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-full", uma === v ? "bg-primary text-primary-foreground" : "bg-muted")}>{uma === v ? <Check className="bms-salta h-4 w-4" /> : null}</span>
+            </button>
+          ))}
+        </div>
+        {uma && semUnica ? <p role="status" className={cn("rounded-3xl px-5 py-4 text-sm font-semibold", TOM.aviso)}>Podes preparar tudo, mas para enviar falta correr o SQL «BMG 58».</p> : null}
+      </section>
+      {uma ? levantado ? (
+        <section aria-label="O edifício" className={cn(CARTAO, "bms-entra flex flex-wrap items-center gap-4 p-4 sm:p-6")}>
+          <Predio semente={semente} humor="feliz" className="h-16" />
+          <div className="min-w-0 flex-1 basis-40"><p className="text-sm font-semibold text-muted-foreground">Onde é</p><h3 className="break-words text-xl font-bold leading-tight">{levantado.edificio || o.titulo}</h3></div>
+          {onde ? <BotaoSecundario type="button" onClick={onde}><MapPin className="h-4 w-4" aria-hidden="true" />Mudar</BotaoSecundario> : null}
+        </section>
+      ) : (
+        <section className={cn("bms-entra flex flex-wrap items-center gap-3 rounded-3xl px-5 py-4", TOM.aviso)}><p className="min-w-0 flex-1 basis-48 text-sm font-semibold">Falta dizer onde é. É para lá que os técnicos vão.</p>{onde ? <BotaoSecundario type="button" onClick={onde}><MapPin className="h-4 w-4" aria-hidden="true" />Dizer onde é</BotaoSecundario> : null}</section>
+      ) : levantado ? (
         <section aria-label="O edifício" className={cn(CARTAO, "bms-entra p-4 sm:p-6")}>
           <div className="flex flex-wrap items-center gap-4">
             <Predio semente={semente} humor="feliz" className="h-20" />
@@ -31,7 +54,7 @@ export function PassoEdificio({ semente, o, levantado, falta, rever, tocar, clie
           {falta ? <p className={cn("mt-3 rounded-2xl px-4 py-3 text-sm font-semibold", TOM.aviso)}>{falta}</p> : null}
         </section>
       ) : <p className={cn("rounded-3xl px-5 py-4 text-sm font-semibold", TOM.azul)}>Este negócio ainda não tem edifício. Podes orçamentar na mesma e escrever as linhas à mão.</p>}
-      <section aria-label="Os serviços" className="space-y-3">
+      {uma ? null : <section aria-label="Os serviços" className="space-y-3">
         <h3 className="px-1 text-2xl font-bold leading-tight">Que serviços quer?</h3>
         <div className="grid gap-3 sm:grid-cols-3">
           {SERVICOS.map((s, i) => {
@@ -45,7 +68,7 @@ export function PassoEdificio({ semente, o, levantado, falta, rever, tocar, clie
             );
           })}
         </div>
-      </section>
+      </section>}
       {cliente ? (
         <section className={cn(CARTAO, "p-4 sm:p-5")}>
           <Campo id="or-cliente" rotulo="Para que cliente?">

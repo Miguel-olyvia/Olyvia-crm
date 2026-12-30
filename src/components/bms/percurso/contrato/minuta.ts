@@ -5,7 +5,7 @@ import { SERVICOS, type Servico } from "@/lib/bms/tipos";
 import { dataPorExtenso } from "../../contratos/regrasContratos";
 import { textoRotina } from "../orcamento/contas";
 import { metros } from "../regrasLevantamento";
-import { cadaQuanto, centimos, comIva, dinheiro, type ConteudoContrato, type LinhaProposta } from "../regrasPercurso";
+import { cadaQuanto, centimos, comIva, dinheiro, eUnica, type ConteudoContrato, type LinhaProposta } from "../regrasPercurso";
 
 export interface DadosEmpresa { nome: string; nif: string; morada: string; representante: string }
 export interface Clausula { id: string; titulo: string; texto: string; /** Só entra se o contrato tiver este serviço. */ servico?: Servico | null }
@@ -29,6 +29,24 @@ export const MINUTA_BASE: Minuta = {
   ],
 };
 
+/** Num trabalho de uma só vez mudam as cláusulas do preço, da duração e do que se faz: não há meses nem rotinas. */
+export const CLAUSULAS_UNICA: Record<string, { titulo: string; texto: string }> = {
+  servicos: { titulo: "O trabalho", texto: "O trabalho a fazer, as pessoas e o equipamento são os que estão no anexo, que faz parte deste contrato." },
+  preco: { titulo: "Preço e pagamento", texto: "O preço é de {{valor_mes}}, sem IVA. Paga-se uma só vez, antes do início do trabalho: {{valor_periodo}}{{iva}}." },
+  duracao: { titulo: "Quando se faz", texto: "O trabalho faz-se {{duracao}}. Depois de feito e pago, o contrato termina sozinho e não se renova." },
+  limpeza: { titulo: "Limpeza", texto: "A limpeza faz-se no edifício e no dia indicados. O que não estiver no anexo é orçamentado à parte." },
+  manutencao: { titulo: "Manutenção", texto: "A intervenção fica registada e {{cliente}} pode consultá-la no portal. O que não estiver no anexo é orçamentado à parte." },
+  concierge: { titulo: "Front desk", texto: "O atendimento é assegurado no dia e nas horas indicados." },
+};
+/** A minuta para este contrato: só se trocam as cláusulas que ninguém mudou, para não apagar o que a casa escreveu. */
+export function minutaPara(m: Minuta, unica: boolean): Minuta {
+  return { ...m, clausulas: m.clausulas.map((c) => {
+    const k = Object.keys(CLAUSULAS_UNICA).find((id) => [CLAUSULAS_UNICA[id]!.texto, MINUTA_BASE.clausulas.find((x) => x.id === id)?.texto].includes(c.texto.trim())), base = MINUTA_BASE.clausulas.find((x) => x.id === k);
+    // também ao contrário: uma minuta guardada a partir de um trabalho destes volta a servir para uma avença
+    return k && base ? { ...c, titulo: unica ? CLAUSULAS_UNICA[k]!.titulo : base.titulo, texto: unica ? CLAUSULAS_UNICA[k]!.texto : base.texto } : c;
+  }) };
+}
+
 export const VARIAVEIS: readonly { id: string; nome: string }[] = [
   { id: "empresa", nome: "A nossa empresa" }, { id: "cliente", nome: "Cliente" }, { id: "nif", nome: "NIF do cliente" }, { id: "morada", nome: "Morada do cliente" }, { id: "edificio", nome: "Edifício" }, { id: "servicos", nome: "Serviços" },
   { id: "linhas", nome: "Linhas e rotinas" }, { id: "valor_mes", nome: "Valor por mês" }, { id: "valor_periodo", nome: "Valor de cada pagamento" }, { id: "periodicidade", nome: "De quanto em quanto tempo paga" }, { id: "inicio", nome: "Início" }, { id: "duracao", nome: "Duração" }, { id: "condicoes", nome: "Condições aceites" },
@@ -38,18 +56,21 @@ const juntar = (l: readonly string[]) => (l.length < 2 ? l[0] ?? "" : `${l.slice
 export const duracaoPorExtenso = (n: number) => (n === 1 ? "1 mês" : n % 12 === 0 ? (n === 12 ? "1 ano" : `${n / 12} anos`) : `${n} meses`);
 const nomeServico = (s: Servico) => SERVICOS.find((x) => x.id === s)?.nome ?? s;
 /** Cada linha da proposta numa linha de texto, com a rotina. */
-export function linhasPorExtenso(linhas: readonly LinhaProposta[]): string {
+export function linhasPorExtenso(linhas: readonly LinhaProposta[], unica = false): string {
   return linhas.flatMap((l) => [
-    `${nomeServico(l.servico)}: ${dinheiro(Number(l.valor))} por mês${l.descricao ? `. ${l.descricao}` : ""}`,
+    `${nomeServico(l.servico)}: ${dinheiro(Number(l.valor))}${unica ? "" : " por mês"}${l.descricao ? `. ${l.descricao}` : ""}`,
     ...(l.itens ?? []).map((i) => `• ${[i.nome, i.m2 ? metros(i.m2) : i.qtd > 1 ? `${i.qtd} ${l.servico === "concierge" ? "pessoas" : "unidades"}` : "", textoRotina(i, l.servico === "concierge").replace(/^./, (c) => c.toLowerCase()), i.detalhe].filter(Boolean).join(", ")}`),
   ]).join("\n");
 }
 
+/** «a 12 de janeiro» ou «de 12 a 14 de janeiro», já com o ano. */
+export const diasDoTrabalho = (c: Pick<ConteudoContrato, "data_inicio" | "data_fim">): string => (c.data_fim && c.data_fim !== c.data_inicio ? `de ${dataPorExtenso(c.data_inicio)} a ${dataPorExtenso(c.data_fim)}` : `a ${dataPorExtenso(c.data_inicio)}`);
+
 export function valoresDasVariaveis(c: ConteudoContrato, p: Partes): Record<string, string> {
   return {
     empresa: p.empresa.nome, cliente: p.cliente.nome, nif: p.cliente.nif, morada: p.cliente.morada, edificio: p.edificio ?? "", no_edificio: p.edificio ? ` no edifício ${p.edificio}` : "",
-    servicos: juntar(c.linhas.map((l) => nomeServico(l.servico).toLowerCase())), linhas: linhasPorExtenso(c.linhas), valor_mes: dinheiro(Number(c.valor_mes)), valor_periodo: dinheiro(comIva(Number(c.valor_periodo), Number(c.iva_taxa))),
-    iva: Number(c.iva_taxa) > 0 ? `, com IVA a ${c.iva_taxa}% incluído` : ", sem IVA", periodicidade: cadaQuanto(c.periodicidade), inicio: dataPorExtenso(c.data_inicio), duracao: duracaoPorExtenso(c.duracao_meses), condicoes: c.condicoes,
+    servicos: juntar(c.linhas.map((l) => nomeServico(l.servico).toLowerCase())), linhas: linhasPorExtenso(c.linhas, eUnica(c.periodicidade)), valor_mes: dinheiro(Number(c.valor_mes)), valor_periodo: dinheiro(comIva(Number(c.valor_periodo), Number(c.iva_taxa))),
+    iva: Number(c.iva_taxa) > 0 ? `, com IVA a ${c.iva_taxa}% incluído` : ", sem IVA", periodicidade: cadaQuanto(c.periodicidade), inicio: dataPorExtenso(c.data_inicio), duracao: eUnica(c.periodicidade) ? diasDoTrabalho(c) : duracaoPorExtenso(c.duracao_meses), condicoes: c.condicoes,
   };
 }
 const ESPACO = /\{\{\s*([a-z_]+)\s*\}\}/g;
@@ -86,14 +107,14 @@ export function espacosPorResolver(t: string, v: Record<string, string>): string
 /** As contas e as datas do que o cliente aceitou, conferidas outra vez antes de passarem para o contrato. */
 export function conferirProposta(c: ConteudoContrato): { id: string; ok: boolean; texto: string }[] {
   const itens = c.linhas.flatMap((l) => l.itens ?? []), soma = centimos(c.linhas.reduce((t, l) => t + Number(l.valor), 0)), total = Number(c.valor_mes);
-  const comRotina = itens.filter((i) => i.freq).length;
+  const comRotina = itens.filter((i) => i.freq).length, unica = eUnica(c.periodicidade);
   // uma linha sem valores à vista (a proposta só mostra os serviços) não se soma
   const torta = c.linhas.find((l) => l.itens?.length && l.itens.every((i) => i.valor != null) && Math.abs(centimos(l.itens.reduce((t, i) => t + Number(i.valor), 0)) - Number(l.valor)) > 0.005);
   return [
     { id: "servicos", ok: c.linhas.length > 0, texto: c.linhas.length ? `${juntar(c.linhas.map((l) => nomeServico(l.servico)))}${itens.length ? `, ${itens.length === 1 ? "1 linha" : `${itens.length} linhas`}` : ""}` : "A proposta não tem serviços." },
-    { id: "soma", ok: Math.abs(soma - total) < 0.005 && !torta, texto: Math.abs(soma - total) >= 0.005 ? `As linhas somam ${dinheiro(soma)} e o total diz ${dinheiro(total)}.` : torta ? `As linhas de ${nomeServico(torta.servico)} não somam ${dinheiro(Number(torta.valor))}.` : `As linhas somam ${dinheiro(total)} por mês` },
-    ...(itens.length ? [{ id: "rotinas", ok: true, texto: comRotina === itens.length ? "Todas as linhas têm rotina" : comRotina ? `${comRotina} de ${itens.length} linhas têm rotina` : "Nenhuma linha tem rotina" }] : []),
-    { id: "datas", ok: true, texto: `Começa a ${dataPorExtenso(c.data_inicio)} e dura ${duracaoPorExtenso(c.duracao_meses)}` },
+    { id: "soma", ok: Math.abs(soma - total) < 0.005 && !torta, texto: Math.abs(soma - total) >= 0.005 ? `As linhas somam ${dinheiro(soma)} e o total diz ${dinheiro(total)}.` : torta ? `As linhas de ${nomeServico(torta.servico)} não somam ${dinheiro(Number(torta.valor))}.` : `As linhas somam ${dinheiro(total)}${unica ? "" : " por mês"}` },
+    ...(itens.length && !unica ? [{ id: "rotinas", ok: true, texto: comRotina === itens.length ? "Todas as linhas têm rotina" : comRotina ? `${comRotina} de ${itens.length} linhas têm rotina` : "Nenhuma linha tem rotina" }] : []),
+    { id: "datas", ok: true, texto: unica ? `Faz-se ${diasDoTrabalho(c)}` : `Começa a ${dataPorExtenso(c.data_inicio)} e dura ${duracaoPorExtenso(c.duracao_meses)}` },
   ];
 }
 

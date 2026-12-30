@@ -2,7 +2,7 @@
 // 3D feito pelo Claude, do 3D desenhado à mão ou de uma lista rápida. Quando já chega para orçamentar, segue-se.
 import { useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, Check, ClipboardList, Hammer, Sparkles, type LucideIcon } from "lucide-react";
+import { ArrowRight, CalendarHeart, Check, ClipboardList, Hammer, Sparkles, type LucideIcon } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { mensagemErro, useAtivos, useClientes, useEdificios } from "@/hooks/bms/useBms";
@@ -17,14 +17,17 @@ import { clienteComONome } from "../regrasFluxo";
 import { CamposListaRapida, useListaRapida } from "./CamposListaRapida";
 import { TEXTO_FALTA, equipamentosPreenchidos, areasPreenchidas, oQueFalta, postosPreenchidos, resumoMedidas, validarListaRapida } from "./regrasLevantamento";
 
-export function JanelaLevantamento({ negocio: n, fechar, voltar, orcamentar }: { negocio: Negocio; fechar: () => void; voltar?: () => void; orcamentar: (edificioId: string) => void }) {
+export function JanelaLevantamento({ negocio: n, fechar, voltar, orcamentar, unico }: { negocio: Negocio; fechar: () => void; voltar?: () => void; orcamentar: (edificioId: string) => void; /** Orçamentar um trabalho de uma só vez, sem levantamento. */ unico?: (edificioId: string) => void }) {
   const [edificioId, setEdificioId] = useState<string | null>(n.edificio_id ?? null), [trocar, setTrocar] = useState(false);
   return edificioId && !trocar
-    ? <OQueHa negocio={n} edificioId={edificioId} fechar={fechar} voltar={voltar} orcamentar={() => orcamentar(edificioId)} trocar={() => setTrocar(true)} />
+    ? <OQueHa negocio={n} edificioId={edificioId} fechar={fechar} voltar={voltar} orcamentar={() => orcamentar(edificioId)} unico={unico && (() => unico(edificioId))} trocar={() => setTrocar(true)} />
     : <OndeE negocio={n} atual={edificioId} fechar={fechar} voltar={trocar ? () => setTrocar(false) : voltar} feito={(id) => { setEdificioId(id); setTrocar(false); }} />;
 }
 
-function OndeE({ negocio: n, atual, fechar, voltar, feito }: { negocio: Negocio; atual: string | null; fechar: () => void; voltar?: () => void; feito: (edificioId: string) => void }) {
+/** Só o sítio: um trabalho de uma só vez não precisa das áreas nem dos equipamentos. */
+export const JanelaOnde = (p: { negocio: Negocio; fechar: () => void; voltar?: () => void; feito: (edificioId: string) => void }) => <OndeE {...p} atual={p.negocio.edificio_id ?? null} unico />;
+
+function OndeE({ negocio: n, atual, fechar, voltar, feito, unico }: { unico?: boolean; negocio: Negocio; atual: string | null; fechar: () => void; voltar?: () => void; feito: (edificioId: string) => void }) {
   const { data: clientes, isLoading, error } = useClientes();
   const edificios = useEdificios(), abrir = useAbrirLevantamento();
   const [clienteEscolhido, setCliente] = useState<string | null>(null), [nomeCliente, setNomeCliente] = useState(n.titulo);
@@ -46,7 +49,7 @@ function OndeE({ negocio: n, atual, fechar, voltar, feito }: { negocio: Negocio;
   }
   return (
     <JanelaForm
-      titulo="Onde é?" etiqueta={n.titulo} descricao="Primeiro o edifício, depois o que lá há. Só com isso o orçamento bate certo."
+      titulo="Onde é?" etiqueta={n.titulo} descricao={unico ? "É para lá que os técnicos vão. O resto dizes a seguir." : "Primeiro o edifício, depois o que lá há. Só com isso o orçamento bate certo."}
       figura={<Predio semente={n.id} humor="feliz" className="h-14" />} erro={erro} aGravar={abrir.isPending || isLoading || edificios.isLoading} aoSubmeter={submeter} fechar={fechar} voltar={voltar} gravarRotulo="Continuar" semGravar={!!erroListas}
     >
       {erroListas ? <ErroLeitura erro={erroListas} /> : null}
@@ -90,7 +93,7 @@ export function useDesenho(p: { edificioId: string; nome: string; negocioId: str
   };
 }
 
-function OQueHa({ negocio: n, edificioId, fechar, voltar, orcamentar, trocar }: { negocio: Negocio; edificioId: string; fechar: () => void; voltar?: () => void; orcamentar: () => void; trocar: () => void }) {
+function OQueHa({ negocio: n, edificioId, fechar, voltar, orcamentar, unico, trocar }: { unico?: () => void; negocio: Negocio; edificioId: string; fechar: () => void; voltar?: () => void; orcamentar: () => void; trocar: () => void }) {
   const ids = useMemo(() => [edificioId], [edificioId]), medidas = useMedidas(ids), m = medidas.porEdificio.get(edificioId);
   const [lista, setLista] = useState(false), desenho = useDesenho({ edificioId, nome: n.titulo, negocioId: n.id });
   const ativos = useAtivos(edificioId), falta = oQueFalta(n.servicos, edificioId, m), resumo = m ? resumoMedidas({ ...m, postos: ativos.data?.filter((a) => a.tipo === "posto").length }) : "";
@@ -117,6 +120,7 @@ function OQueHa({ negocio: n, edificioId, fechar, voltar, orcamentar, trocar }: 
           </div>
           {/* com um desenho a meio, mudar de página perdia-o */}
           {desenho.fita ? null : <BotaoSecundario asChild className="w-full"><Link to={`/bmg/edificios/${edificioId}?ver=3d`}><Hammer className="h-4 w-4" aria-hidden="true" />Abrir o edifício e construir à mão</Link></BotaoSecundario>}
+          {unico && !desenho.fita ? <BotaoLigeiro type="button" onClick={unico} className="w-full"><CalendarHeart className="h-4 w-4" aria-hidden="true" />Afinal é um trabalho de uma só vez</BotaoLigeiro> : null}
           {podeTrocar && !desenho.fita ? <BotaoLigeiro type="button" onClick={trocar} className="w-full">É outro edifício</BotaoLigeiro> : null}
         </JanelaForm>
       )}

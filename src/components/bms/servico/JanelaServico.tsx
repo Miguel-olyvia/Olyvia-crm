@@ -20,7 +20,7 @@ import { PlanoDeServico } from "../contratos/PlanoDeServico";
 import { dataPorExtenso, descreverAvenca, descreverFrequencia } from "../contratos/regrasContratos";
 import { media } from "../hoje/regrasHoje";
 import { ASPETO_SERVICO, BotaoLigeiro, CARTAO, Carregando, Chip, ErroLeitura, TOM, type Tom } from "../pecas";
-import { dinheiro } from "../percurso/regrasPercurso";
+import { dinheiro, eUnica } from "../percurso/regrasPercurso";
 import { PainelTarefa } from "../tarefas/PainelTarefa";
 import { diaLisboa, duracaoTexto, textoIntervalo } from "../tarefas/regrasTarefas";
 import { aCorrer, andamento, quandoCurto, tarefasDoNegocio, type TarefaViva } from "./regrasServico";
@@ -29,8 +29,8 @@ const FECHADOS = ["recusado", "tarefa_criada", "incluido"];
 export function JanelaServico({ negocio: n, podeEditar, fechar, ficha }: { negocio: Negocio; podeEditar: boolean; fechar: () => void; /** A ficha do negócio, com o histórico da venda. */ ficha: () => void }) {
   const cliente = n.cliente_id ?? undefined;
   const tarefas = useTarefasEmServico(true), contratos = useContratos(cliente), edificios = useEdificios(cliente), pedidos = usePedidos({ clienteId: cliente, abertos: true }), contas = useCobrancas({ clienteId: cliente }), estrelas = useAvaliacoesRecentes();
-  const contrato = contratos.data?.find((c) => c.negocio_id === n.id && c.estado === "ativo") ?? contratos.data?.find((c) => c.estado === "ativo") ?? null;
-  const rotinas = useRotinas(contrato?.id), comPlano = useRotinasAtivas(contrato ? [contrato.id] : []);
+  const contrato = contratos.data?.find((c) => c.negocio_id === n.id && c.estado === "ativo") ?? contratos.data?.find((c) => c.estado === "ativo" && !eUnica(c.periodicidade_pagamento)) ?? null, uma = eUnica(contrato?.periodicidade_pagamento);
+  const rotinas = useRotinas(contrato?.id), comPlano = useRotinasAtivas(contrato && !uma ? [contrato.id] : []);
   const [agora, setAgora] = useState(() => new Date()), [tarefa, setTarefa] = useState<string | null>(null);
   useEffect(() => { const t = window.setInterval(() => setAgora(new Date()), 30_000); return () => window.clearInterval(t); }, []);
   const minhas = useMemo(() => tarefasDoNegocio(n, tarefas.data ?? []), [n, tarefas.data]), r = useMemo(() => aCorrer(minhas, agora), [minhas, agora]), dia = diaLisboa(agora);
@@ -51,13 +51,13 @@ export function JanelaServico({ negocio: n, podeEditar, fechar, ficha }: { negoc
         {aBrir ? <Carregando texto="A ver o que está a correr…" /> : (
           <div className="space-y-4">
             {r.agora.map((t) => <LaAgora key={t.id} t={t} agora={agora} abrir={() => setTarefa(t.id)} />)}
-            {contrato && podeEditar && comPlano.data === false && meus.length ? <PlanoDeServico contrato={contrato} edificios={meus} /> : null}
+            {contrato && !uma && podeEditar && comPlano.data === false && meus.length ? <PlanoDeServico contrato={contrato} edificios={meus} /> : null}
             {r.porFechar.length ? <Lista titulo="Sem saída marcada" tom="aviso" itens={r.porFechar} dia={dia} abrir={setTarefa} mostrar={3} /> : null}
             {r.atrasadas.length ? <Lista titulo="Em atraso" tom="alerta" itens={r.atrasadas} dia={dia} abrir={setTarefa} mostrar={3} /> : null}
             {r.hoje.length ? <Lista titulo="Hoje" lado={`${r.feitasHoje} de ${r.hoje.length} ${r.hoje.length === 1 ? "feito" : "feitos"}`} parte={r.feitasHoje / r.hoje.length} itens={r.hoje.filter((t) => t.estado !== "em_curso" && !r.atrasadas.includes(t))} dia={dia} abrir={setTarefa} soHora mostrar={5} /> : null}
-            <Lista titulo="A seguir" itens={r.aSeguir.filter((t) => diaLisboa(t.inicio_previsto) !== dia)} dia={dia} abrir={setTarefa} mostrar={4} vazio={r.temTrabalho || comPlano.data === false || !tarefas.data ? undefined : contrato && contrato.data_inicio > dia ? `O serviço começa a ${dataPorExtenso(contrato.data_inicio)}.` : "Nada marcado para os próximos dias."} />
+            <Lista titulo="A seguir" itens={r.aSeguir.filter((t) => diaLisboa(t.inicio_previsto) !== dia)} dia={dia} abrir={setTarefa} mostrar={4} vazio={r.temTrabalho || comPlano.data === false || !tarefas.data ? undefined : contrato && contrato.data_inicio > dia ? `${uma ? "O trabalho é" : "O serviço começa"} a ${dataPorExtenso(contrato.data_inicio)}.` : "Nada marcado para os próximos dias."} />
             {ativas.length ? <Rotinas l={ativas} tarefas={r.aSeguir} dia={dia} /> : null}
-            {contrato && podeEditar && comPlano.data && meus.length ? <PlanoDeServico contrato={contrato} edificios={meus} /> : null}
+            {contrato && !uma && podeEditar && comPlano.data && meus.length ? <PlanoDeServico contrato={contrato} edificios={meus} /> : null}
             <div className="grid gap-3 sm:grid-cols-3">
               <Numero Icone={MessageSquare} tom="lilas" valor={pedidos.data ? String(abertos.length) : pedidos.error ? "?" : "…"} texto={!pedidos.data ? (pedidos.error ? "Os pedidos não se leram" : "A ver os pedidos") : abertos.length === 1 ? "pedido em aberto" : "pedidos em aberto"} para="/bmg/pedidos" />
               {contas.data?.semSql ? null : <Numero Icone={HandCoins} tom={emAtraso ? "alerta" : "menta"} valor={!contas.data ? (contas.error ? "?" : "…") : porPagar.length ? dinheiro(porPagar.reduce((s, c) => s + Number(c.total), 0)) : "Em dia"} texto={!contas.data ? (contas.error ? "As contas não se leram" : "A ver as contas") : porPagar.length ? (emAtraso ? `em atraso desde ${diaMes(porPagar[0]!.vencimento)}` : `por pagar até ${diaMes(porPagar[0]!.vencimento)}`) : "nada por pagar"} para="/bmg/cobrancas" />}

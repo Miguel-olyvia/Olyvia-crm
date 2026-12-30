@@ -10,7 +10,7 @@ import { ASPETO_SERVICO, CARTAO, TOM } from "../pecas";
 import { CartaoServico } from "./DetalheServico";
 import { textoRotina } from "./orcamento/contas";
 import { metros } from "./regrasLevantamento";
-import { cadaQuanto, comIva, dinheiro, type BlocoDocumento, type DocumentoProposta as Documento, type ItemProposta, type LinhaProposta, type Periodicidade } from "./regrasPercurso";
+import { cadaQuanto, comIva, dinheiro, eUnica, type BlocoDocumento, type DocumentoProposta as Documento, type ItemProposta, type LinhaProposta, type Periodicidade } from "./regrasPercurso";
 
 const NOME_SERVICO = new Map(SERVICOS.map((s) => [s.id, s.nome]));
 /** As propostas de antes do documento: os serviços, o valor e as condições. */
@@ -43,13 +43,13 @@ export function Capa({ semente, cima, titulo, baixo, children }: { semente: stri
   );
 }
 
-export function CabecaServico({ servico, texto, valor, como = "div" }: { servico: Servico; texto: ReactNode; valor: ReactNode; /** Dentro de um botão não cabem títulos nem blocos. */ como?: "div" | "span" }) {
+export function CabecaServico({ servico, texto, valor, como = "div", cada = "por mês" }: { /** De quanto em quanto tempo; `null` num trabalho de uma só vez. */ cada?: string | null; servico: Servico; texto: ReactNode; valor: ReactNode; /** Dentro de um botão não cabem títulos nem blocos. */ como?: "div" | "span" }) {
   const { Icone, tom } = ASPETO_SERVICO[servico], Caixa = como, Titulo = como === "span" ? "span" : "h3", Valor = como === "span" ? "span" : "p";
   return (
     <Caixa className="flex items-center gap-3">
       <span className={cn("grid h-12 w-12 shrink-0 place-items-center rounded-full", TOM[tom])}><Icone className="h-6 w-6" aria-hidden="true" /></span>
       <Caixa className="min-w-0 flex-1"><Titulo className="block text-xl font-bold leading-tight">{NOME_SERVICO.get(servico)}</Titulo>{texto}</Caixa>
-      <Valor className="shrink-0 text-right text-lg font-bold tabular-nums">{valor}<span className="block text-xs font-medium text-muted-foreground">por mês</span></Valor>
+      <Valor className="shrink-0 text-right text-lg font-bold tabular-nums">{valor}{cada ? <span className="block text-xs font-medium text-muted-foreground">{cada}</span> : null}</Valor>
     </Caixa>
   );
 }
@@ -76,11 +76,11 @@ export function rotinaDeTodas(servico: Servico, itens: readonly ItemProposta[]):
   return l.length > 1 && l[0] && l.every((x) => x === l[0]) ? l[0] : undefined;
 }
 
-export function BlocoServico({ l, dentro }: { l: LinhaProposta; /** Já está dentro de um cartão. */ dentro?: boolean }) {
+export function BlocoServico({ l, dentro, unica }: { l: LinhaProposta; unica?: boolean; /** Já está dentro de um cartão. */ dentro?: boolean }) {
   const itens = l.itens ?? [], comum = rotinaDeTodas(l.servico, itens);
   return (
     <section aria-label={NOME_SERVICO.get(l.servico)} className={cn("space-y-2 p-4", dentro ? "rounded-3xl bg-[hsl(var(--cartao-dentro))] sm:p-5" : cn(CARTAO, "sm:p-6"))}>
-      <CabecaServico servico={l.servico} valor={dinheiro(Number(l.valor))} texto={l.descricao ? <p className="break-words text-sm text-muted-foreground">{l.descricao}</p> : null} />
+      <CabecaServico cada={unica ? null : undefined} servico={l.servico} valor={dinheiro(Number(l.valor))} texto={l.descricao ? <p className="break-words text-sm text-muted-foreground">{l.descricao}</p> : null} />
       {comum && !(l.descricao ?? "").includes(comum) ? <p className={cn("inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-sm font-bold", TOM[ASPETO_SERVICO[l.servico].tom])}><Repeat className="h-4 w-4" aria-hidden="true" />{comum}</p> : null}
       {itens.length > 8 ? (
         <details className="group">
@@ -101,9 +101,10 @@ export function BlocoTexto({ titulo, texto }: { titulo: string; texto: string })
   );
 }
 
-export interface ValorDaProposta { valor_mes: number; meses: number; iva_taxa: number; periodicidade: Periodicidade; data_inicio: string; duracao_meses: number; validade: string }
+export interface ValorDaProposta { valor_mes: number; meses: number; iva_taxa: number; periodicidade: Periodicidade; data_inicio: string; duracao_meses: number; validade: string; /** O último dia de um trabalho de uma só vez. */ data_fim?: string | null }
 export function BlocoValor({ v }: { v: ValorDaProposta }) {
-  const periodo = v.valor_mes * v.meses;
+  const periodo = v.valor_mes * v.meses, uma = eUnica(v.periodicidade), dias = uma && v.data_fim && v.data_fim !== v.data_inicio;
+  const factos: [string, string][] = [...(uma ? dias ? [["De", dataPorExtenso(v.data_inicio)], ["Até", dataPorExtenso(v.data_fim!)]] as [string, string][] : [["Dia do trabalho", dataPorExtenso(v.data_inicio)]] as [string, string][] : [["Começa a", dataPorExtenso(v.data_inicio)], ["Duração", mesesPorExtenso(v.duracao_meses)]] as [string, string][]), ["Responder até", dataPorExtenso(v.validade)]];
   return (
     <section aria-label="O valor" className="space-y-4 rounded-[1.75rem] bg-secondary p-5 text-secondary-foreground sm:p-6">
       <div>
@@ -112,7 +113,7 @@ export function BlocoValor({ v }: { v: ValorDaProposta }) {
         <p className="mt-0.5 text-sm">{v.iva_taxa > 0 ? `${dinheiro(periodo)} mais IVA a ${v.iva_taxa}%` : "Sem IVA"}{v.meses > 1 ? `, ${dinheiro(v.valor_mes)} por mês` : ""}</p>
       </div>
       <dl className="flex flex-wrap gap-2">
-        {([["Começa a", dataPorExtenso(v.data_inicio)], ["Duração", mesesPorExtenso(v.duracao_meses)], ["Responder até", dataPorExtenso(v.validade)]] as const).map(([r, t]) => (
+        {factos.map(([r, t]) => (
           <div key={r} className="flex min-w-0 flex-1 basis-36 items-center gap-2 rounded-2xl bg-card px-3.5 py-2.5 text-card-foreground"><CalendarDays className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" /><div className="min-w-0"><dt className="text-xs text-muted-foreground">{r}</dt><dd className="break-words text-sm font-bold">{t}</dd></div></div>
         ))}
       </dl>
@@ -141,7 +142,7 @@ export function DocumentoProposta({ semente, empresa, cliente, edificio, titulo,
       <Capa semente={semente} cima={<>{empresa} para {cliente}</>} titulo={<h2 className="break-words text-2xl font-bold leading-tight sm:text-3xl">{titulo}</h2>} baixo={<>{edificio && edificio !== titulo ? `${edificio}, ` : ""}{dataPorExtenso(enviada)}</>} />
       {blocosDoDocumento(documento, linhas).map((b) => {
         switch (b.tipo) {
-          case "servico": { const l = linhas.find((x) => x.servico === b.servico); return l ? l.itens?.length ? <CartaoServico key={b.id} l={l} /> : <BlocoServico key={b.id} l={l} /> : null; }
+          case "servico": { const l = linhas.find((x) => x.servico === b.servico); return l ? l.itens?.length && !eUnica(valor.periodicidade) ? <CartaoServico key={b.id} l={l} /> : <BlocoServico key={b.id} l={l} unica={eUnica(valor.periodicidade)} /> : null; }
           case "texto": return b.titulo || b.texto ? <BlocoTexto key={b.id} titulo={b.titulo} texto={b.texto} /> : null;
           case "valor": return <BlocoValor key={b.id} v={valor} />;
           case "condicoes": return <BlocoCondicoes key={b.id} texto={condicoes} />;

@@ -3,15 +3,20 @@
 import { diaUtil } from "@/lib/bms/feriados";
 import { SERVICOS, euros, type Servico } from "@/lib/bms/tipos";
 import type { Frequencia } from "@/lib/bms/tiposOperacao";
+import type { TrabalhoUnico } from "./orcamento/contas";
 
-export type Periodicidade = "Mensal" | "Trimestral" | "Semestral" | "Anual";
+/** «Única»: um trabalho que se faz uma só vez (migração 20270188000000). Não está em `PERIODICIDADES`, que é a lista de onde se escolhe a avença. */
+export type Periodicidade = "Mensal" | "Trimestral" | "Semestral" | "Anual" | "Única";
+export const eUnica = (p: string | null | undefined): boolean => p === "Única";
 export const PERIODICIDADES: readonly { id: Periodicidade; nome: string; meses: number; cada: string }[] = [
   { id: "Mensal", nome: "Mensal", meses: 1, cada: "por mês" },
   { id: "Trimestral", nome: "Trimestral", meses: 3, cada: "de 3 em 3 meses" },
   { id: "Semestral", nome: "Semestral", meses: 6, cada: "de 6 em 6 meses" },
   { id: "Anual", nome: "Anual", meses: 12, cada: "por ano" },
 ];
-export const cadaQuanto = (p: Periodicidade): string => PERIODICIDADES.find((x) => x.id === p)?.cada ?? "";
+export const cadaQuanto = (p: Periodicidade): string => (eUnica(p) ? "uma só vez" : PERIODICIDADES.find((x) => x.id === p)?.cada ?? "");
+/** De quantos em quantos meses se cobra. Um trabalho de uma só vez conta como um período. */
+export const mesesDe = (p: Periodicidade): number => PERIODICIDADES.find((x) => x.id === p)?.meses ?? 1;
 
 export interface LinhaProposta {
   servico: Servico;
@@ -58,7 +63,7 @@ export interface Percurso {
   cliente: { nome: string; contacto: string | null };
   proposta: {
     titulo: string; linhas: LinhaProposta[]; valor_mes: number; iva_taxa: number; periodicidade: Periodicidade; meses: number; duracao_meses: number;
-    data_inicio: string; validade: string; mensagem: string | null; condicoes: string; estado: "enviada" | "ajuste" | "aceite" | "recusada" | "substituida"; enviada_em: string;
+    data_inicio: string; /** O último dia; só nos trabalhos de uma só vez. */ data_fim?: string | null; validade: string; mensagem: string | null; condicoes: string; estado: "enviada" | "ajuste" | "aceite" | "recusada" | "substituida"; enviada_em: string;
     respondida_em: string | null; respondida_nome: string | null; motivo_recusa: string | null; pre_visualizacao: boolean; fora_de_prazo: boolean;
     documento?: DocumentoProposta | null;
   };
@@ -99,6 +104,8 @@ export interface ConteudoContrato {
   periodicidade: Periodicidade;
   duracao_meses: number;
   data_inicio: string;
+  /** O último dia; só nos trabalhos de uma só vez. */
+  data_fim?: string | null;
   condicoes: string;
   /** O que a equipa juntou ao preparar o contrato (migração 20270170600000). */
   empresa_dados?: { nome: string; nif: string; morada: string; representante: string } | null;
@@ -174,21 +181,21 @@ export function oQueMudou(antes: PropostaRespondida, agora: Percurso["proposta"]
     const x = a.get(s);
     if (!x) out.push(`Entrou ${nome(s)}`);
     else {
-      if (Number(x.valor) !== Number(l.valor) && b.size > 1) out.push(`${nome(s)}: de ${dinheiro(Number(x.valor))} para ${dinheiro(Number(l.valor))} por mês`);
+      if (Number(x.valor) !== Number(l.valor) && b.size > 1) out.push(`${nome(s)}: de ${dinheiro(Number(x.valor))} para ${dinheiro(Number(l.valor))}${eUnica(agora.periodicidade) ? "" : " por mês"}`);
       const dentro = mudouPorDentro(x.itens ?? [], l.itens ?? [], (i) => rotina(i, s === "concierge"));
       if (dentro.length) out.push(...dentro.map((m) => `${nome(s)}: ${m}`));
       else if ((x.descricao ?? "").trim() !== (l.descricao ?? "").trim()) out.push(`Mudou o que inclui: ${nome(s)}`);
     }
   }
   for (const s of a.keys()) if (!b.has(s)) out.push(`Saiu ${nome(s)}`);
-  if (antes.data_inicio !== agora.data_inicio) out.push(`Começa a ${dia(agora.data_inicio)}`);
-  if (antes.duracao_meses !== agora.duracao_meses) out.push(`Duração: ${agora.duracao_meses} ${agora.duracao_meses === 1 ? "mês" : "meses"}`);
+  if (antes.data_inicio !== agora.data_inicio) out.push(`${eUnica(agora.periodicidade) && (agora.data_fim ?? agora.data_inicio) === agora.data_inicio ? "Passa para" : "Começa a"} ${dia(agora.data_inicio)}`);
+  if (!eUnica(agora.periodicidade) && antes.duracao_meses !== agora.duracao_meses) out.push(`Duração: ${agora.duracao_meses} ${agora.duracao_meses === 1 ? "mês" : "meses"}`);
   if (antes.condicoes_mudaram) out.push("As condições mudaram. Leia-as outra vez");
   return out;
 }
 
 // ---------------------------------------------------------------------------------------------------------------- o orçamento
-export interface PropostaAnterior { titulo?: string; documento?: DocumentoProposta | null; linhas: LinhaProposta[]; periodicidade: Periodicidade; data_inicio: string; iva_taxa: number; duracao_meses: number; mensagem: string | null; condicoes: string }
+export interface PropostaAnterior { titulo?: string; trabalho?: TrabalhoUnico | null; documento?: DocumentoProposta | null; linhas: LinhaProposta[]; periodicidade: Periodicidade; data_inicio: string; iva_taxa: number; duracao_meses: number; mensagem: string | null; condicoes: string }
 
 /** Uma renovação começa no dia a seguir ao fim do contrato que acaba (ou daqui a quinze dias, se já acabou). */
 export function inicioDaRenovacao(fim: string | null, dia: string): { data_inicio: string; mensagem: string } {
@@ -204,6 +211,15 @@ export const CONDICOES_BASE = [
   "4. O que não está descrito nesta proposta é orçamentado à parte e só avança com a aprovação do cliente.",
   "5. O cliente dá acesso aos espaços e aos equipamentos nos horários combinados.",
   "6. Qualquer das partes pode terminar o contrato com 60 dias de aviso por escrito.",
+].join("\n");
+/** As de um trabalho que se faz uma só vez. */
+export const CONDICOES_UNICA = [
+  "1. A BMG Services faz o trabalho descrito nesta proposta, no edifício indicado.",
+  "2. O trabalho faz-se no dia combinado. Se o tempo ou outra razão o impedir, combina-se um novo dia sem custo.",
+  "3. O valor é pago uma só vez, antes do início do trabalho. Ao valor acresce o IVA à taxa em vigor.",
+  "4. O que não está descrito nesta proposta é orçamentado à parte e só avança com a aprovação do cliente.",
+  "5. O cliente dá acesso aos espaços, à água e à eletricidade no dia combinado.",
+  "6. Depois de feito e pago, este contrato termina sozinho. Não se renova.",
 ].join("\n");
 
 /** «1 250,00» e «1.250,00» também são números. Um ponto só com três casas a seguir («1.250») lê-se como milhares. */

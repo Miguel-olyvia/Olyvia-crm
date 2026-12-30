@@ -7,7 +7,7 @@ import type { Negocio } from "@/lib/bms/tipos";
 import { PASSOS_VENDA } from "../regrasFluxo";
 import { JanelaEntradas } from "./JanelaEntradas";
 import { JanelaLembrar } from "./JanelaLembrar";
-import { JanelaLevantamento } from "./JanelaLevantamento";
+import { JanelaLevantamento, JanelaOnde } from "./JanelaLevantamento";
 import { JanelaAceitou, JanelaNegocio } from "./JanelasNegocio";
 import { JanelaAssinar, JanelaLigar, JanelaPagamento, JanelaPartilhar } from "./JanelasVenda";
 import { JanelaServico } from "../servico/JanelaServico";
@@ -19,7 +19,9 @@ import { seguir, voltarDe, type Rasto } from "./rasto";
 export type Aberto =
   | { que: "novo" }
   | { que: "entradas" }
-  | { que: "ficha" | "cliente" | "via" | "visita" | "acesso" | "validar" | "levantamento" | "orcamento" | "lembrar" | "acompanhar"; negocio: Negocio }
+  | { que: "ficha" | "cliente" | "via" | "visita" | "acesso" | "validar" | "levantamento" | "onde" | "lembrar" | "acompanhar"; negocio: Negocio }
+  /** `unico`: um trabalho que se faz uma só vez. */
+  | { que: "orcamento"; negocio: Negocio; unico?: boolean }
   /** `dito`: a chamada já se gravou e voltou-se atrás para a corrigir. */
   | { que: "ligar"; negocio: Negocio; dito?: Negocio }
   | { que: "partilhar"; negocio: Negocio; propostaId: string; nova: boolean }
@@ -57,7 +59,7 @@ export function AcoesVenda({ v, aberto, mudar, podeEditar, festejar, comecou }: 
   if (!aberto) return null;
   /** Segue para outra janela, a lembrar esta para o «Voltar». */
   const seguirPara = (a: Aberto, de: Aberto = aberto) => { const r = seguir(rasto?.para === aberto ? { ...rasto, para: de } : null, de, a); setRasto(r); mudar(a); };
-  const atras = voltarDe(rasto, aberto, "negocio" in aberto ? vivo(aberto.negocio) : null, { vias: vias.tem, levantamento: !levantamento.semSql });
+  const atras = voltarDe(rasto, aberto, "negocio" in aberto ? vivo(aberto.negocio) : null, { vias: vias.tem, levantamento: !levantamento.semSql, unico: "negocio" in aberto && v.unico(aberto.negocio) });
   const voltar = atras ? () => { setRasto(atras); mudar(atras.para); } : undefined;
   if (aberto.que === "novo") return <JanelaNegocio negocio={null} comVias={vias.tem} podeEditar={podeEditar} fechar={fechar} />;
   if (aberto.que === "entradas") {
@@ -65,7 +67,7 @@ export function AcoesVenda({ v, aberto, mudar, podeEditar, festejar, comecou }: 
   }
   const n = aberto.negocio, x = v.situacao(n);
   /** Outra janela para o mesmo negócio. */
-  const trocar = (que: "visita" | "acesso" | "levantamento" | "orcamento") => seguirPara({ que, negocio: vivo(n) });
+  const trocar = (que: "visita" | "acesso" | "levantamento" | "onde" | "orcamento") => seguirPara({ que, negocio: vivo(n) });
   /** O que se segue a «Quer proposta»: escolher a via do levantamento, ou logo o orçamento se já se sabe o que há. */
   const orcamentar = (m: Negocio, de?: Aberto) => seguirPara({ que: !v.falta(m) ? "orcamento" : vias.tem && !m.edificio_id && !v.situacao(m) ? "via" : "levantamento", negocio: m }, de);
   /** Do levantamento para o orçamento: fica dito que está visto, para o negócio sair desse passo. */
@@ -77,14 +79,16 @@ export function AcoesVenda({ v, aberto, mudar, podeEditar, festejar, comecou }: 
   switch (aberto.que) {
     case "ficha": return <JanelaNegocio negocio={n} passoAtual={PASSOS_VENDA.find((p) => p.id === v.passo(n))?.nome} comVias={vias.tem} venda={x} podeEditar={podeEditar} fechar={fechar} voltar={voltar} />;
     case "ligar": return <JanelaLigar negocio={n} dito={aberto.dito} fechar={fechar} voltar={voltar} querProposta={(m) => orcamentar(m, { que: "ligar", negocio: n, dito: m })} comVias={vias.tem} />;
-    case "via": return <JanelaVia negocio={n} fechar={fechar} voltar={voltar} visita={() => trocar("visita")} cliente={() => trocar("acesso")} agora={() => trocar("levantamento")} />;
+    case "via": return <JanelaVia negocio={n} fechar={fechar} voltar={voltar} visita={() => trocar("visita")} cliente={() => trocar("acesso")} agora={() => trocar("levantamento")} unico={levantamento.semSql ? undefined : () => trocar("onde")} />;
+    case "onde": return <JanelaOnde negocio={vivo(n)} fechar={fechar} voltar={voltar} feito={(id) => seguirPara({ que: "orcamento", unico: true, negocio: { ...vivo(n), edificio_id: id } })} />;
     case "visita": return <JanelaVisita negocio={vivo(n)} fechar={fechar} voltar={voltar} comecar={() => trocar("levantamento")} cliente={() => trocar("acesso")} />;
     case "acesso": return <JanelaAcesso negocio={vivo(n)} fechar={fechar} voltar={voltar} visita={() => trocar("visita")} fazer={() => trocar("levantamento")} />;
     case "validar": return <JanelaValidar negocio={vivo(n)} fechar={fechar} voltar={voltar} certo={() => trocar("orcamento")} completar={() => trocar("levantamento")} />;
-    case "levantamento": return <JanelaLevantamento negocio={vivo(n)} fechar={fechar} voltar={voltar} orcamentar={levantado} />;
+    case "levantamento": return <JanelaLevantamento negocio={vivo(n)} fechar={fechar} voltar={voltar} orcamentar={levantado} unico={(id) => seguirPara({ que: "orcamento", unico: true, negocio: { ...vivo(n), edificio_id: id } })} />;
     case "orcamento": return (
       <JanelaOrcamento
         key={n.id} negocio={n} resposta={respostaDoCliente(x)} anterior={x?.propostaId ?? null} fechar={fechar} voltar={voltar}
+        unico={aberto.unico} onde={levantamento.semSql ? undefined : () => trocar("onde")}
         rever={levantamento.semSql ? undefined : () => trocar("levantamento")}
         // depois de enviada já não se volta ao orçamento: para emendar, há «Corrigir a proposta»
         enviada={(propostaId) => mudar({ que: "partilhar", negocio: n, propostaId, nova: true })}

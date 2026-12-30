@@ -30,7 +30,7 @@ export function useAvencasAtivas() {
     queryKey: [CHAVE_BMS, org, "contratos", "ativos-e-planos"], enabled: pronto && ehMae,
     queryFn: async () => {
       const [contratos, rotinas] = await Promise.all([
-        paginas<ContratoCurto>((a, b) => dbBms.from("bmg_beta_contratos").select("id, cliente_id, titulo, data_fim").eq("organization_id", org).eq("estado", "ativo").is("deleted_at", null).order("id").range(a, b)),
+        paginas<ContratoCurto>((a, b) => dbBms.from("bmg_beta_contratos").select("id, cliente_id, titulo, data_fim, periodicidade_pagamento").eq("organization_id", org).eq("estado", "ativo").is("deleted_at", null).order("id").range(a, b)),
         paginas<{ contrato_id: string }>((a, b) => dbBms.from("bmg_beta_rotinas").select("id, contrato_id").eq("organization_id", org).eq("ativa", true).is("deleted_at", null).order("id").range(a, b)),
       ]);
       return { contratos, comRotinas: new Set(rotinas.map((r) => r.contrato_id)) };

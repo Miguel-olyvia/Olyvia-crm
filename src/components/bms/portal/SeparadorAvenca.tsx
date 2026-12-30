@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { ESTADOS_CONTRATO } from "@/lib/bms/tiposOperacao";
 import { Carregando, Chip, ErroLeitura, Etiqueta, Vazio } from "../pecas";
 import { descreverAvenca, descreverFrequencia, descreverPeriodo } from "../contratos/regrasContratos";
+import { eUnica } from "../percurso/regrasPercurso";
 import { nomeServicoPortal, type AtivoPortal, type ContratoPortal, type EdificioPortal, type RotinaPortal } from "./regrasPortal";
 
 interface Leitura<T> {
@@ -58,7 +59,7 @@ export function SeparadorAvenca({
               <p className="text-sm text-muted-foreground">{descreverPeriodo(c)}</p>
               <p className="text-[15px] font-semibold">{descreverAvenca(c)}</p>
             </div>
-            <div className="space-y-2 p-4">
+            {eUnica(c.periodicidade_pagamento) ? <p className="px-5 pb-5 text-sm text-muted-foreground">{c.estado === "terminado" ? "Já está feito. Obrigado!" : "Um trabalho com dia marcado. Pode segui-lo no edifício."}</p> : <div className="space-y-2 p-4">
               <Etiqueta>Rotinas ativas</Etiqueta>
               {rotinas.isLoading ? (
                 <Carregando texto="A carregar as rotinas…" />
@@ -91,7 +92,7 @@ export function SeparadorAvenca({
                 </details>
                 ))}</div>
               )}
-            </div>
+            </div>}
           </article>
         );
       })}

@@ -1,5 +1,6 @@
 // BMLar Beta: regras puras dos contratos e das rotinas (sem React nem base de dados), para testar à parte.
 import { DIAS_SEMANA, FREQUENCIAS, type Contrato, type Frequencia, type Rotina } from "@/lib/bms/tiposOperacao";
+import { eUnica } from "../percurso/regrasPercurso";
 import { euros, numeroOuNulo, ouNulo, type Servico, type TipoAtivo } from "@/lib/bms/tipos";
 
 const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
@@ -29,6 +30,7 @@ export function descreverPeriodo(c: Pick<Contrato, "data_inicio" | "data_fim">):
 
 /** «Avença de 4 200,00 € · Trimestral» ou «Sem avença». */
 export function descreverAvenca(c: Pick<Contrato, "tem_avenca" | "valor_avenca" | "periodicidade_pagamento">): string {
+  if (eUnica(c.periodicidade_pagamento)) return c.valor_avenca != null ? `${euros(c.valor_avenca)}, uma só vez` : "Uma só vez";
   if (!c.tem_avenca) return "Sem avença";
   const valor = c.valor_avenca != null ? `Avença de ${euros(c.valor_avenca)}` : "Avença";
   const per = (c.periodicidade_pagamento ?? "").trim();

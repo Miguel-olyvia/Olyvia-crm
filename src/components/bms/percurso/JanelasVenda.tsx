@@ -19,7 +19,7 @@ import { PedidosDaPessoa } from "./JanelaEntradas";
 import { TextoContrato } from "./PercursoCliente";
 import { CamposPerdido } from "./PerderNegocio";
 import { validarPerdido, type MotivoPerdido } from "./regrasHistorico";
-import { atalhosDeDia, diaUtilDaquiA, dinheiro, ligacaoDoCliente, pedeData, telefoneLimpo, textoDoConvite, type ResultadoChamada } from "./regrasPercurso";
+import { atalhosDeDia, diaUtilDaquiA, dinheiro, eUnica, ligacaoDoCliente, pedeData, telefoneLimpo, textoDoConvite, type ResultadoChamada } from "./regrasPercurso";
 
 const OPCOES_SERVICO = SERVICOS.map((s) => ({ id: s.id, nome: s.nome, ...ASPETO_SERVICO[s.id] }));
 
@@ -173,7 +173,7 @@ export function JanelaPartilhar({ negocio: n, propostaId, clienteId, nova, assin
 // ---------------------------------------------------------------------------------------------------------------- 4. a nossa assinatura
 /** O cliente já assinou. Lê-se o mesmo contrato e assina-se num toque; só depois há o que pagar. */
 export function JanelaAssinar({ negocio: n, contratoId, fechar, assinado }: { negocio: Negocio; contratoId: string; fechar: () => void; assinado: () => void }) {
-  const c = useContratoAssinado(contratoId), assinar = useAssinarPelaBmg();
+  const c = useContratoAssinado(contratoId), assinar = useAssinarPelaBmg(), uma = eUnica(c.data?.conteudo.periodicidade);
   const [erro, setErro] = useState<string | null>(null);
   const [porGuardar, setPorGuardar] = useState(false);
   function submeter() {
@@ -184,7 +184,7 @@ export function JanelaAssinar({ negocio: n, contratoId, fechar, assinado }: { ne
   }
   return (
     <JanelaForm
-      larga titulo="Falta a nossa assinatura" etiqueta={n.titulo} descricao="Ao assinar, o cliente passa a ver como fazer o primeiro pagamento."
+      larga titulo="Falta a nossa assinatura" etiqueta={n.titulo} descricao={uma ? "Ao assinar, o cliente vê como pagar e o trabalho entra na agenda, à espera de lhe dares técnico." : "Ao assinar, o cliente passa a ver como fazer o primeiro pagamento."}
       figura={<Predio semente={n.id} humor="feliz" className="h-14" />} erro={erro ?? (c.error ? `Não foi possível abrir o contrato: ${mensagemErro(c.error)}` : null)}
       aGravar={assinar.isPending} semGravar={!c.data} aoSubmeter={submeter} fechar={fechar} gravarRotulo="Assinar pela BMG Services"
     >

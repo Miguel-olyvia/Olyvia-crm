@@ -3,6 +3,7 @@
 import { DIAS_SEMANA, ESTADOS_PEDIDO, type EstadoPedido, type EstadoTarefa, type Frequencia } from "@/lib/bms/tiposOperacao";
 import type { ResumoArquivo } from "@/lib/bms/arquivo";
 import type { Edificio, FaseNegocio, Servico } from "@/lib/bms/tipos";
+import { eUnica } from "../percurso/regrasPercurso";
 import { avencaPorMes, partesDoContrato } from "../gestao/contasGestao";
 import type { Tom } from "../pecas";
 import { diaDaSemanaIso, diaLisboa, horaLisboa, somarDias } from "../tarefas/regrasTarefas";
@@ -46,7 +47,7 @@ export function resumirClientes({ d, negocios, problemas, agora, hoje, dinheiro 
       const v = avencaPorMes(c);
       if (c.data_inicio <= hoje) {
         r.contratos.push(c); if (v) r.porMes = (r.porMes ?? 0) + v;
-        if (c.data_fim && (!r.acaba || c.data_fim < r.acaba)) r.acaba = c.data_fim;
+        if (c.data_fim && !eUnica(c.periodicidade_pagamento) && (!r.acaba || c.data_fim < r.acaba)) r.acaba = c.data_fim;
       } else {
         r.futuros.push(c); if (v) r.porMesFuturo = (r.porMesFuturo ?? 0) + v;
         if (!r.comeca || c.data_inicio < r.comeca) r.comeca = c.data_inicio;
