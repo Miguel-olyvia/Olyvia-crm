@@ -1,6 +1,6 @@
 // A portaria e concierge pelo modelo da casa (30/12/2026, migração 20270191200000). Quem faz as contas é a base: aqui só se junta o que ela
 // devolve ao orçamento que está no ecrã, e escreve-se o que o cliente lê. Regras puras, com testes. Nenhum valor da casa está no código.
-import { CONDICOES_BASE } from "../regrasPercurso";
+import { CONDICOES_BASE, dinheiro } from "../regrasPercurso";
 import { incluidos, podeParar, repartir, type ContaPortaria, type ItemOrc, type Orcamento, type Passo, type PrecoPortaria } from "./contas";
 
 export const SEM_PRECO: PrecoPortaria = { proposto: null, motivo: "" };
@@ -52,16 +52,27 @@ export function precoDaMargem(c: ContaPortaria, margem: number): number {
   return acima(preco);
 }
 /** A barra da margem: o preço, e quanto ele é do de tabela, para acompanhar os turnos que mudarem depois. */
-export const pelaMargem = (o: Orcamento, c: ContaPortaria, margem: number): Orcamento => { const proposto = precoDaMargem(c, margem); return mudarPortaria(o, { proposto, fator: c.tabela > 0 ? proposto / c.tabela : undefined }); };
-/** Mudaram as horas ou os feriados: o preço que veio da barra muda com o de tabela. O que se escreveu à mão fica. */
+export const pelaMargem = (o: Orcamento, c: ContaPortaria, margem: number): Orcamento => { const proposto = precoDaMargem(c, margem); return mudarPortaria(o, { proposto, fator: c.tabela > 0 ? proposto / c.tabela : undefined, sobre: c.tabela > 0 ? c.tabela : null }); };
+/** O que já seguiu para o cliente não muda sozinho. Ao mexer nele, mede-se primeiro pela tabela de agora, para acompanhar só o que se mudar a seguir. */
+export function medir(o: Orcamento, c: ContaPortaria | null): Orcamento {
+  const p = o.portaria?.proposto;
+  return o.intacto && c && p && c.tabela > 0 && !c.incompletas ? mudarPortaria(o, { proposto: p, fator: p / c.tabela, sobre: c.tabela }) : o;
+}
+/** O preço escolhido acompanha os turnos: se as horas ou os feriados mudarem, muda na mesma proporção que o de tabela. Assim nunca aparece um desconto que ninguém deu. */
 export function acompanhar(o: Orcamento, c: ContaPortaria): Orcamento {
   const p = o.portaria;
-  if (o.intacto || !p?.fator || p.proposto == null || c.tabela <= 0 || c.incompletas) return o;
-  const proposto = acima(p.fator * c.tabela);
-  return proposto === p.proposto ? o : mudarPortaria(o, { proposto, fator: p.fator });
+  if (o.intacto || !p || p.proposto == null || p.proposto <= 0 || c.tabela <= 0 || c.incompletas) return o;
+  const inteiro = Number.isInteger(p.proposto), por = (f: number) => (f === 1 ? c.tabela : inteiro ? acima(f * c.tabela) : Math.ceil(f * c.tabela * 100 - 1e-6) / 100);
+  const fica = (fator: number, proposto: number) => mudarPortaria(o, { proposto, fator, sobre: c.tabela });
+  if (p.sobre != null) return Math.abs(p.sobre - c.tabela) < 0.005 ? o : fica(p.fator ?? p.proposto / p.sobre, por(p.fator ?? p.proposto / p.sobre));
+  if (p.sobre === undefined && p.fator) return fica(p.fator, por(p.fator));
+  // de antes de os feriados contarem: não era desconto, e só ficou abaixo da tabela porque ela subiu
+  const semFeriados = Math.round((c.tabela - c.linhas.reduce((t, l) => t + (l.feriado ?? 0), 0)) * 100) / 100;
+  if (p.sobre === undefined && !p.motivo.trim() && !c.pedido && semFeriados > 0 && p.proposto >= semFeriados && p.proposto < c.tabela) return fica(p.proposto / semFeriados, por(p.proposto / semFeriados));
+  return fica(p.proposto / c.tabela, p.proposto);
 }
-/** Um preço escrito à mão deixa de acompanhar os turnos. */
-export const mudarPortaria = (o: Orcamento, d: Partial<PrecoPortaria>): Orcamento => ({ ...o, portaria: { ...SEM_PRECO, ...o.portaria, ...("proposto" in d ? { fator: undefined } : {}), ...d } });
+/** Um preço novo mede-se outra vez pela tabela que se estiver a ver. */
+export const mudarPortaria = (o: Orcamento, d: Partial<PrecoPortaria>): Orcamento => ({ ...o, portaria: { ...SEM_PRECO, ...o.portaria, ...("proposto" in d ? { fator: undefined, sobre: null } : {}), ...d } });
 /** Acertar um total. Na portaria escreve-se o preço proposto; o resto reparte-se pelas linhas, como sempre. */
 export function acertarTotal(o: Orcamento, total: number, conta: ContaPortaria | null | undefined): Orcamento {
   if (!conta || !o.servicos.includes("concierge")) return repartir(o, incluidos(o), total);
@@ -87,7 +98,7 @@ export function problemaDaPortaria(o: Orcamento): { passo: Passo; texto: string;
   }
   if (c.estado === "vazio") return { passo, texto: "Falta pelo menos um posto." };
   if (c.estado === "bloqueado") return { passo, texto: "O preço da portaria está abaixo do custo. Não pode ser enviado." };
-  if (c.desconto && (o.portaria?.motivo.trim().length ?? 0) < 3) return { passo, texto: "Escreve o motivo do desconto." };
+  if (c.desconto && (o.portaria?.motivo.trim().length ?? 0) < 3) return { passo, texto: `O preço está ${dinheiro(c.tabela - c.final)} abaixo do de tabela. Escreve o motivo.` };
   if (c.estado === "aprovacao" && !c.pedido?.aprovado) return { passo, texto: c.pedido?.aprovado === false ? "A gerência não aprovou este preço." : c.pedido ? "Este preço está à espera da gerência." : "Este preço precisa da aprovação da gerência." };
   return null;
 }

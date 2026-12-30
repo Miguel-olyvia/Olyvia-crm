@@ -40,7 +40,7 @@ import { QuemVende, type Vende } from "./QuemVende";
 import { acertarLevantamento, incluidos, orcamentoDaPropostaAnterior, orcamentoDaAvenca, orcamentoLivre, orcamentoNovo, resumir, trocarServico, type Levantado, type Orcamento, type Partida, type Passo, type Precos } from "./contas";
 import { ChipMargem, type Mexer } from "./pecasOrcamento";
 import { dadosDaProposta, diasParaResponder, mudarUnico, problemaDoOrcamento, resumirUnico, trocarModo, ultimoDia, unicoAtivo, unicoDaProposta } from "./unico";
-import { acompanhar, aplicarConta, estadoDe, mudarPortaria, problemaDaPortaria } from "./portaria";
+import { acompanhar, aplicarConta, estadoDe, medir, mudarPortaria, problemaDaPortaria } from "./portaria";
 import { VeCustos } from "./veCustos";
 
 export interface PropsOrcamento {
@@ -126,12 +126,12 @@ function Guiado({ negocio: n, resposta, fechar, voltar, enviada, combinada, clie
 
   // quem escolheu «uma só vez» antes de abrir já decidiu: isso fica guardado mesmo que feche sem escrever mais nada
   const { guardar } = guarda, [inicial] = useState(unico || livre ? null : o);
-  const mexer: Mexer = (f) => { setErro(null); setFoco(null); setO((x) => { const y = f(x); return y === x ? x : { ...y, intacto: false }; }); };
+  const mexer: Mexer = (f) => { setErro(null); setFoco(null); setO((a) => { const x = calculo.aCalcular ? a : medir(a, conta), y = f(x); return y === x ? a : { ...y, intacto: false }; }); };
 
   // a portaria: quem faz as contas é a base; `v` é o orçamento com elas, e `o` é o que se guarda (sem custos lá dentro)
   const gerencia = useGerencia(), calculo = useContaPortaria(n.id, unicoAtivo(o) ? null : o), conta = calculo.conta, v = useMemo(() => aplicarConta(o, unicoAtivo(o) ? null : conta), [o, conta]), [valores, setValores] = useState(false);
-  // a margem que se escolheu na barra mantém-se quando mudam as horas ou os feriados
-  useEffect(() => { if (conta) setO((x) => acompanhar(x, conta)); }, [conta]);
+  // o preço que se escolheu acompanha as horas e os feriados
+  useEffect(() => { if (conta && !calculo.aCalcular) setO((x) => acompanhar(x, conta)); }, [conta, calculo.aCalcular]);
   const ivaPosto = useRef(!nova);
   useEffect(() => { if (!conta || ivaPosto.current) return; ivaPosto.current = true; setO((x) => (x.iva_taxa === conta.iva ? x : { ...x, iva_taxa: conta.iva })); }, [conta]);
   // de quem é o negócio: guarda-se logo que se escolhe

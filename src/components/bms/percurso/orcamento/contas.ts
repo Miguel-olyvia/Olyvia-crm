@@ -104,7 +104,7 @@ export interface Unico {
   /** O cliente vê quantas pessoas vão e quantas horas. */
   mostrarGente: boolean;
 }
-export interface PrecoPortaria { /** Por mês, sem IVA; `null` = o de tabela. */ proposto: number | null; /** Veio da barra da margem: quanto é do preço de tabela. O preço acompanha os turnos. */ fator?: number; motivo: string; /** Ninguém da equipa trouxe este negócio. */ semAngariador?: boolean }
+export interface PrecoPortaria { /** Por mês, sem IVA; `null` = o de tabela. */ proposto: number | null; /** Quanto é do preço de tabela. */ fator?: number; /** O preço de tabela que se via quando se escolheu este; `null` = acabado de escrever, sem nada = de antes de se guardar isto. */ sobre?: number | null; motivo: string; /** Ninguém da equipa trouxe este negócio. */ semAngariador?: boolean }
 export type EstadoPortaria = "vazio" | "pode" | "aprovacao" | "bloqueado";
 export interface PedidoAprovacao { id: string; preco: number; motivo: string; pedido_nome: string | null; pedido_em: string; aprovado: boolean | null; decidido_nome: string | null; decidido_em: string | null; nota: string | null }
 export interface CustosPortaria { horas: number; noite: number; feriados: number; extras: number; custo: number; minimo: number; estrutura: number; margem: number; margem_pct: number }
@@ -355,7 +355,7 @@ export function orcamentoDaAvenca(p: Partida, valor: number): Orcamento {
 /** O que o cliente já paga pela portaria (ou o que viu na proposta anterior) é o preço de partida, e não o de tabela. */
 function comPrecoDaPortaria(o: Orcamento): Orcamento {
   const v = o.servicos.includes("concierge") ? resumir(o, incluidos(o, "concierge")).preco : 0;
-  return v > 0 ? { ...o, portaria: { motivo: "", ...o.portaria, proposto: v } } : o;
+  return v > 0 ? { ...o, portaria: { motivo: "", ...o.portaria, proposto: v, fator: undefined, sobre: null } } : o;
 }
 /** Sem levantamento: cada serviço começa com uma linha para escrever o preço. Na portaria escolhe-se o primeiro turno: `estreia` tira o que vinha de exemplo. */
 export function orcamentoLivre(o: Orcamento, margem: number, estreia = !o.livre): Orcamento {
