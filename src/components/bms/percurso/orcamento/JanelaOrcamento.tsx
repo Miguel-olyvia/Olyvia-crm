@@ -1,13 +1,14 @@
 // O orçamento, passo a passo: o edifício, cada serviço com o que lhe é próprio, todas as linhas com a cobrança, e a proposta. O que se escreve
 // guarda-se sozinho; as contas veem-se sempre em baixo.
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Building2, Check, CloudOff, Coins, Eye, FileText, ListChecks, Loader2, PackageOpen, Send, UsersRound, type LucideIcon } from "lucide-react";
+import { ArrowLeft, ArrowRight, Building2, Check, CloudOff, Coins, Eye, FileText, Handshake, ListChecks, Loader2, PackageOpen, Send, UsersRound, type LucideIcon } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { mensagemErro, useClientes } from "@/hooks/bms/useBms";
+import { useContratos } from "@/hooks/bms/useContratosBms";
 import { useContratoRenovado } from "@/hooks/bms/useHistoricoBms";
 import { useMedidas } from "@/hooks/bms/useLevantamentoBms";
 import { useGravarModelos, useGuardarRascunho, useLevantado, usePrecosDeCasa, useRascunho } from "@/hooks/bms/useOrcamentoBms";
-import { useEnviarProposta, usePropostaAnterior } from "@/hooks/bms/usePercursoBms";
+import { useEnviarProposta, usePropostaAnterior, useServicoCombinado } from "@/hooks/bms/usePercursoBms";
 import { SERVICOS, type Negocio } from "@/lib/bms/tipos";
 import { cn } from "@/lib/utils";
 import { Predio, type Humor } from "../../Predio";
@@ -17,8 +18,9 @@ import { ASPETO_SERVICO, BotaoLigeiro, BotaoPrincipal, BotaoSecundario, Carregan
 import { clienteComONome } from "../../regrasFluxo";
 import { TEXTO_FALTA, oQueFalta } from "../regrasLevantamento";
 import { somarDias } from "../../tarefas/regrasTarefas";
-import { cadaQuanto, comIva, dinheiro, eUnica, inicioDaRenovacao, mesesDe, type Periodicidade } from "../regrasPercurso";
+import { cadaQuanto, comIva, dinheiro, eUnica, inicioDaMudanca, mesesDe, type Periodicidade } from "../regrasPercurso";
 import { aArrastar } from "./Arrastar";
+import { ComoAvanca } from "./ComoAvanca";
 import { PassoDocumento, type FolhaDaProposta } from "./PassoDocumento";
 import { PassoEdificio } from "./PassoEdificio";
 import { PassoEquipa } from "./PassoEquipa";
@@ -27,12 +29,13 @@ import { PassoMaterial } from "./PassoMaterial";
 import { PassoPreco } from "./PassoPreco";
 import { PassoServico } from "./PassoServico";
 import { PassoVer } from "./PassoVer";
-import { acertarLevantamento, incluidos, orcamentoDaPropostaAnterior, orcamentoNovo, resumir, trocarServico, type Levantado, type Orcamento, type Partida, type Passo, type Precos } from "./contas";
+import { acertarLevantamento, incluidos, orcamentoDaPropostaAnterior, orcamentoDaAvenca, orcamentoNovo, resumir, trocarServico, type Levantado, type Orcamento, type Partida, type Passo, type Precos } from "./contas";
 import { ChipMargem, type Mexer } from "./pecasOrcamento";
 import { dadosDaProposta, diasParaResponder, mudarUnico, problemaDoOrcamento, resumirUnico, trocarModo, ultimoDia, unicoAtivo, unicoDaProposta } from "./unico";
 
 export interface PropsOrcamento {
   negocio: Negocio; fechar: () => void; /** O passo de onde se veio, para o primeiro passo também ter «Voltar». */ voltar?: () => void; enviada: (propostaId: string) => void;
+  /** Já estava combinado com quem é cliente: o contrato ficou logo ativo. */ combinada?: (clienteId: string) => void;
   /** O que o cliente disse da proposta anterior: pediu um ajuste, ou não aceitou. */ resposta?: { ajuste: boolean; texto: string } | null;
   /** Voltar ao levantamento; falta enquanto a base não o tiver. */ rever?: () => void;
   /** Escolher o edifício de um trabalho de uma só vez, sem passar pelo levantamento. */ onde?: () => void;
@@ -46,11 +49,13 @@ export function JanelaOrcamento({ anterior: ultima, ...props }: PropsOrcamento) 
   // a que havia ao abrir: a que se acaba de enviar também passa a «anterior», e relê-la desmontava a janela antes de ela avisar
   const [anterior] = useState(ultima), [renova] = useState(ultima ? null : n.renova_contrato_id ?? null);
   const velho = useContratoRenovado(renova), p = usePropostaAnterior(anterior ?? velho.data?.proposta_id ?? null);
+  // quem já tem um contrato a decorrer pode juntar um serviço sem passar outra vez pelo portal
+  const contratos = useContratos(n.cliente_id ?? undefined), emVigor = (contratos.data ?? []).filter((c) => (c.estado === "ativo" || c.estado === "suspenso") && !eUnica(c.periodicidade_pagamento) && (!c.data_fim || c.data_fim >= hoje()));
   const rascunho = useRascunho(n.id), casa = usePrecosDeCasa(), lev = useLevantado(n, true);
   const [ids] = useState(() => (n.edificio_id ? [n.edificio_id] : IDS)), medidas = useMedidas(ids);
   // uma releitura que falhe a meio não fecha o que já está aberto
   const erro = [rascunho, p, velho].find((q) => q.error && q.data === undefined)?.error ?? casa.erro ?? lev.erro;
-  if (erro || rascunho.isLoading || casa.aLer || lev.aLer || p.isLoading || velho.isLoading || !(medidas.lidas || medidas.error)) {
+  if (erro || rascunho.isLoading || casa.aLer || lev.aLer || p.isLoading || velho.isLoading || contratos.isLoading || !(medidas.lidas || medidas.error)) {
     return (
       <JanelaForm semGravar larga titulo="Orçamento" etiqueta={n.titulo} erro={erro ? mensagemErro(erro) : null} aGravar={false} aoSubmeter={() => undefined} fechar={props.fechar} voltar={props.voltar}>
         {erro ? <BotaoSecundario type="button" onClick={() => { void rascunho.refetch(); void p.refetch(); void velho.refetch(); void casa.refetch(); lev.refetch(); }}>Tentar outra vez</BotaoSecundario> : <Carregando texto="A juntar tudo o que já sabemos…" />}
@@ -58,10 +63,12 @@ export function JanelaOrcamento({ anterior: ultima, ...props }: PropsOrcamento) 
     );
   }
   const partida = (): { o: Orcamento; nota: string | null } => {
-    const dia = hoje(), inicio = renova ? inicioDaRenovacao(velho.data?.data_fim ?? null, dia) : undefined;
+    const dia = hoje(), inicio = renova ? inicioDaMudanca(velho.data ?? null, dia) : undefined;
     const d: Partida = { titulo: n.titulo, servicos: n.servicos, valor: n.valor_mensal == null ? null : Number(n.valor_mensal), levantado: lev.levantado, precos: casa.precos, hoje: dia, mudar: inicio };
     const g = rascunho.data?.orcamento;
-    let o = g && (g.base ?? null) === anterior ? g : p.data && eUnica(p.data.periodicidade) ? daUnica(p.data, d, anterior) : p.data ? { ...orcamentoDaPropostaAnterior(p.data, d), base: anterior, intacto: true } : orcamentoNovo(d);
+    // a avença que já se paga reparte-se pelas linhas: sem isto começava-se pelo que as contas dão, que é outro valor
+    const deHoje = renova && !g && !p.data && n.servicos.length && Number(n.valor_mensal) > 0 ? Number(n.valor_mensal) : null;
+    let o = g && (g.base ?? null) === anterior ? g : p.data && eUnica(p.data.periodicidade) ? daUnica(p.data, d, anterior) : p.data ? { ...orcamentoDaPropostaAnterior(p.data, d), base: anterior, intacto: true } : deHoje ? orcamentoDaAvenca(d, deHoje) : orcamentoNovo(d);
     if (props.unico) o = trocarModo(o, true, dia, casa.precos.margem);
     // responde-se a um pedido novo: a mensagem da proposta anterior já não serve
     if (o.intacto && props.resposta) o = { ...o, mensagem: "", intacto: false };
@@ -72,7 +79,7 @@ export function JanelaOrcamento({ anterior: ultima, ...props }: PropsOrcamento) 
     if (lev.incerto) return { o, nota: "Não foi possível ler o desenho em 3D todo. As linhas ficaram como estavam: confere as áreas antes de enviar." };
     const a = acertarLevantamento(o, lev.levantado, casa.precos.margem), veioDeAntes = !!g || !!p.data;
     const partes = [a.entraram ? `${a.entraram === 1 ? "entrou 1 linha nova" : `entraram ${a.entraram} linhas novas`}` : "", a.sairam ? `${a.sairam === 1 ? "saiu 1 que já não existe" : `saíram ${a.sairam} que já não existem`}` : ""].filter(Boolean).join(" e ");
-    return { o: a.o, nota: veioDeAntes && partes ? `Pelo levantamento, ${partes}. Confirma os valores.` : null };
+    return { o: a.o, nota: veioDeAntes && partes ? `Pelo levantamento, ${partes}. Confirma os valores.` : deHoje ? `O cliente paga hoje ${dinheiro(deHoje)} por mês. Está repartido pelas linhas: muda o que for preciso.` : !veioDeAntes && !renova && emVigor.length ? "Este cliente já tem avença. Tira as linhas que já lá estão, para não se cobrarem duas vezes." : null };
   };
   const antes = props.resposta && p.data ? { total: comIva(p.data.linhas.reduce((t, l) => t + Number(l.valor), 0) * mesesDe(p.data.periodicidade), Number(p.data.iva_taxa)), periodicidade: p.data.periodicidade } : null;
   const m = n.edificio_id ? medidas.porEdificio.get(n.edificio_id) : undefined;
@@ -81,6 +88,7 @@ export function JanelaOrcamento({ anterior: ultima, ...props }: PropsOrcamento) 
       {...props} partida={partida} levantado={lev.levantado} precos={casa.precos} precosGuardados={casa.guardados} semSql={!!rascunho.data?.semSql} semModelos={casa.semSql} versao={rascunho.data?.versao ?? null} acaba={velho.data?.data_fim ?? null} antes={antes}
       aviso={medidas.error ? `Não foi possível ler as medidas do edifício. ${mensagemErro(medidas.error)}` : null}
       semUnica={n.valor_unico === undefined}
+      cliente={{ emVigor: emVigor.length > 0, combinar: emVigor.some((c) => c.combinado_em !== undefined), ajuste: !!n.renova_contrato_id }}
       faltaLevantar={(o) => { if (unicoAtivo(o)) return n.edificio_id ? null : "Falta dizer onde é."; const f = props.rever && lev.levantado && m ? oQueFalta(o.servicos, n.edificio_id, m) : null; return f ? TEXTO_FALTA[f] : null; }}
     />
   );
@@ -92,12 +100,13 @@ function daUnica(p: NonNullable<ReturnType<typeof usePropostaAnterior>["data"]>,
   return { ...(p.trabalho ? mudarUnico(o, () => unicoDaProposta({ ...p, trabalho: p.trabalho! }, d.hoje, d.precos.margem)) : o), intacto: true };
 }
 
-function Guiado({ negocio: n, resposta, fechar, voltar, enviada, rever, onde, unico, semUnica, partida, levantado, precos, precosGuardados, semSql, semModelos, versao, acaba, antes, aviso, faltaLevantar }: Omit<PropsOrcamento, "anterior"> & {
+function Guiado({ negocio: n, resposta, fechar, voltar, enviada, combinada, cliente: ja, rever, onde, unico, semUnica, partida, levantado, precos, precosGuardados, semSql, semModelos, versao, acaba, antes, aviso, faltaLevantar }: Omit<PropsOrcamento, "anterior"> & {
+  /** O que se sabe de quem já é cliente. */ cliente: { emVigor: boolean; combinar: boolean; ajuste: boolean };
   semUnica: boolean; partida: () => { o: Orcamento; nota: string | null }; levantado: Levantado | null; precos: Precos; precosGuardados: Partial<Precos> | null; semSql: boolean; semModelos: boolean; versao: number | null; acaba: string | null; antes: { total: number; periodicidade: Periodicidade } | null; aviso: string | null; faltaLevantar: (o: Orcamento) => string | null;
 }) {
   const [inicio] = useState(partida), [o, setO] = useState(inicio.o), [nota, setNota] = useState(inicio.nota ?? aviso);
   const [passo, setPasso] = useState<Passo>("edificio"), [vistos, setVistos] = useState<ReadonlySet<Passo>>(new Set(["edificio"])), [foco, setFoco] = useState<string | null>(null), [erro, setErro] = useState<string | null>(null), [aEnviar, setAEnviar] = useState(false);
-  const { data: clientes, isLoading } = useClientes(), enviar = useEnviarProposta(), gravarModelos = useGravarModelos("Ficam para os próximos orçamentos");
+  const { data: clientes, isLoading } = useClientes(), enviar = useEnviarProposta(), fecharNegocio = useServicoCombinado(), [combinado, setCombinado] = useState(false), [quemDisse, setQuemDisse] = useState(""), gravarModelos = useGravarModelos("Ficam para os próximos orçamentos");
   const guarda = useGuardarRascunho(n.id, { semSql, versao }), corpo = useRef<HTMLDivElement>(null), titulo = useRef<HTMLHeadingElement>(null);
   const [clienteEscolhido, setCliente] = useState<string | null>(null), [nome, setNome] = useState(n.titulo);
   const clienteId = n.cliente_id ?? clienteEscolhido ?? clienteComONome(n.titulo, clientes ?? [])?.id ?? "", nomeCliente = clientes?.find((c) => c.id === clienteId)?.nome ?? nome;
@@ -136,8 +145,15 @@ function Guiado({ negocio: n, resposta, fechar, voltar, enviada, rever, onde, un
     void submeter();
   }
   async function submeter() {
+    const podeCombinar = combinado && !!combinada && ja.combinar;
+    if (podeCombinar && quemDisse.replace(/\s/g, "").length < 3) { setErro("Escreve o nome de quem disse que sim."); document.getElementById("ca-quem")?.focus(); return; }
     setAEnviar(true); setErro(null);
     try {
+      if (podeCombinar) {
+        await fecharNegocio.mutateAsync({ negocioId: n.id, quem: quemDisse.trim(), dados: dadosDaProposta(o, semSql, hoje()) });
+        combinada(clienteId);
+        return;
+      }
       const id = await enviar.mutateAsync({ negocioId: n.id, clienteId: clienteId || null, clienteNome: clienteId ? null : nome.trim(), dados: dadosDaProposta(o, semSql, hoje()) });
       // o rascunho fica preso à proposta que seguiu: se o cliente pedir um ajuste, os custos e as margens ainda cá estão
       guardar({ ...o, base: id, intacto: true });
@@ -191,7 +207,7 @@ function Guiado({ negocio: n, resposta, fechar, voltar, enviada, rever, onde, un
             <div key={passo} className="bms-entra">
               {passo === "edificio" ? (
                 <PassoEdificio
-                  semente={n.id} o={o} levantado={levantado} falta={falta} rever={rever ? () => void sairPara(rever) : undefined} onde={onde ? () => void sairPara(onde) : undefined} semUnica={semUnica} modo={(v) => { mexer((x) => trocarModo(x, v, hoje(), precos.margem)); setVistos(new Set(["edificio"])); }} tocar={(s) => mexer((x) => trocarServico(x, s, levantado, precos.margem))}
+                  semente={n.id} o={o} levantado={levantado} falta={falta} rever={rever ? () => void sairPara(rever) : undefined} onde={onde ? () => void sairPara(onde) : undefined} semUnica={semUnica} modo={ja.ajuste ? undefined : (v) => { mexer((x) => trocarModo(x, v, hoje(), precos.margem)); setVistos(new Set(["edificio"])); }} tocar={(s) => mexer((x) => trocarServico(x, s, levantado, precos.margem))}
                   cliente={n.cliente_id ? null : { id: clienteId, nome, opcoes: clientes ?? [], escolher: setCliente, escrever: (v) => { setNome(v); setErro(null); } }}
                 />
               ) : uma && passo === "equipa" ? <PassoEquipa o={uma} mexer={mexer} hoje={hoje()} item={foco} />
@@ -200,7 +216,7 @@ function Guiado({ negocio: n, resposta, fechar, voltar, enviada, rever, onde, un
                 : passo === "equipa" || passo === "material" ? null
                 : passo === "linhas" ? <PassoLinhas o={o} mexer={mexer} hoje={hoje()} acaba={acaba} antes={antes} abrir={ir} />
                 : passo === "documento" ? <PassoDocumento o={o} mexer={mexer} resposta={!!resposta} irPara={ir} item={foco} folha={folha} />
-                : passo === "ver" ? <PassoVer o={o} folha={folha} contacto={clientes?.find((c) => c.id === clienteId)?.contacto_nome ?? null} tituloNegocio={n.titulo} semSql={semSql} semUnica={semUnica} resposta={!!resposta} />
+                : passo === "ver" ? <div className="space-y-8">{ja.emVigor ? <ComoAvanca negocioId={n.id} combinado={combinado} mudar={(x) => { setCombinado(x); setErro(null); }} quem={quemDisse} escrever={(x) => { setQuemDisse(x); setErro(null); }} contacto={clientes?.find((c) => c.id === clienteId)?.contacto_nome ?? null} inicio={folha.valor.data_inicio} unico={!!uma} ajuste={ja.ajuste} podeCombinar={ja.combinar && !!combinada} /> : null}{combinado ? null : <PassoVer o={o} folha={folha} contacto={clientes?.find((c) => c.id === clienteId)?.contacto_nome ?? null} tituloNegocio={n.titulo} semSql={semSql} semUnica={semUnica} resposta={!!resposta} />}</div>
                 : <PassoServico s={passo} o={o} mexer={mexer} margem={precos.margem} item={foco} rever={rever ? () => void sairPara(rever) : undefined} guardarPrecos={mudouPrecos ? () => gravarModelos.mutate({ precos: { taxas: { ...precosGuardados?.taxas, ...o.taxas }, ritmo: o.ritmo, margem: precos.margem } }, { onError: (e) => setErro(mensagemErro(e)) }) : undefined} />}
             </div>
           </fieldset>
@@ -215,7 +231,7 @@ function Guiado({ negocio: n, resposta, fechar, voltar, enviada, rever, onde, un
             <div className="flex gap-2 max-sm:w-full">
               {k > 0 || voltar ? <BotaoSecundario type="button" disabled={aEnviar} onClick={() => (k > 0 ? ir(passos[k - 1]!.id) : void sairPara(voltar))} aria-label="Voltar ao passo anterior"><ArrowLeft className="h-4 w-4" aria-hidden="true" /><span className="max-sm:sr-only">Voltar</span></BotaoSecundario> : null}
               <BotaoPrincipal type="button" disabled={aEnviar || isLoading} onClick={seguinte} className="max-sm:flex-1">
-                {aEnviar ? <><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />A enviar…</> : k < passos.length - 1 ? <>{passos[k + 1]!.nome}<ArrowRight className="h-4 w-4" aria-hidden="true" /></> : <><Send className="h-4 w-4" aria-hidden="true" />Enviar para o portal</>}
+                {aEnviar ? <><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />{combinado ? "A gravar…" : "A enviar…"}</> : k < passos.length - 1 ? <>{passos[k + 1]!.nome}<ArrowRight className="h-4 w-4" aria-hidden="true" /></> : combinado ? <><Handshake className="h-4 w-4" aria-hidden="true" />{uma ? "Marcar o trabalho" : ja.ajuste ? "Mudar a avença" : "Juntar o serviço"}</> : <><Send className="h-4 w-4" aria-hidden="true" />Enviar para o portal</>}
               </BotaoPrincipal>
             </div>
           </div>

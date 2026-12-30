@@ -1,7 +1,7 @@
 // BMLar Beta: regras puras dos contratos e das rotinas (sem React nem base de dados), para testar à parte.
 import { DIAS_SEMANA, FREQUENCIAS, type Contrato, type Frequencia, type Rotina } from "@/lib/bms/tiposOperacao";
 import { eUnica } from "../percurso/regrasPercurso";
-import { euros, numeroOuNulo, ouNulo, type Servico, type TipoAtivo } from "@/lib/bms/tipos";
+import { SERVICOS, euros, numeroOuNulo, ouNulo, type Negocio, type Servico, type TipoAtivo } from "@/lib/bms/tipos";
 
 const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 
@@ -232,3 +232,12 @@ export function rotinaParaBase(f: FormRotina) {
     data_fim: ouNulo(f.data_fim),
   };
 }
+
+// ---------------------------------------------------------------------------------------------------------------- mais serviços
+/** «Limpeza e manutenção: Sede». É o nome do negócio, da proposta e do contrato. */
+export function tituloDoServico(servicos: readonly Servico[], onde: string): string {
+  const n = SERVICOS.filter((s) => servicos.includes(s.id)).map((s, i) => (i ? s.nome.charAt(0).toLowerCase() + s.nome.slice(1) : s.nome));
+  return `${n.length > 1 ? `${n.slice(0, -1).join(", ")} e ${n[n.length - 1]}` : n[0] ?? "Serviço"}: ${onde}`;
+}
+/** Os negócios que se começaram com este cliente e ainda não estão em serviço nem perdidos. */
+export const negociosAAndar = (l: readonly Negocio[]): Negocio[] => l.filter((n) => n.fase !== "perdido" && n.fase !== "em_servico" && !n.renovado_por && !n.concluido_em);

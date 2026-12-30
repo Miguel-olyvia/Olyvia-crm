@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  PRECOS_BASE, acertarLevantamento, arrumarBlocos, comFrequencia, custoDe, horarioDoPosto, incluidos, itemPublico, lerRascunho, linhaLivre, minutosDaLinha, mover, mudarItem, mudarMargem, mudarRotinaComum, orcamentoDaPropostaAnterior, orcamentoNovo,
+  PRECOS_BASE, acertarLevantamento, arrumarBlocos, comFrequencia, custoDe, horarioDoPosto, incluidos, itemPublico, lerRascunho, linhaLivre, minutosDaLinha, mover, mudarItem, mudarMargem, mudarRotinaComum, orcamentoDaAvenca, orcamentoDaPropostaAnterior, orcamentoNovo,
   ordenarItens, paraBase, precoDe, problema, repartir, resumir, textoRotina, trocarServico, vezesPorMes, type Levantado, type Orcamento, type Precos,
 } from "./contas";
 
@@ -186,5 +186,12 @@ describe("o que falta para enviar", () => {
     expect(lerRascunho({ v: 1 })).toBeNull();
     expect(lerRascunho(null)).toBeNull();
     expect(lerRascunho(JSON.parse(JSON.stringify(novo())))).not.toBeNull();
+  });
+});
+
+describe("mudar a avença de quem não tem proposta na plataforma", () => {
+  it("parte do que o cliente paga hoje, seja qual for o número de serviços", () => {
+    const o = orcamentoDaAvenca({ titulo: "Sede", servicos: ["limpeza", "manutencao", "concierge"], valor: 5400, levantado: LEV, precos: PRECOS, hoje: HOJE }, 5400);
+    expect(resumir(o, incluidos(o)).preco).toBe(5400); expect(o.itens.length).toBeGreaterThan(3);
   });
 });

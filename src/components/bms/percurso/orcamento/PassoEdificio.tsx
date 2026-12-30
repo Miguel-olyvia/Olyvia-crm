@@ -14,7 +14,7 @@ import { unicoAtivo } from "./unico";
 const DITO: Record<Servico, string> = { limpeza: "As áreas e os m²", manutencao: "Os equipamentos", concierge: "Os postos e as horas" };
 
 export function PassoEdificio({ semente, o, levantado, falta, rever, onde, tocar, cliente, modo, semUnica }: {
-  /** Entre uma avença e um trabalho de uma só vez. */ modo: (uma: boolean) => void; /** A base ainda não aceita os de uma só vez. */ semUnica: boolean;
+  /** Entre uma avença e um trabalho de uma só vez. Falta ao mudar uma avença: essa continua a ser uma avença. */ modo?: (uma: boolean) => void; /** A base ainda não aceita os de uma só vez. */ semUnica: boolean;
   semente: string; o: Orcamento; levantado: Levantado | null; falta: string | null; rever?: () => void; /** Escolher o edifício de um trabalho de uma só vez. */ onde?: () => void; tocar: (s: Servico) => void;
   /** Só num negócio que ainda não tem cliente. */ cliente: { id: string; nome: string; opcoes: readonly { id: string; nome: string }[]; escolher: (id: string) => void; escrever: (n: string) => void } | null;
 }) {
@@ -22,7 +22,7 @@ export function PassoEdificio({ semente, o, levantado, falta, rever, onde, tocar
   const factos: [string, string][] = levantado ? [[String(levantado.areas.length), levantado.areas.length === 1 ? "área" : "áreas"], [m2 ? metros(m2) : "—", "no total"], [String(levantado.equipamentos.length), levantado.equipamentos.length === 1 ? "equipamento" : "equipamentos"], [String(levantado.postos.length), levantado.postos.length === 1 ? "posto" : "postos"]] : [];
   return (
     <div className="space-y-6">
-      <section aria-label="De quanto em quanto tempo" className="space-y-3">
+      {modo ? <section aria-label="De quanto em quanto tempo" className="space-y-3">
         <h3 className="px-1 text-2xl font-bold leading-tight">É todos os meses, ou só desta vez?</h3>
         <div className="grid grid-cols-2 gap-3">
           {([[false, Repeat, "azul", "Todos os meses", "Avença, com rotinas"], [true, CalendarHeart, "pessego", "Uma só vez", "Um trabalho com dia marcado"]] as const).map(([v, Icone, tom, nome, dito], i) => (
@@ -34,7 +34,7 @@ export function PassoEdificio({ semente, o, levantado, falta, rever, onde, tocar
           ))}
         </div>
         {uma && semUnica ? <p role="status" className={cn("rounded-3xl px-5 py-4 text-sm font-semibold", TOM.aviso)}>Podes preparar tudo, mas para enviar falta correr o SQL «BMG 58».</p> : null}
-      </section>
+      </section> : null}
       {uma ? levantado ? (
         <section aria-label="O edifício" className={cn(CARTAO, "bms-entra flex flex-wrap items-center gap-4 p-4 sm:p-6")}>
           <Predio semente={semente} humor="feliz" className="h-16" />

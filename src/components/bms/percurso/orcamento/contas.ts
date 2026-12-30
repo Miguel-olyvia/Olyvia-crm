@@ -280,6 +280,12 @@ export function orcamentoNovo(p: Partida): Orcamento {
   return p.valor && servicos.length === 1 ? repartir(o, incluidos(o), p.valor) : o;
 }
 
+/** Mudar uma avença sem proposta anterior: parte-se do que o cliente paga hoje, repartido por todas as linhas. */
+export function orcamentoDaAvenca(p: Partida, valor: number): Orcamento {
+  const o = orcamentoNovo(p);
+  return repartir(o, incluidos(o), valor);
+}
+
 /** Junta ou tira um serviço. As linhas de um serviço que sai ficam guardadas, para o caso de voltar. */
 export function trocarServico(o: Orcamento, s: Servico, l: Levantado | null, margem: number): Orcamento {
   const sai = o.servicos.includes(s), servicos = sai ? o.servicos.filter((x) => x !== s) : ORDEM_SERVICOS.filter((x) => x === s || o.servicos.includes(x));

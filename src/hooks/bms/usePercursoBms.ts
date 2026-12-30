@@ -142,6 +142,14 @@ export function useEnviarProposta() {
   );
 }
 
+/** Quem já é cliente disse que sim: o orçamento passa logo a contrato ativo (migração 20270191000000). O erro diz-se na janela. */
+export function useServicoCombinado() {
+  return useEscreverBms<{ negocioId: string; quem: string; dados: DadosProposta }, string>(
+    (v) => lerBms<string>(dbBms.rpc("bmg_beta_servico_combinado", { p_negocio: v.negocioId, p_dados: v.dados, p_quem: v.quem })),
+    "Está combinado. O serviço ficou ativo",
+  );
+}
+
 /** Cria a ligação do cliente. O código só se vê agora; criar outra faz a anterior deixar de abrir. */
 export function useCriarLigacao() {
   return useEscreverBms<string, string>((propostaId) => lerBms<string>(dbBms.rpc("bmg_beta_proposta_link", { p_proposta: propostaId })), null);

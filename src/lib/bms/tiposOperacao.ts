@@ -34,6 +34,9 @@ export interface Contrato {
   created_at: string;
   /** O que o cliente aceitou (só nos contratos que nasceram de uma proposta). */
   conteudo?: { linhas?: unknown } | null;
+  // Começou sem assinatura, porque já estava combinado (migração 20270191000000: faltam enquanto o SQL não correr).
+  combinado_em?: string | null;
+  combinado_nome?: string | null;
 }
 
 // ---------------------------------------------------------------------------------------------------------------- rotinas (secção 8)

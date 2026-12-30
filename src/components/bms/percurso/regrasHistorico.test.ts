@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Negocio } from "@/lib/bms/tipos";
 import { avisoDoNegocio, seguinteDoNegocio } from "../regrasFluxo";
 import { horaDeVoltar, linhasDoHistorico, numerosDoPipeline, procurarNegocios, renovacaoDo, validarPerdido, voltas, type Evento } from "./regrasHistorico";
-import { inicioDaRenovacao } from "./regrasPercurso";
+import { inicioDaMudanca, inicioDaRenovacao } from "./regrasPercurso";
 
 const HOJE = "2026-12-23";
 const n = (id: string, x: Partial<Negocio> = {}) => ({ id, titulo: id, fase: "lead", cliente_id: null, contacto_nome: null, contacto_email: null, contacto_telefone: null, valor_mensal: null, created_at: "2026-11-01T10:00:00Z", ...x }) as Negocio;
@@ -78,5 +78,16 @@ describe("renovar", () => {
   it("o contrato novo começa no dia a seguir ao que acaba", () => {
     expect(inicioDaRenovacao("2026-12-31", HOJE).data_inicio).toBe("2027-01-01");
     expect(inicioDaRenovacao("2026-12-01", HOJE).data_inicio > HOJE).toBe(true);
+    // a meio do contrato (ou sem fim marcado) é um ajuste: entra no dia 1 do mês que vem. Perto do fim, é uma renovação
+    expect(inicioDaMudanca({ data_fim: null, estado: "ativo" }, "2026-12-30").data_inicio).toBe("2027-01-01");
+    expect(inicioDaMudanca({ data_fim: "2027-11-30", estado: "ativo" }, "2026-12-30").data_inicio).toBe("2027-01-01");
+    expect(inicioDaMudanca({ data_fim: "2027-01-31", estado: "ativo" }, "2026-12-30").data_inicio).toBe("2027-02-01");
+    expect(inicioDaMudanca({ data_fim: null, estado: "terminado" }, "2026-12-30").data_inicio).not.toBe("2027-01-01");
+  });
+});
+describe("o que ficou combinado sem portal", () => {
+  it("diz quem disse que sim, e não que a proposta seguiu", () => {
+    const l = linhasDoHistorico({ criado: "2026-12-30T09:00:00Z", eventos: [], pagamentos: [], propostas: [{ id: "p", created_at: "2026-12-30T10:00:00Z", respondida_em: "2026-12-30T10:00:00Z", estado: "aceite", motivo_recusa: null }], contratos: [{ id: "k", proposta_id: "p", assinado_em: null, combinado_em: "2026-12-30T10:00:00Z", combinado_nome: "Rita" }] });
+    expect(l.map((x) => x.texto)).toEqual(["Ficou combinado com o cliente", "Entrou no Pipeline"]); expect(l[0]!.nota).toBe("Disse que sim: Rita");
   });
 });

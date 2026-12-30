@@ -193,7 +193,7 @@ export function FichaCliente() {
 
         {podeEditar ? (
           <>
-            <TabsContent value="contratos" className="mt-5 space-y-8"><SeparadorContratos clienteId={cliente.id} /><PagamentosDoCliente clienteId={cliente.id} nome={cliente.nome} /></TabsContent>
+            <TabsContent value="contratos" className="mt-5 space-y-8"><SeparadorContratos clienteId={cliente.id} festejar={festejar} /><PagamentosDoCliente clienteId={cliente.id} nome={cliente.nome} /></TabsContent>
             <TabsContent value="pedidos" className="mt-5"><SeparadorPedidos clienteId={cliente.id} /></TabsContent>
           </>
         ) : null}
