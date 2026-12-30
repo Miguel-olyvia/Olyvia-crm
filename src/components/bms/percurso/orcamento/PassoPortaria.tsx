@@ -10,8 +10,8 @@ import { cn } from "@/lib/utils";
 import { ASPETO_SERVICO, BotaoLigeiro, BotaoPrincipal, BotaoSecundario, CARTAO, Campo, Chip, MaisDetalhes, Pastilhas, TOM, Tique, ordem } from "../../pecas";
 import { comIva, dinheiro } from "../regrasPercurso";
 import { doServico, linhaLivre, minutosDePausa, mudarItem, podeParar, postoNovo, somaHora, textoRotina, type ContaPortaria, type ItemOrc, type Orcamento } from "./contas";
-import { EditorRotina, Numero, Passador, type Mexer } from "./pecasOrcamento";
-import { custoDosFeriados, estadoDe, mudarPortaria, problemaDaPortaria } from "./portaria";
+import { BarraMargem, EditorRotina, Numero, Passador, type Mexer } from "./pecasOrcamento";
+import { custoDosFeriados, estadoDe, margensDaPortaria, mudarPortaria, precoDaMargem, problemaDaPortaria } from "./portaria";
 
 const horas = (h: number) => `${h.toLocaleString("pt-PT", { maximumFractionDigits: 1 })} h`, pc = (f: number) => `${(f * 100).toLocaleString("pt-PT", { maximumFractionDigits: 1 })}%`;
 const UTEIS = [1, 2, 3, 4, 5], TODOS = [1, 2, 3, 4, 5, 6, 7];
@@ -28,7 +28,7 @@ export function PassoPortaria({ negocioId, o, aCalcular, erro, mexer, item, valo
   if (visto !== item) { setVisto(item); if (item) setAberta(item); }
   const c = o.conta, todas = doServico(o, "concierge"), postos = todas.filter((i) => i.tipo === "posto"), extras = todas.filter((i) => i.tipo !== "posto"), { Icone, tom } = ASPETO_SERVICO.concierge;
   // um turno novo começa como os que já lá estão
-  const algum = postos.some((i) => i.feriados === true);
+  const algum = postos.some((i) => i.feriados === true), m = margensDaPortaria(c, o.portaria?.proposto ?? null);
   const juntar = (i: ItemOrc) => { mexer((x) => ({ ...x, itens: [...x.itens, i] })); setAberta(i.id); };
   const turno = (t: (typeof TURNOS)[number]) => juntar({ ...postoNovo(0, "Portaria"), rotina: { freq: "diaria", dias: t.dias, hora: t.hora }, min: t.min, feriados: algum });
   const tirar = (id: string) => mexer((x) => ({ ...x, itens: x.itens.filter((i) => i.id !== id) }));
@@ -39,6 +39,10 @@ export function PassoPortaria({ negocioId, o, aCalcular, erro, mexer, item, valo
         <div className="min-w-0 flex-1"><h3 className="text-2xl font-bold leading-tight">Que turnos são?</h3><p className="text-sm text-muted-foreground">Diz os dias e as horas. O preço faz-se sozinho.</p></div>
         {valores ? <BotaoLigeiro type="button" onClick={valores} aria-label="Valores da casa" className="shrink-0 max-sm:w-11 max-sm:px-0"><SlidersHorizontal className="h-4 w-4" aria-hidden="true" /><span className="max-sm:hidden">Valores da casa</span></BotaoLigeiro> : null}
       </div>
+      {m ? <section aria-label="A margem" className={cn(CARTAO, "space-y-1 px-5 py-4")}>
+        <BarraMargem valor={m.agora} minima={m.minima - 0.05} maxima={m.maxima} aoMudar={(x) => mexer((y) => mudarPortaria(y, { proposto: precoDaMargem(c, x) }))} />
+        <p className="text-sm text-muted-foreground">Arrasta e o preço acerta-se. Abaixo de {Math.ceil(m.minima - 0.05)}% precisa de aprovação. Só a gerência vê isto.</p>
+      </section> : null}
       {postos.length ? <ul className="space-y-3">{postos.map((i) => <li key={i.id}><LinhaTurno negocioId={negocioId} o={o} i={i} mexer={mexer} aberta={aberta === i.id} abrir={(v) => setAberta(v ? i.id : null)} marcada={item === i.id} tirar={i.refs.length ? undefined : () => tirar(i.id)} /></li>)}</ul> : null}
       <div role="group" aria-label="Juntar um turno" className="space-y-2">
         <p className="px-1 text-sm font-semibold">{postos.length ? "Juntar um turno" : "Começa por escolher um turno. Depois acertas as horas."}</p>

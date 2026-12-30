@@ -1,7 +1,7 @@
 // O modelo da portaria no ecrã. Os valores são inventados: os da casa só existem na base.
 import { describe, expect, it } from "vitest";
 import { linhaLivre, orcamentoLivre, orcamentoNovo, postoNovo, trocarServico, type ContaPortaria, type ItemOrc, type Orcamento } from "./contas";
-import { PARAMETROS, acertarTotal, aplicarConta, condicoesDe, custoDosFeriados, entradaDaConta, estadoDe, paraEcra, paraGuardar, problemaDaPortaria, valorEm } from "./portaria";
+import { PARAMETROS, acertarTotal, aplicarConta, condicoesDe, custoDosFeriados, entradaDaConta, estadoDe, margensDaPortaria, paraEcra, paraGuardar, precoDaMargem, problemaDaPortaria, valorEm } from "./portaria";
 import { dadosDaProposta } from "./unico";
 
 const novo = (servicos: Orcamento["servicos"] = ["concierge"]) => orcamentoLivre(orcamentoNovo({ titulo: "Ensaio", servicos, valor: null, levantado: null, precos: { taxas: {}, ritmo: 250, margem: 20 }, hoje: "2030-01-01" }), 20);
@@ -74,4 +74,12 @@ describe("acertos", () => {
     expect(valorEm(l, "P_X", "2026-12-31")?.valor).toBe(1); expect(valorEm(l, "P_X", "2027-01-01")?.valor).toBe(2); expect(valorEm(l, "P_X", "2025-01-01")).toBeNull();
   });
   it("as percentagens vão e voltam sem perder casas", () => { const p = PARAMETROS.flatMap((g) => g.itens).find((x) => x.unidade === "%")!; expect(paraGuardar(p, 12.34)).toBe(0.1234); expect(paraEcra(p, 0.1234)).toBe(12.34); expect(PARAMETROS.flatMap((g) => g.itens)).toHaveLength(22); });
+  it("a barra da margem: o preço dá a margem pedida, já com a estrutura, e o mínimo não pede aprovação", () => {
+    // 600 de custo, estrutura de 10% e margem mínima de 15%: o mínimo é 800
+    const c = conta({ gerencia: true, tabela: 1000, final: 1000, custos: { horas: 600, noite: 0, feriados: 0, extras: 0, custo: 600, minimo: 800, estrutura: 100, margem: 300, margem_pct: 0.3 } });
+    const m = margensDaPortaria(c, null)!; expect(m.agora).toBeCloseTo(30); expect(m.minima).toBeCloseTo(15); expect(margensDaPortaria(c, 800)!.agora).toBeCloseTo(15);
+    expect(precoDaMargem(c, 30)).toBe(1000); expect(precoDaMargem(c, 15)).toBeGreaterThanOrEqual(800);
+    for (let x = 0; x <= m.maxima; x++) { const y = margensDaPortaria(c, precoDaMargem(c, x))!.agora; expect(y).toBeGreaterThanOrEqual(x - 1e-9); expect(Math.round(y)).toBe(x); }
+    expect(margensDaPortaria(conta(), null)).toBeNull();
+  });
 });

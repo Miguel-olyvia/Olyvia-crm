@@ -68,7 +68,7 @@ export function EditorRotina({ valor, aoMudar, rotulo, semHora, titulo = "De qua
   );
 }
 
-const corMargem = (m: number | null) => (m == null ? TOM.neutro : m < 0 ? TOM.alerta : m < 15 ? TOM.aviso : TOM.ok);
+const corMargem = (m: number | null, minima = 15) => (m == null ? TOM.neutro : m < 0 ? TOM.alerta : m < minima ? TOM.aviso : TOM.ok);
 export function ChipMargem({ custo, preco, className }: { custo: number | null; preco: number | null; className?: string }) {
   const m = margemDe(custo, preco);
   if (!useVeCustos()) return null;
@@ -76,14 +76,14 @@ export function ChipMargem({ custo, preco, className }: { custo: number | null; 
 }
 
 /** A margem de várias linhas ao mesmo tempo, a arrastar. */
-export function BarraMargem({ valor, aoMudar, rotulo = "Margem", disabled }: { valor: number | null; aoMudar: (m: number) => void; rotulo?: string; disabled?: boolean }) {
+export function BarraMargem({ valor, aoMudar, rotulo = "Margem", disabled, minima, maxima = 70 }: { /** Abaixo disto, avisa. */ minima?: number; maxima?: number; valor: number | null; aoMudar: (m: number) => void; rotulo?: string; disabled?: boolean }) {
   const id = useId(), v = Math.max(0, Math.min(MARGEM_MAX, Math.round(valor ?? 0)));
   if (!useVeCustos()) return null;
   return (
     <div className="flex min-w-0 items-center gap-3">
       <label htmlFor={id} className="shrink-0 text-sm font-semibold">{rotulo}</label>
-      <input id={id} type="range" min={0} max={70} step={1} disabled={disabled} value={Math.min(70, v)} aria-valuetext={valor == null ? "por calcular" : `${v}%`} onChange={(e) => aoMudar(Number(e.target.value))} className="h-11 min-w-0 flex-1 cursor-pointer accent-[hsl(var(--primary))] disabled:opacity-40" />
-      <span className={cn("min-w-14 rounded-full px-2.5 py-1.5 text-center text-sm font-bold tabular-nums", corMargem(valor))}>{valor == null ? "—" : `${Math.round(valor)}%`}</span>
+      <input id={id} type="range" min={0} max={maxima} step={1} disabled={disabled} value={Math.min(maxima, v)} aria-valuetext={valor == null ? "por calcular" : `${v}%`} onChange={(e) => aoMudar(Number(e.target.value))} className="h-11 min-w-0 flex-1 cursor-pointer accent-[#c2410c] disabled:opacity-40" />
+      <span className={cn("min-w-14 rounded-full px-2.5 py-1.5 text-center text-sm font-bold tabular-nums", corMargem(valor, minima))}>{valor == null ? "—" : `${Math.round(valor)}%`}</span>
     </div>
   );
 }
