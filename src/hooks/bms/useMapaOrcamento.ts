@@ -18,8 +18,9 @@ export function useMapaOrcamento(gestao: DadosGestao | null, taxas: Partial<Reco
     queryKey: [CHAVE_BMS, org, "mapa-orcamento"], enabled: ativo && pronto && ehMae && !!gestao && veCustos, staleTime: 60_000,
     queryFn: async () => {
       const da = (t: string, c: string) => dbBms.from(`bmg_beta_${t}`).select(c).eq("organization_id", org).is("deleted_at", null).order("id");
+      const lerRotinas = (mais: string) => paginas<RotinaMapa>((a, b) => da("rotinas", `contrato_id, servico, frequencia, dias_semana, duracao_min, data_inicio, data_fim${mais}`).eq("ativa", true).range(a, b));
       const [rotinas, custos, pessoas] = await Promise.all([
-        paginas<RotinaMapa>((a, b) => da("rotinas", "contrato_id, servico, frequencia, dias_semana, duracao_min, data_inicio, data_fim").eq("ativa", true).range(a, b)),
+        lerRotinas(", feriados, pausa_min").catch((e) => { if (faltaSqlDoPercurso(e)) return lerRotinas(""); throw e; }),
         // sem o SQL o mapa abre na mesma, só com o que as rotinas dizem; qualquer outro erro mostra-se
         paginas<CustoPrevisto>((a, b) => da("custos", COLUNAS).range(a, b)).catch((e) => { if (faltaSqlDoPercurso(e)) return null; throw e; }),
         // o custo das pessoas depende do RH: se falhar, o resto não pára, mas diz-se porquê

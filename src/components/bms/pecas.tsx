@@ -1,7 +1,7 @@
 // BMG Services: as peças visuais comuns dos ecrãs (tabelas bmg_beta_*). 22/12/2026: a estética redonda (styles/tema-bmg-site.css):
 // cartões brancos com sombra suave, botões em pastilha, um tom macio por serviço e movimento curto com mola.
 import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { ArrowRight, ChevronDown, ConciergeBell, Loader2, Sparkles, Wrench, type LucideIcon } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, ConciergeBell, Loader2, Sparkles, Wrench, type LucideIcon } from "lucide-react";
 import { Button, type ButtonProps } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -64,6 +64,17 @@ export function BotaoLigeiro({ children, className, ...props }: ButtonProps) {
     <Button {...props} variant="ghost" className={cn("bms-mola h-11 gap-2 rounded-full px-4 text-[15px] font-semibold text-muted-foreground hover:bg-muted hover:text-foreground", className)}>
       {children}
     </Button>
+  );
+}
+
+/** Um visto grande para uma escolha de sim ou não, com o que ela pesa à direita. */
+export function Tique({ ligado, aoMudar, titulo, ajuda, peso }: { ligado: boolean; aoMudar: (v: boolean) => void; titulo: string; ajuda?: ReactNode; peso?: ReactNode }) {
+  return (
+    <button type="button" role="switch" aria-checked={ligado} aria-label={titulo} onClick={() => aoMudar(!ligado)} className="bms-mola flex min-h-16 w-full items-center gap-3 rounded-3xl bg-[hsl(var(--cartao-dentro))] px-4 py-3 text-left">
+      <span aria-hidden="true" className={cn("grid h-8 w-8 shrink-0 place-items-center rounded-full", ligado ? "bg-primary text-primary-foreground" : "bg-muted")}>{ligado ? <Check className="bms-salta h-4 w-4" /> : null}</span>
+      <span className="min-w-0 flex-1"><span className="block text-[15px] font-bold leading-snug">{titulo}</span>{ajuda ? <span className="block text-sm leading-snug text-muted-foreground">{ajuda}</span> : null}</span>
+      {peso ? <span className={cn("shrink-0 text-right text-sm font-bold tabular-nums", !ligado && "text-muted-foreground")}>{peso}</span> : null}
+    </button>
   );
 }
 

@@ -53,7 +53,7 @@ describe("custo, margem e preço", () => {
     expect(custoDe(o, rec!)).toBe(43.33); // 21,67 × 0,2 h × 10 €
     expect(precoDe(o, rec!)).toBe(61.9); // 43,33 ÷ 0,7
     expect(custoDe(o, ac!)).toBe(13.33); // 2 h de 3 em 3 meses a 20 €
-    expect(custoDe(o, p!)).toBe(4680); // 2 pessoas × 12 h × 21,67 × 9 €
+    expect(custoDe(o, p!)).toBe(4554); // 2 pessoas × 12 h × 9 €, 260 dias por ano menos os 7 feriados que calham em dias úteis
   });
   it("sem o custo da hora não inventa: diz o que falta", () => {
     const x = novo({ precos: PRECOS_BASE });

@@ -40,7 +40,7 @@ export function tabelaDePrecos(s: Servico, p: Precos): LinhaPreco[] {
     return EQUIPAMENTOS_COMUNS.flatMap((nome) => { const i = feito.find((x) => x.nome === nome); return i ? [linha(nome, `${textoRotina({ ...i.rotina!, min: null })}, ${descreverDuracao(i.min!)}`, p, i)] : []; });
   }
   const postos: [string, string, number, number[]][] = [["8 horas", "Dias úteis", 480, [1, 2, 3, 4, 5]], ["12 horas", "Dias úteis", 720, [1, 2, 3, 4, 5]], ["24 horas", "Todos os dias", 1440, [1, 2, 3, 4, 5, 6, 7]]];
-  return postos.map(([nome, detalhe, min, dias]) => linha(nome, detalhe, p, { ...postoNovo(p.margem), min, rotina: { freq: "diaria", dias, hora: "08:00" } }));
+  return postos.map(([nome, detalhe, min, dias]) => linha(nome, detalhe, p, { ...postoNovo(p.margem), min, feriados: dias.length === 7, rotina: { freq: "diaria", dias, hora: "08:00" } }));
 }
 
 // ---------------------------------------------------------------------------------------------------------------- o que temos a cargo

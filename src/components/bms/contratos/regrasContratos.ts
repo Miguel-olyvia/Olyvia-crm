@@ -102,7 +102,7 @@ const CAMPOS_QUE_REFAZEM = [
   "frequencia", "dias_semana", "hora_inicio", "duracao_min", "data_inicio", "data_fim", "ativa",
   "edificio_id", "ativo_id", "servico", "nome", "descricao", "especialidade", "empresa_responsavel_id",
 ] as const;
-export type DadosRotina = Pick<Rotina, (typeof CAMPOS_QUE_REFAZEM)[number]>;
+export type DadosRotina = Pick<Rotina, (typeof CAMPOS_QUE_REFAZEM)[number] | "feriados">;
 
 const normDias = (d: readonly number[] | null | undefined) => [...new Set(d ?? [])].sort((a, b) => a - b).join(",");
 const norm = (v: string | null | undefined) => (v ?? "").trim();
@@ -113,6 +113,7 @@ export function rotinaMudouAgenda(antes: DadosRotina, depois: DadosRotina): bool
     normDias(antes.dias_semana) !== normDias(depois.dias_semana) ||
     horaCurta(antes.hora_inicio) !== horaCurta(depois.hora_inicio) ||
     antes.duracao_min !== depois.duracao_min ||
+    (depois.feriados !== undefined && antes.feriados !== depois.feriados) ||
     antes.data_inicio !== depois.data_inicio ||
     norm(antes.data_fim) !== norm(depois.data_fim) ||
     antes.ativa !== depois.ativa ||

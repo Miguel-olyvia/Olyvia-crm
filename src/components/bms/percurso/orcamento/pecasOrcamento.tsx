@@ -7,10 +7,10 @@ import { numeroOuNulo } from "@/lib/bms/tipos";
 import { DIAS_SEMANA, type Frequencia } from "@/lib/bms/tiposOperacao";
 import { cn } from "@/lib/utils";
 import { descreverDuracao, usaDiasDaSemana } from "../../contratos/regrasContratos";
-import { BotaoLigeiro, MaisDetalhes, TOM } from "../../pecas";
+import { BotaoLigeiro, MaisDetalhes, TOM, Tique } from "../../pecas";
 import { metros } from "../regrasLevantamento";
 import { dinheiro, milhares } from "../regrasPercurso";
-import { MARGEM_MAX, comFrequencia, custoDe, horasPorMes, margemDe, minutosDaLinha, mudarItem, mudarMargem, precoDe, rotinaPublica, textoRotina, type ItemOrc, type Orcamento, type RotinaItem } from "./contas";
+import { ACRESCIMO_FERIADO, MARGEM_MAX, comFrequencia, custoDe, feriadosDoPosto, horasPorMes, margemDe, minutosDaLinha, minutosDePausa, mudarItem, mudarMargem, pesaNoPreco, podeParar, precoDe, rotinaPublica, textoRotina, type ItemOrc, type Orcamento, type RotinaItem } from "./contas";
 
 export type Mexer = (f: (o: Orcamento) => Orcamento) => void;
 
@@ -105,6 +105,20 @@ function medida(i: ItemOrc): string {
   return i.tipo === "area" ? (i.m2 ? metros(i.m2) : "sem m²") : i.tipo === "ativo" ? (i.qtd > 1 ? `${i.qtd} equipamentos` : "1 equipamento") : i.tipo === "posto" ? (i.qtd > 1 ? `${i.qtd} pessoas` : "1 pessoa") : "";
 }
 
+/** O porteiro à hora de almoço e nos feriados, com o que cada escolha pesa no preço. */
+function PresencaDoPosto({ o, i, mudar }: { o: Orcamento; i: ItemOrc; mudar: (d: Partial<ItemOrc>) => void }) {
+  const n = feriadosDoPosto(o, i), mais = o.acrescimoFeriado ?? ACRESCIMO_FERIADO, almoco = i.almoco !== false, quantos = `${n} ${n === 1 ? "feriado" : "feriados"} por ano`;
+  const peso = (que: "almoco" | "feriados", sim: boolean) => { const v = pesaNoPreco(o, i, que); return v ? <>{sim ? "+" : "−"}{dinheiro(v)}<span className="block text-xs font-medium">por mês</span></> : null; };
+  if (!podeParar(i) && !n) return null;
+  return (
+    <div role="group" aria-label={`Almoço e feriados: ${i.nome}`} className="space-y-2">
+      {podeParar(i) ? <Tique titulo="Trabalha à hora de almoço" ligado={almoco} aoMudar={(v) => mudar({ almoco: v })} peso={peso("almoco", almoco)} ajuda={almoco ? "Há sempre alguém no posto." : "Pára 1 hora. Essa hora não se paga."} /> : null}
+      {n ? <Tique titulo="Trabalha nos feriados" ligado={!!i.feriados} aoMudar={(v) => mudar({ feriados: v })} peso={i.feriados === undefined ? null : peso("feriados", i.feriados)} ajuda={i.feriados ? `${quantos}, com a hora ${mais}% mais cara.` : i.feriados === false ? `${quantos} sem ninguém. Não se pagam.` : `${quantos}. Ainda contam como dias normais: escolhe.`} /> : null}
+      {i.preco != null ? <p className="px-1 text-sm text-muted-foreground">O preço está escrito à mão: isto muda o custo e a margem, mas não o preço.</p> : null}
+    </div>
+  );
+}
+
 /**
  * Uma linha do serviço: tocar no visto põe-na ou tira-a, tocar na linha abre o que se pode acertar. `comum`: a rotina da maioria, que
  * não se repete em cada linha.
@@ -132,7 +146,7 @@ export function LinhaServico({ o, i, mexer, aberta, abrir, comum, tirar, marcada
         <button type="button" aria-expanded={aberta} aria-controls={id} onClick={() => abrir(!aberta)} className="flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-2xl px-1 text-left">
           <span className="min-w-0 flex-1">
             <span className="block break-words text-[15px] font-bold leading-snug">{i.nome || "Linha nova"}</span>
-            <span className="block text-sm leading-snug text-muted-foreground">{[medida(i), i.incluido && custo != null ? `custa ${dinheiro(custo)}` : "", igual ? "" : i.tipo === "livre" && !i.rotina ? "" : rotina].filter(Boolean).join(" · ")}</span>
+            <span className="block text-sm leading-snug text-muted-foreground">{[medida(i), i.incluido && custo != null ? `custa ${dinheiro(custo)}` : "", igual ? "" : i.tipo === "livre" && !i.rotina ? "" : rotina, minutosDePausa(i) ? "pára ao almoço" : "", i.tipo !== "posto" || !i.rotina || i.feriados === undefined ? "" : i.feriados ? "com feriados" : "sem feriados"].filter(Boolean).join(" · ")}</span>
           </span>
           {i.incluido ? <span className="flex shrink-0 flex-col items-end gap-1"><span className="text-[15px] font-bold tabular-nums">{preco == null ? "—" : dinheiro(preco)}</span><ChipMargem custo={custo} preco={preco} /></span> : null}
           <ChevronDown className={cn("h-5 w-5 shrink-0 text-muted-foreground motion-safe:transition-transform motion-safe:duration-300", aberta && "rotate-180")} aria-hidden="true" />
@@ -161,6 +175,7 @@ export function LinhaServico({ o, i, mexer, aberta, abrir, comum, tirar, marcada
                 : <Par rotulo={i.tipo === "ativo" && i.qtd > 1 ? "Minutos por equipamento" : "Minutos de cada vez"} ajuda={i.tipo === "area" && i.min == null && minutos ? `contados pelos ${medida(i)}` : undefined}><Numero rotulo="Minutos de cada vez" sufixo="min" casas={0} min={1} max={1440} fixo={i.tipo === "area" && i.min != null} valor={i.tipo === "area" ? minutos : i.min} aoMudar={(n) => mudar({ min: n })} /></Par>
             ) : null}
           </div>
+          {i.tipo === "posto" ? <PresencaDoPosto o={o} i={i} mudar={mudar} /> : null}
           <div className="space-y-3 rounded-3xl bg-[hsl(var(--cartao-dentro))] p-4 sm:p-5">
             {custoAMao ? linhaCusto : null}
             <Par rotulo="Preço por mês" ajuda={i.preco != null ? "escrito à mão" : undefined}><Numero rotulo="Preço por mês" sufixo="€" fixo={i.preco != null} valor={preco} aoMudar={(n) => mudar({ preco: n })} className="w-32 [&_input]:text-lg" /></Par>

@@ -2,7 +2,7 @@
 // frequência na manutenção). Só lê o que a proposta já tem de público: nunca há custos nem margens.
 import type { Servico } from "@/lib/bms/tipos";
 import { usaDiasDaSemana } from "../contratos/regrasContratos";
-import { textoFrequencia, textoRotina } from "./orcamento/contas";
+import { PAUSA_ALMOCO, lerDitos, textoFrequencia, textoRotina } from "./orcamento/contas";
 import { metros } from "./regrasLevantamento";
 import type { ItemProposta, LinhaProposta } from "./regrasPercurso";
 
@@ -36,7 +36,7 @@ export function detalheDoServico(l: Pick<LinhaProposta, "servico" | "itens">): D
     const n = qtd(itens.filter((i) => i.freq)); if (n) factos.push(conta(n, "pessoa", "pessoas"));
     // só se todas as linhas tiverem dias e horas: um total a meio enganava
     const comRotina = itens.filter((i) => i.freq), certas = comRotina.length > 0 && comRotina.every((i) => (i.freq === "diaria" || i.freq === "semanal") && i.dias.length > 0 && i.min != null);
-    if (certas) factos.push({ rotulo: "por semana", valor: `${(Math.round((comRotina.reduce((t, i) => t + i.dias.length * i.min! * i.qtd, 0) / 60) * 10) / 10).toLocaleString("pt-PT")} h` });
+    if (certas) factos.push({ rotulo: "por semana", valor: `${(Math.round((comRotina.reduce((t, i) => t + i.dias.length * (i.min! - (lerDitos(i.detalhe).almoco === false ? PAUSA_ALMOCO : 0)) * i.qtd, 0) / 60) * 10) / 10).toLocaleString("pt-PT")} h` });
   }
 
   const chave = (i: ItemProposta) => (s === "limpeza" ? (i.m2 != null ? i.detalhe : "") : s === "manutencao" && i.freq ? textoFrequencia(i.freq, i.dias) : "");

@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { ASPETO_SERVICO, BotaoLigeiro, BotaoSecundario, CARTAO, TOM } from "../../pecas";
 import { metros } from "../regrasLevantamento";
 import { dinheiro } from "../regrasPercurso";
-import { areaNova, doServico, incluidos, linhaLivre, mudarMargem, mudarRotinaComum, postoNovo, resumir, rotinaComum, type ItemOrc, type Orcamento } from "./contas";
+import { ACRESCIMO_FERIADO, areaNova, doServico, incluidos, linhaLivre, mudarMargem, mudarRotinaComum, postoNovo, resumir, rotinaComum, type ItemOrc, type Orcamento } from "./contas";
 import { BarraMargem, EditorRotina, LinhaServico, Numero, type Mexer } from "./pecasOrcamento";
 
 const DITO: Record<Servico, { titulo: string; hora: string; nova: string }> = {
@@ -46,6 +46,7 @@ export function PassoServico({ s, o, mexer, margem, guardarPrecos, rever, item }
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
           <label className="flex min-w-0 flex-1 basis-64 items-center justify-between gap-3 text-sm font-semibold"><span>{d.hora}</span><Numero rotulo={d.hora} sufixo="€" max={1000} valor={o.taxas[s] ?? null} aoMudar={(n) => mexer((x) => ({ ...x, taxas: { ...x.taxas, [s]: n ?? undefined } }))} className={cn(!o.taxas[s] && "rounded-2xl ring-[3px] ring-primary")} /></label>
           {s === "limpeza" ? <label className="flex min-w-0 flex-1 basis-64 items-center justify-between gap-3 text-sm font-semibold"><span>Numa hora limpam-se</span><Numero rotulo="Metros quadrados por hora" sufixo="m²" casas={0} min={1} max={10_000} valor={o.ritmo} aoMudar={(n) => n && mexer((x) => ({ ...x, ritmo: n }))} /></label> : null}
+          {s === "concierge" ? <label className="flex min-w-0 flex-1 basis-64 items-center justify-between gap-3 text-sm font-semibold"><span>Num feriado, a hora custa mais</span><Numero rotulo="Num feriado, a hora custa mais" sufixo="%" casas={0} max={300} valor={o.acrescimoFeriado ?? ACRESCIMO_FERIADO} aoMudar={(n) => mexer((x) => ({ ...x, acrescimoFeriado: n ?? undefined }))} /></label> : null}
         </div>
         {!o.taxas[s] ? <p className={cn("rounded-2xl px-4 py-3 text-sm font-semibold", TOM.aviso)}>Escreve quanto vos custa uma hora, com encargos. As contas fazem-se sozinhas a partir daí.</p> : null}
         <BarraMargem rotulo="Margem de todas" valor={r.margem} disabled={r.semCusto === r.n} aoMudar={(m) => mexer((x) => mudarMargem(x, new Set(meus.map((i) => i.id)), m))} />
