@@ -11,6 +11,7 @@ import { BotaoLigeiro, MaisDetalhes, TOM, Tique } from "../../pecas";
 import { metros } from "../regrasLevantamento";
 import { dinheiro, milhares } from "../regrasPercurso";
 import { ACRESCIMO_FERIADO, MARGEM_MAX, comFrequencia, custoDe, feriadosDoPosto, horasPorMes, margemDe, minutosDaLinha, minutosDePausa, mudarItem, mudarMargem, pesaNoPreco, podeParar, precoDe, rotinaPublica, textoRotina, type ItemOrc, type Orcamento, type RotinaItem } from "./contas";
+import { useVeCustos } from "./veCustos";
 
 export type Mexer = (f: (o: Orcamento) => Orcamento) => void;
 
@@ -70,12 +71,14 @@ export function EditorRotina({ valor, aoMudar, rotulo, semHora, titulo = "De qua
 const corMargem = (m: number | null) => (m == null ? TOM.neutro : m < 0 ? TOM.alerta : m < 15 ? TOM.aviso : TOM.ok);
 export function ChipMargem({ custo, preco, className }: { custo: number | null; preco: number | null; className?: string }) {
   const m = margemDe(custo, preco);
+  if (!useVeCustos()) return null;
   return <span className={cn("inline-flex shrink-0 items-center rounded-full px-2.5 py-1 text-xs font-bold tabular-nums leading-none", corMargem(m), className)}>{m == null ? "falta um custo" : <><span className="sr-only">Margem </span>{Math.round(m)}%</>}</span>;
 }
 
 /** A margem de várias linhas ao mesmo tempo, a arrastar. */
 export function BarraMargem({ valor, aoMudar, rotulo = "Margem", disabled }: { valor: number | null; aoMudar: (m: number) => void; rotulo?: string; disabled?: boolean }) {
   const id = useId(), v = Math.max(0, Math.min(MARGEM_MAX, Math.round(valor ?? 0)));
+  if (!useVeCustos()) return null;
   return (
     <div className="flex min-w-0 items-center gap-3">
       <label htmlFor={id} className="shrink-0 text-sm font-semibold">{rotulo}</label>
@@ -114,7 +117,7 @@ function PresencaDoPosto({ o, i, mudar }: { o: Orcamento; i: ItemOrc; mudar: (d:
     <div role="group" aria-label={`Almoço e feriados: ${i.nome}`} className="space-y-2">
       {podeParar(i) ? <Tique titulo="Trabalha à hora de almoço" ligado={almoco} aoMudar={(v) => mudar({ almoco: v })} peso={peso("almoco", almoco)} ajuda={almoco ? "Há sempre alguém no posto." : "Pára 1 hora. Essa hora não se paga."} /> : null}
       {n ? <Tique titulo="Trabalha nos feriados" ligado={!!i.feriados} aoMudar={(v) => mudar({ feriados: v })} peso={i.feriados === undefined ? null : peso("feriados", i.feriados)} ajuda={i.feriados ? `${quantos}, com a hora ${mais}% mais cara.` : i.feriados === false ? `${quantos} sem ninguém. Não se pagam.` : `${quantos}. Ainda contam como dias normais: escolhe.`} /> : null}
-      {i.preco != null ? <p className="px-1 text-sm text-muted-foreground">O preço está escrito à mão: isto muda o custo e a margem, mas não o preço.</p> : null}
+      {i.preco != null ? <p className="px-1 text-sm text-muted-foreground">O preço está escrito à mão: isto não o muda.</p> : null}
     </div>
   );
 }
@@ -126,14 +129,14 @@ function PresencaDoPosto({ o, i, mudar }: { o: Orcamento; i: ItemOrc; mudar: (d:
 export function LinhaServico({ o, i, mexer, aberta, abrir, comum, tirar, marcada }: {
   o: Orcamento; i: ItemOrc; mexer: Mexer; aberta: boolean; abrir: (v: boolean) => void; comum?: RotinaItem | null; tirar?: () => void; /** O que falta está nesta linha. */ marcada?: boolean;
 }) {
-  const id = useId(), caixa = useRef<HTMLDivElement>(null);
+  const id = useId(), caixa = useRef<HTMLDivElement>(null), ve = useVeCustos();
   const custo = custoDe(o, i), preco = precoDe(o, i), m = margemDe(custo, preco), mudar = (d: Partial<ItemOrc>) => mexer((x) => mudarItem(x, i.id, d));
   const rotina = i.rotina ? textoRotina(rotinaPublica(o, i), i.tipo === "posto") : "Sem rotina", igual = comum !== undefined && comum != null && i.rotina != null && textoRotina(rotinaPublica(o, i)) === textoRotina({ ...comum, min: null });
   const minutos = minutosDaLinha(o, i), horas = horasPorMes(o, i), [mais, setMais] = useState(false), [propria, setPropria] = useState(false);
   // o que falta escrever fica logo à vista, e não foge a meio de se escrever; o resto está em «Mais acertos»
   const [comNome, setComNome] = useState(!i.nome.trim()), [aMao, setAMao] = useState(i.custo != null || custo == null);
   if (!comNome && marcada && !i.nome.trim()) setComNome(true);
-  const custoAMao = aMao || i.tipo === "livre" || custo == null;
+  const custoAMao = !ve ? false : aMao || i.tipo === "livre" || custo == null;
   const nome = <label className="block space-y-2"><span className="block text-sm font-semibold">Nome</span><Input aria-label="Nome da linha" value={i.nome} maxLength={200} onChange={(e) => mudar({ nome: e.target.value })} placeholder={i.tipo === "livre" ? "Ex.: produtos e consumíveis" : "Nome"} className="h-12 font-bold" /></label>;
   const linhaCusto = <Par rotulo="Custo por mês" ajuda={i.custo == null && horas ? `${descreverDuracao(horas * 60)} por mês` : i.custo != null ? "escrito à mão" : undefined}><Numero rotulo="Custo por mês" sufixo="€" fixo={i.custo != null} valor={custo} aoMudar={(n) => mudar({ custo: n })} className="w-32" /></Par>;
   useEffect(() => { if (marcada) caixa.current?.scrollIntoView({ block: "center", behavior: "smooth" }); }, [marcada]);
@@ -146,7 +149,7 @@ export function LinhaServico({ o, i, mexer, aberta, abrir, comum, tirar, marcada
         <button type="button" aria-expanded={aberta} aria-controls={id} onClick={() => abrir(!aberta)} className="flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-2xl px-1 text-left">
           <span className="min-w-0 flex-1">
             <span className="block break-words text-[15px] font-bold leading-snug">{i.nome || "Linha nova"}</span>
-            <span className="block text-sm leading-snug text-muted-foreground">{[medida(i), i.incluido && custo != null ? `custa ${dinheiro(custo)}` : "", igual ? "" : i.tipo === "livre" && !i.rotina ? "" : rotina, minutosDePausa(i) ? "pára ao almoço" : "", i.tipo !== "posto" || !i.rotina || i.feriados === undefined ? "" : i.feriados ? "com feriados" : "sem feriados"].filter(Boolean).join(" · ")}</span>
+            <span className="block text-sm leading-snug text-muted-foreground">{[medida(i), ve && i.incluido && custo != null ? `custa ${dinheiro(custo)}` : "", igual ? "" : i.tipo === "livre" && !i.rotina ? "" : rotina, minutosDePausa(i) ? "pára ao almoço" : "", i.tipo !== "posto" || !i.rotina || i.feriados === undefined ? "" : i.feriados ? "com feriados" : "sem feriados"].filter(Boolean).join(" · ")}</span>
           </span>
           {i.incluido ? <span className="flex shrink-0 flex-col items-end gap-1"><span className="text-[15px] font-bold tabular-nums">{preco == null ? "—" : dinheiro(preco)}</span><ChipMargem custo={custo} preco={preco} /></span> : null}
           <ChevronDown className={cn("h-5 w-5 shrink-0 text-muted-foreground motion-safe:transition-transform motion-safe:duration-300", aberta && "rotate-180")} aria-hidden="true" />
@@ -178,14 +181,14 @@ export function LinhaServico({ o, i, mexer, aberta, abrir, comum, tirar, marcada
           {i.tipo === "posto" ? <PresencaDoPosto o={o} i={i} mudar={mudar} /> : null}
           <div className="space-y-3 rounded-3xl bg-[hsl(var(--cartao-dentro))] p-4 sm:p-5">
             {custoAMao ? linhaCusto : null}
-            <Par rotulo="Preço por mês" ajuda={i.preco != null ? "escrito à mão" : undefined}><Numero rotulo="Preço por mês" sufixo="€" fixo={i.preco != null} valor={preco} aoMudar={(n) => mudar({ preco: n })} className="w-32 [&_input]:text-lg" /></Par>
+            <Par rotulo="Preço por mês" ajuda={i.preco != null ? "escrito à mão" : !ve && preco == null ? "escreve quanto se pede" : undefined}><Numero rotulo="Preço por mês" sufixo="€" fixo={i.preco != null} valor={preco} aoMudar={(n) => mudar({ preco: n })} className="w-32 [&_input]:text-lg" /></Par>
             <BarraMargem valor={m} disabled={custo == null} aoMudar={(v) => mexer((x) => mudarMargem(x, new Set([i.id]), v))} />
-            {!custoAMao && custo != null ? <p className="text-sm text-muted-foreground">Custa {dinheiro(custo)}{horas ? `, por ${descreverDuracao(horas * 60)} de trabalho por mês` : ""}.</p> : null}
+            {ve && !custoAMao && custo != null ? <p className="text-sm text-muted-foreground">Custa {dinheiro(custo)}{horas ? `, por ${descreverDuracao(horas * 60)} de trabalho por mês` : ""}.</p> : null}
           </div>
           <MaisDetalhes rotulo="Mais acertos" aberto={mais} aoMudar={setMais}>
             {comNome ? null : nome}
             <label className="block space-y-2"><span className="block text-sm font-semibold">O que inclui, para o cliente ler</span><Input aria-label={`O que inclui: ${i.nome}`} value={i.detalhe} maxLength={500} onChange={(e) => mudar({ detalhe: e.target.value })} placeholder="Opcional" className="h-12" /></label>
-            {custoAMao ? null : linhaCusto}
+            {custoAMao || !ve ? null : linhaCusto}
             {tirar || i.custo != null || i.preco != null ? (
               <div className="flex flex-wrap gap-2">
                 {(i.custo != null || i.preco != null) && horas ? <BotaoLigeiro type="button" onClick={() => { setAMao(false); mudar({ custo: null, preco: null }); }}><Clock className="h-4 w-4" aria-hidden="true" />Voltar a calcular</BotaoLigeiro> : null}

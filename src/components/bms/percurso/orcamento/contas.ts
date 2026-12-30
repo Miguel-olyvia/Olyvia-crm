@@ -38,6 +38,8 @@ export interface ItemOrc {
   margem: number;
   /** Só num posto. `false`: pára uma hora para almoço, que não se paga. Sem nada dito, conta como `true`. */
   almoco?: boolean;
+  /** Quantos minutos pára para almoço, quando pára; sem nada dito é uma hora. */
+  pausa?: number;
   /** Só num posto. `false`: nos feriados não vai ninguém, e não se pagam. `true`: a hora de feriado custa mais. Sem nada dito, é um dia como os outros. */
   feriados?: boolean;
 }
@@ -66,6 +68,14 @@ export interface Orcamento {
   duracao_meses: number;
   validade_dias: number;
   documento: DocumentoProposta;
+  /** Feito à mão, sem levantamento nem edifício. */
+  livre?: boolean;
+  /** O preço que se via quando se guardou, por mês e sem IVA: só para a lista de orçamentos. */
+  total?: number | null;
+  /** O preço combinado para a portaria, quando não é o de tabela (`portaria.ts`). */
+  portaria?: PrecoPortaria;
+  /** As contas que a base fez da portaria. Só no ecrã: nunca se guarda, porque pode levar custos. */
+  conta?: ContaPortaria;
   /** O trabalho que se faz uma só vez (`unico.ts`). Só conta com `ativo`; desligado fica guardado, e o orçamento por mês também. */
   unico?: Unico;
 }
@@ -90,6 +100,15 @@ export interface Unico {
   descricoes: Partial<Record<Servico, string>>;
   /** O cliente vê quantas pessoas vão e quantas horas. */
   mostrarGente: boolean;
+}
+export interface PrecoPortaria { /** Por mês, sem IVA; `null` = o de tabela. */ proposto: number | null; motivo: string; /** Ninguém da equipa trouxe este negócio. */ semAngariador?: boolean }
+export type EstadoPortaria = "vazio" | "pode" | "aprovacao" | "bloqueado";
+export interface PedidoAprovacao { id: string; preco: number; motivo: string; pedido_nome: string | null; pedido_em: string; aprovado: boolean | null; decidido_nome: string | null; decidido_em: string | null; nota: string | null }
+export interface CustosPortaria { horas: number; noite: number; feriados: number; extras: number; custo: number; minimo: number; estrutura: number; margem: number; margem_pct: number }
+/** O que a base devolve. `custos` e o custo de cada linha só vêm para a gerência. */
+export interface ContaPortaria {
+  gerencia: boolean; horas_dia: number; horas_noite: number; tabela: number; final: number; desconto: boolean; incompletas: number; iva: number; estado: EstadoPortaria;
+  linhas: { id: string; dia: number; noite: number; tabela: number; custo?: number }[]; custos?: CustosPortaria; pedido: PedidoAprovacao | null;
 }
 /** Os valores de partida da casa. */
 export interface Precos { taxas: Partial<Record<Servico, number>>; ritmo: number; margem: number }
@@ -128,7 +147,7 @@ type ComInicio = Pick<Orcamento, "ritmo"> & Partial<Pick<Orcamento, "data_inicio
 type ComTaxas = ComInicio & Pick<Orcamento, "taxas"> & Partial<Pick<Orcamento, "acrescimoFeriado">>;
 /** Até cinco horas seguidas não há pausa; um posto de 24 horas está sempre coberto. */
 export const podeParar = (i: Pick<ItemOrc, "tipo" | "min">): boolean => i.tipo === "posto" && i.min != null && i.min > 300 && i.min < 1440;
-export const minutosDePausa = (i: Pick<ItemOrc, "tipo" | "min" | "almoco">): number => (i.almoco === false && podeParar(i) ? PAUSA_ALMOCO : 0);
+export const minutosDePausa = (i: Pick<ItemOrc, "tipo" | "min" | "almoco" | "pausa">): number => (i.almoco === false && podeParar(i) ? i.pausa ?? PAUSA_ALMOCO : 0);
 /** Os feriados que calham em dias deste posto, no primeiro ano do contrato. */
 export function feriadosDoPosto(o: Partial<Pick<Orcamento, "data_inicio">>, i: Pick<ItemOrc, "tipo" | "rotina">): number {
   if (i.tipo !== "posto" || !i.rotina || (i.rotina.freq !== "diaria" && i.rotina.freq !== "semanal")) return 0;
@@ -154,17 +173,20 @@ export function pesaNoPreco(o: ComTaxas, i: ItemOrc, que: "almoco" | "feriados")
   return com == null || sem == null ? null : centimos(com - sem);
 }
 // Estas frases são o que o cliente lê na proposta e no contrato, e é por elas que o plano de serviço sabe o que ficou combinado.
-const DITOS = { almoco: { sim: "Inclui a hora de almoço", nao: "Com 1 hora de pausa para almoço" }, feriados: { sim: "Inclui feriados", nao: "Não inclui feriados" } } as const;
-export function ditosDoPosto(i: Pick<ItemOrc, "tipo" | "min" | "almoco" | "feriados" | "rotina">): string[] {
+const ALMOCO = "Inclui a hora de almoço", FERIADOS = { sim: "Inclui feriados", nao: "Não inclui feriados" } as const;
+export const textoPausa = (min: number): string => (min === 60 ? "1 hora" : min === 90 ? "1 hora e meia" : min === 120 ? "2 horas" : `${min} minutos`);
+const LE_PAUSA = /^Com (1 hora e meia|1 hora|2 horas|(\d{1,3}) minutos) de pausa para almoço(?:\. |$)/;
+export function ditosDoPosto(i: Pick<ItemOrc, "tipo" | "min" | "almoco" | "pausa" | "feriados" | "rotina">): string[] {
   if (i.tipo !== "posto" || !i.rotina) return [];
-  return [i.almoco === undefined || !podeParar(i) ? "" : DITOS.almoco[i.almoco ? "sim" : "nao"], i.feriados === undefined ? "" : DITOS.feriados[i.feriados ? "sim" : "nao"]].filter(Boolean);
+  return [i.almoco === undefined || !podeParar(i) ? "" : i.almoco ? ALMOCO : `Com ${textoPausa(minutosDePausa(i))} de pausa para almoço`, i.feriados === undefined ? "" : FERIADOS[i.feriados ? "sim" : "nao"]].filter(Boolean);
 }
 /** Ao contrário: do texto da proposta ou do contrato para as escolhas; `resto` é o que a equipa escreveu. */
-export function lerDitos(detalhe: string | null | undefined): { almoco?: boolean; feriados?: boolean; resto: string } {
-  const r: { almoco?: boolean; feriados?: boolean; resto: string } = { resto: detalhe ?? "" };
-  for (const k of ["almoco", "feriados"] as const) for (const [sim, frase] of [[true, DITOS[k].sim], [false, DITOS[k].nao]] as const) {
-    if (r[k] === undefined && (r.resto === frase || r.resto.startsWith(`${frase}. `))) { r[k] = sim; r.resto = r.resto.slice(frase.length).replace(/^\. /, ""); }
-  }
+export function lerDitos(detalhe: string | null | undefined): { almoco?: boolean; pausa?: number; feriados?: boolean; resto: string } {
+  const r: { almoco?: boolean; pausa?: number; feriados?: boolean; resto: string } = { resto: detalhe ?? "" };
+  const comeca = (frase: string) => { if (r.resto !== frase && !r.resto.startsWith(`${frase}. `)) return false; r.resto = r.resto.slice(frase.length).replace(/^\. /, ""); return true; };
+  const p = LE_PAUSA.exec(r.resto);
+  if (p) { r.almoco = false; r.resto = r.resto.slice(p[0].length); const m = p[2] ? Number(p[2]) : p[1] === "2 horas" ? 120 : p[1] === "1 hora" ? 60 : 90; if (m !== PAUSA_ALMOCO) r.pausa = m; } else if (comeca(ALMOCO)) r.almoco = true;
+  if (comeca(FERIADOS.sim)) r.feriados = true; else if (comeca(FERIADOS.nao)) r.feriados = false;
   return r;
 }
 export const precoComMargem = (custo: number, margem: number): number => centimos(custo / (1 - Math.min(MARGEM_MAX, Math.max(0, margem)) / 100));
@@ -319,13 +341,24 @@ export function orcamentoNovo(p: Partida): Orcamento {
     titulo: p.titulo, mensagem: "", condicoes: CONDICOES_BASE, periodicidade: "Mensal", data_inicio: diaUtilDaquiA(p.hoje, 15), iva_taxa: 23, duracao_meses: 12, validade_dias: 30,
     documento: { v: 1, precos: "itens", blocos: blocosPara(servicos) }, ...p.mudar,
   };
-  return p.valor && servicos.length === 1 ? repartir(o, incluidos(o), p.valor) : o;
+  return p.valor && servicos.length === 1 ? comPrecoDaPortaria(repartir(o, incluidos(o), p.valor)) : o;
 }
 
 /** Mudar uma avença sem proposta anterior: parte-se do que o cliente paga hoje, repartido por todas as linhas. */
 export function orcamentoDaAvenca(p: Partida, valor: number): Orcamento {
   const o = orcamentoNovo(p);
-  return repartir(o, incluidos(o), valor);
+  return comPrecoDaPortaria(repartir(o, incluidos(o), valor));
+}
+/** O que o cliente já paga pela portaria (ou o que viu na proposta anterior) é o preço de partida, e não o de tabela. */
+function comPrecoDaPortaria(o: Orcamento): Orcamento {
+  const v = o.servicos.includes("concierge") ? resumir(o, incluidos(o, "concierge")).preco : 0;
+  return v > 0 ? { ...o, portaria: { motivo: "", ...o.portaria, proposto: v } } : o;
+}
+/** Sem levantamento: cada serviço começa com uma linha para escrever o preço. Na portaria escolhe-se o primeiro turno: `estreia` tira o que vinha de exemplo. */
+export function orcamentoLivre(o: Orcamento, margem: number, estreia = !o.livre): Orcamento {
+  const exemplo = (i: ItemOrc) => i.tipo === "posto" && !i.refs.length && i.nome === "Receção" && i.min === 480 && i.rotina?.hora === "08:00", dela = o.itens.filter((i) => i.servico === "concierge"), itens = estreia && dela.length === 1 && exemplo(dela[0]!) ? o.itens.filter((i) => i !== dela[0]) : o.itens;
+  const faltam = o.servicos.filter((s) => s !== "concierge" && !o.itens.some((i) => i.servico === s));
+  return { ...o, livre: true, itens: [...itens, ...faltam.map((s): ItemOrc => ({ ...linhaLivre(s, margem), nome: s === "limpeza" ? "Limpeza" : "Manutenção", rotina: s === "limpeza" ? { freq: "diaria", dias: DIAS_UTEIS, hora: "07:00" } : { freq: "mensal", dias: [], hora: "09:00" } }))] };
 }
 
 /** Junta ou tira um serviço. As linhas de um serviço que sai ficam guardadas, para o caso de voltar. */
@@ -385,7 +418,7 @@ export function orcamentoDaPropostaAnterior(p: { linhas: LinhaProposta[]; period
     // com o valor de cada linha à vista já está certo; sem ele, reparte-se o do serviço
     if (!l.itens?.length || l.itens.some((x) => x.valor == null)) o = repartir(o, meus, Number(l.valor));
   }
-  return { ...o, ...d.mudar };
+  return { ...comPrecoDaPortaria(o), ...d.mudar };
 }
 function itemDoPublico(s: Servico, x: ItemProposta, margem: number): ItemOrc {
   const tipo: ItemOrc["tipo"] = s === "limpeza" && x.m2 != null ? "area" : s === "manutencao" && x.freq ? "ativo" : s === "concierge" && x.freq ? "posto" : "livre", qtd = Math.max(1, x.qtd || 1);

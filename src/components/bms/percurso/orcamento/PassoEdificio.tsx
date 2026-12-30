@@ -13,7 +13,8 @@ import { unicoAtivo } from "./unico";
 
 const DITO: Record<Servico, string> = { limpeza: "As áreas e os m²", manutencao: "Os equipamentos", concierge: "Os postos e as horas" };
 
-export function PassoEdificio({ semente, o, levantado, falta, rever, onde, tocar, cliente, modo, semUnica }: {
+export function PassoEdificio({ semente, o, levantado, falta, rever, onde, tocar, cliente, modo, semUnica, levantar }: {
+  /** Num orçamento livre: afinal, ver primeiro o edifício. */ levantar?: () => void;
   /** Entre uma avença e um trabalho de uma só vez. Falta ao mudar uma avença: essa continua a ser uma avença. */ modo?: (uma: boolean) => void; /** A base ainda não aceita os de uma só vez. */ semUnica: boolean;
   semente: string; o: Orcamento; levantado: Levantado | null; falta: string | null; rever?: () => void; /** Escolher o edifício de um trabalho de uma só vez. */ onde?: () => void; tocar: (s: Servico) => void;
   /** Só num negócio que ainda não tem cliente. */ cliente: { id: string; nome: string; opcoes: readonly { id: string; nome: string }[]; escolher: (id: string) => void; escrever: (n: string) => void } | null;
@@ -53,7 +54,8 @@ export function PassoEdificio({ semente, o, levantado, falta, rever, onde, tocar
           <dl className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">{factos.map(([n, r], i) => <div key={r} className="bms-entra flex flex-col-reverse rounded-3xl bg-[hsl(var(--cartao-dentro))] px-4 py-3" style={ordem(i)}><dt className="text-sm text-muted-foreground">{r}</dt><dd className="text-xl font-bold tabular-nums">{n}</dd></div>)}</dl>
           {falta ? <p className={cn("mt-3 rounded-2xl px-4 py-3 text-sm font-semibold", TOM.aviso)}>{falta}</p> : null}
         </section>
-      ) : <p className={cn("rounded-3xl px-5 py-4 text-sm font-semibold", TOM.azul)}>Este negócio ainda não tem edifício. Podes orçamentar na mesma e escrever as linhas à mão.</p>}
+      ) : o.livre ? <div className={cn("flex flex-wrap items-center gap-3 rounded-3xl py-3 pl-5 pr-3", TOM.azul)}><p className="min-w-0 flex-1 basis-56 text-sm font-semibold">Orçamento livre: escreves as linhas à mão. O edifício escolhe-se depois.</p>{levantar ? <BotaoSecundario type="button" onClick={levantar}><Ruler className="h-4 w-4" aria-hidden="true" />Fazer o levantamento</BotaoSecundario> : null}</div>
+        : <p className={cn("rounded-3xl px-5 py-4 text-sm font-semibold", TOM.azul)}>Este negócio ainda não tem edifício. Podes orçamentar na mesma e escrever as linhas à mão.</p>}
       {uma ? null : <section aria-label="Os serviços" className="space-y-3">
         <h3 className="px-1 text-2xl font-bold leading-tight">Que serviços quer?</h3>
         <div className="grid gap-3 sm:grid-cols-3">

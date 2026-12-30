@@ -71,14 +71,15 @@ export function useLevantado(n: Negocio, ativo: boolean) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------- o rascunho
-/** Os negócios com um orçamento de uma só vez a meio: não passam pelo levantamento. */
+/** Os negócios que não passam pelo levantamento: os de uma só vez e os orçamentos livres. */
 export function useNegociosUnicos() {
   const { org, ehMae, pronto } = useEscopoBms();
   return useQuery({
     queryKey: [CHAVE_BMS, org, "unicos"], enabled: pronto && ehMae, staleTime: 15_000,
-    queryFn: async (): Promise<Set<string>> => {
-      try { return new Set((await lerBms<{ negocio_id: string }[]>(dbBms.from("bmg_beta_orcamentos").select("negocio_id").eq("organization_id", org).eq("dados->unico->>ativo", "true").limit(2000))).map((l) => l.negocio_id)); }
-      catch (e) { if (faltaSqlDoPercurso(e)) return new Set(); throw e; }
+    queryFn: async (): Promise<{ unicos: Set<string>; livres: Set<string> }> => {
+      const de = async (campo: string) => new Set((await lerBms<{ negocio_id: string }[]>(dbBms.from("bmg_beta_orcamentos").select("negocio_id").eq("organization_id", org).eq(campo, "true").limit(2000))).map((l) => l.negocio_id));
+      try { const [unicos, livres] = await Promise.all([de("dados->unico->>ativo"), de("dados->>livre")]); return { unicos, livres }; }
+      catch (e) { if (faltaSqlDoPercurso(e)) return { unicos: new Set(), livres: new Set() }; throw e; }
     },
   });
 }

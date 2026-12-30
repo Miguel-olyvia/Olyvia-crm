@@ -1,7 +1,7 @@
 // A ficha de um negócio e a janela de quem fechou por fora (saíram do Pipeline a 23/12/2026, para o «Hoje» as abrir também).
 import { useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Building2, Phone, RotateCcw } from "lucide-react";
+import { Building2, Calculator, Phone, RotateCcw } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -26,7 +26,7 @@ import { avisoDaEntrada, esperaChamada } from "./regrasEntradas";
 const OPCOES_SERVICO = SERVICOS.map((s) => ({ id: s.id, nome: s.nome, ...ASPETO_SERVICO[s.id] }));
 
 /** A ficha de um negócio: o essencial à vista, o resto em «Mais detalhes». */
-export function JanelaNegocio({ negocio, venda, podeEditar, fechar, voltar, comVias, passoAtual }: { comVias: boolean; passoAtual?: string; negocio: Negocio | null; venda?: SituacaoVenda; podeEditar: boolean; fechar: () => void; voltar?: () => void }) {
+export function JanelaNegocio({ negocio, venda, podeEditar, fechar, voltar, comVias, passoAtual, orcamentar }: { /** Ir já para o orçamento, sem levantamento. */ orcamentar?: (n: Negocio) => void; comVias: boolean; passoAtual?: string; negocio: Negocio | null; venda?: SituacaoVenda; podeEditar: boolean; fechar: () => void; voltar?: () => void }) {
   const gravar = useGravarNegocio();
   const { data: clientes } = useClientes();
   // quem trouxe o cliente: só aparece quando a base já o sabe guardar
@@ -62,7 +62,7 @@ export function JanelaNegocio({ negocio, venda, podeEditar, fechar, voltar, comV
 
   /** O que impede de gravar; vê-se antes de perguntar porque se perdeu. */
   const problema = () => (!negocio && jaCliente && !f.cliente_id ? "Escolhe o cliente." : !f.titulo.trim() ? "Escreve o nome do negócio." : numeroInvalido(f.valor_mensal) ? "O valor por mês leva só números." : null);
-  async function submeter(fase: FaseNegocio = f.fase, mais: Partial<Negocio> = {}) {
+  async function submeter(fase: FaseNegocio = f.fase, mais: Partial<Negocio> = {}, depois?: (n: Negocio) => void) {
     const p = problema();
     setErro(p);
     if (p) return;
@@ -84,7 +84,7 @@ export function JanelaNegocio({ negocio, venda, podeEditar, fechar, voltar, comV
     }).then(async (n) => {
       if (!negocio) criada.current = n.id;
       if (quem !== (escrita?.quem_id ?? null)) await gravarTrouxe.mutateAsync({ negocio: n.id, quem });
-      fechar();
+      if (depois) depois(n); else fechar();
     }).catch(() => undefined);
   }
 
@@ -101,7 +101,8 @@ export function JanelaNegocio({ negocio, venda, podeEditar, fechar, voltar, comV
         negocio.fase === "perdido"
           ? <BotaoLigeiro type="button" disabled={gravar.isPending} onClick={() => submeter("lead", guarda ? { proximo_contacto: null } : {})}><RotateCcw className="h-4 w-4" aria-hidden="true" />Reabrir</BotaoLigeiro>
           : <BotaoLigeiro type="button" disabled={gravar.isPending} onClick={() => { const p = problema(); setErro(p); if (p) return; if (guarda === undefined) return setErro("Ainda não deu para ler tudo. Espera um instante e tenta outra vez."); if (guarda) setPerder(true); else void submeter("perdido"); }}>Perdido</BotaoLigeiro>
-      ) : undefined}
+      ) : !negocio && podeEditar && orcamentar ? <BotaoSecundario type="button" disabled={gravar.isPending || gravarTrouxe.isPending} onClick={() => void submeter("orcamento", {}, orcamentar)}><Calculator className="h-4 w-4" aria-hidden="true" />Orçamentar já</BotaoSecundario>
+        : undefined}
     >
       {negocio && podeEditar && esperaChamada(negocio) && passoDaFase(negocio.fase) !== "ligar" ? (
         // já passou da primeira chamada: aqui só se diz que se falou, sem voltar ao princípio

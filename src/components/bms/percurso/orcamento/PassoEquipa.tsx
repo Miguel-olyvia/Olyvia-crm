@@ -11,6 +11,7 @@ import { atalhosDeDia, dinheiro } from "../regrasPercurso";
 import { Boneco, CenaEquipa, FitaDoDia } from "./CenaEquipa";
 import type { EquipaUnica, Orcamento, Unico } from "./contas";
 import { Numero, Passador, type Mexer } from "./pecasOrcamento";
+import { useVeCustos } from "./veCustos";
 import { IDEIAS_TRABALHO, MAX_DIAS, MAX_EQUIPAS, MAX_PESSOAS, custoDaEquipa, diasDeTrabalho, equipaDaIdeia, equipaNova, fimDeSemana, genteDaEquipa, horarioDaEquipa, horasDaEquipa, horasPorExtenso, mudarEquipa, mudarUnico, resumirUnico, taxaDaEquipa } from "./unico";
 
 const HORAS = [120, 240, 360, 480] as const;
@@ -59,7 +60,7 @@ export function PassoEquipa({ o, mexer, hoje, item }: { o: Orcamento & { unico: 
 }
 
 function CartaoEquipa({ o, e, i, marcada, mudar, tirar, mexerTaxa }: { o: Orcamento; e: EquipaUnica; i: number; marcada: boolean; mudar: (d: Partial<EquipaUnica>) => void; tirar: () => void; mexerTaxa: (n: number | null) => void }) {
-  const id = useId(), caixa = useRef<HTMLElement>(null), custo = custoDaEquipa(o, e), taxa = taxaDaEquipa(o, e), { Icone, tom } = ASPETO_SERVICO[e.servico];
+  const id = useId(), caixa = useRef<HTMLElement>(null), custo = custoDaEquipa(o, e), taxa = taxaDaEquipa(o, e), ve = useVeCustos(), { Icone, tom } = ASPETO_SERVICO[e.servico];
   useEffect(() => { if (marcada) caixa.current?.scrollIntoView({ block: "center", behavior: "smooth" }); }, [marcada]);
   return (
     <section ref={caixa} aria-label={e.nome || "Equipa nova"} style={ordem(i)} className={cn(CARTAO, "bms-entra space-y-5 p-3 sm:p-4", marcada && "ring-[3px] ring-primary")}>
@@ -85,9 +86,9 @@ function CartaoEquipa({ o, e, i, marcada, mudar, tirar, mexerTaxa }: { o: Orcame
           <FitaDoDia hora={e.hora} min={e.min} />
         </div>
         <div className="space-y-3 rounded-3xl bg-[hsl(var(--cartao-dentro))] p-4 sm:p-5">
-          <p aria-live="polite" className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1"><span className="text-[15px] font-bold">{e.min ? `${genteDaEquipa(e)}, ${horarioDaEquipa(e)}` : "Faltam as horas"}</span><span className="text-2xl font-bold tabular-nums">{custo == null ? "—" : dinheiro(custo)}</span></p>
-          <div className="flex flex-wrap items-center justify-between gap-3 text-sm"><span className="text-muted-foreground">{horasPorExtenso(horasDaEquipa(e) * 60)} de trabalho, a este custo por hora</span><Numero rotulo="Custo de uma hora" sufixo="€" max={1000} fixo={e.custoHora != null} valor={taxa} aoMudar={mexerTaxa} className="w-28" /></div>
-          {taxa == null ? <p className={cn("rounded-2xl px-4 py-3 text-sm font-semibold", TOM.aviso)}>Escreve quanto vos custa uma hora, com encargos.</p> : null}
+          <p aria-live="polite" className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1"><span className="text-[15px] font-bold">{e.min ? `${genteDaEquipa(e)}, ${horarioDaEquipa(e)}` : "Faltam as horas"}</span>{ve ? <span className="text-2xl font-bold tabular-nums">{custo == null ? "—" : dinheiro(custo)}</span> : null}</p>
+          {ve ? <><div className="flex flex-wrap items-center justify-between gap-3 text-sm"><span className="text-muted-foreground">{horasPorExtenso(horasDaEquipa(e) * 60)} de trabalho, a este custo por hora</span><Numero rotulo="Custo de uma hora" sufixo="€" max={1000} fixo={e.custoHora != null} valor={taxa} aoMudar={mexerTaxa} className="w-28" /></div>
+          {taxa == null ? <p className={cn("rounded-2xl px-4 py-3 text-sm font-semibold", TOM.aviso)}>Escreve quanto vos custa uma hora, com encargos.</p> : null}</> : null}
         </div>
       </div>
     </section>

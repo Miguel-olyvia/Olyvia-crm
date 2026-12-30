@@ -4,18 +4,21 @@
 // Computador: um quadro com os seis passos (duas filas de três, ou uma só num ecrã muito largo). Tablet e telemóvel: um passo de cada vez, sem scroll para o lado.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowRight, BellRing, Box, ChevronRight, Inbox, Plus, Search, UserRound } from "lucide-react";
+import { ArrowRight, BellRing, Box, Calculator, ChevronRight, Inbox, Plus, Search, UserRound } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useOrgContexto } from "@/hooks/useOrgContexto";
 import { useClientes, useOrgAtivaBms } from "@/hooks/bms/useBms";
 import { useEntradasPorJuntar } from "@/hooks/bms/useEntradasBms";
+import { useGerencia, useOrcamentos } from "@/hooks/bms/usePortariaBms";
 import { useTarefasEmServico } from "@/hooks/bms/useEmServicoBms";
 import { useVendasBms } from "@/hooks/bms/useVendasBms";
 import { NOME_TIPO_EDIFICIO, euros, type Negocio } from "@/lib/bms/tipos";
 import { cn } from "@/lib/utils";
-import { AcoesVenda, abrirSeguinte, type Aberto } from "./percurso/AcoesVenda";
+import { AcoesVenda, abrirSeguinte, podeOrcamentarJa, useOrcamentarJa, type Aberto } from "./percurso/AcoesVenda";
 import { ICONE_SEGUINTE, TOM_PASSO } from "./percurso/iconesVenda";
 import { NumerosPipeline } from "./percurso/NumerosPipeline";
+import { JanelaParametros } from "./percurso/orcamento/JanelaParametros";
+import { Orcamentos } from "./percurso/orcamentos/Orcamentos";
 import { PorFechar } from "./percurso/porFechar/PorFechar";
 import { horaDeVoltar, procurarNegocios } from "./percurso/regrasHistorico";
 import { esperaChamada, primeiroQuemEspera } from "./percurso/regrasEntradas";
@@ -38,7 +41,9 @@ export function Pipeline() {
   const [aberto, setAberto] = useState<Aberto | null>(null);
   const [passoMovel, setPassoMovel] = useState<PassoVenda>(() => PASSOS_VENDA.find((p) => p.id === params.get("passo"))?.id ?? "ligar");
   const [verPerdidos, setVerPerdidos] = useState(false), [texto, setTexto] = useState("");
-  const { quando, festejar } = useFesta(), fechar = podeEditar && params.get("ver") === "por-fechar";
+  const { quando, festejar } = useFesta(), ver = podeEditar ? params.get("ver") : null, fechar = ver === "por-fechar", orcamentos = ver === "orcamentos";
+  const gerencia = useGerencia(), pedidos = useOrcamentos(podeEditar && gerencia).data?.pedidos, [valores, setValores] = useState(false), ja = useOrcamentarJa(v, setAberto);
+  const porAprovar = useMemo(() => { const vistos = new Set<string>(); return (pedidos ?? []).filter((p) => !vistos.has(p.negocio_id) && vistos.add(p.negocio_id) && p.aprovado === null).length; }, [pedidos]);
   // sem as duas vias na base, o passo do levantamento não tem o que mostrar
   const passos = vias.lidas && !vias.tem ? PASSOS_A_MAO : PASSOS_VENDA;
 
@@ -91,7 +96,7 @@ export function Pipeline() {
       passo={comPasso ? (n) => PASSOS_VENDA.find((p) => p.id === passo(n))?.nome ?? "Perdido" : undefined}
       itens={itens} vazio={vazio} nomeCliente={nomeCliente} podeEditar={podeEditar} seguinte={seguinte} aviso={avisar}
       medidas={(n) => { const m = v.medidasDe(n); return m ? resumoDoNegocio(n, m) : ""; }}
-      abrir={abrirCartao} seguir={seguir}
+      abrir={abrirCartao} seguir={seguir} orcamentar={(n) => (podeEditar && podeOrcamentarJa(v, n) ? () => ja.orcamentar(n) : null)} aAbrir={ja.aAbrir}
     />
   );
 
@@ -110,8 +115,8 @@ export function Pipeline() {
       {podeEditar && vendas.semSql ? (
         <p role="status" className={cn("rounded-3xl px-5 py-4 text-[15px] font-semibold", TOM.aviso)}>As chamadas, as propostas no portal e os pagamentos ainda não estão ligados: falta correr o SQL do percurso na base. Até lá, os botões abrem a ficha do negócio.</p>
       ) : v.erroParcial || porJuntar.error || tarefas.error ? <ErroLeitura erro={v.erroParcial ?? porJuntar.error ?? tarefas.error} /> : null}
-      {podeEditar ? <Pastilhas rotulo="O que ver" valor={fechar ? "por-fechar" : "curso"} aoMudar={(x) => setParams((p) => { const y = new URLSearchParams(p); if (x === "curso") y.delete("ver"); else y.set("ver", x); return y; })} opcoes={[{ id: "curso", nome: "Em curso" }, { id: "por-fechar", nome: "Propostas por fechar" }]} /> : null}
-      {fechar ? <PorFechar podeEditar={podeEditar} abrirNegocio={(id) => setParams((p) => { const y = new URLSearchParams(p); y.set("negocio", id); return y; })} /> : isLoading ? <Carregando /> : error ? <ErroLeitura erro={error} /> : (negocios ?? []).length === 0 ? (
+      {podeEditar ? <Pastilhas rotulo="O que ver" valor={fechar ? "por-fechar" : orcamentos ? "orcamentos" : "curso"} aoMudar={(x) => setParams((p) => { const y = new URLSearchParams(p); if (x === "curso") y.delete("ver"); else y.set("ver", x); return y; })} opcoes={[{ id: "curso", nome: "Em curso" }, { id: "orcamentos", nome: "Orçamentos", n: porAprovar || undefined }, { id: "por-fechar", nome: "Propostas por fechar" }]} /> : null}
+      {fechar ? <PorFechar podeEditar={podeEditar} abrirNegocio={(id) => setParams((p) => { const y = new URLSearchParams(p); y.set("negocio", id); return y; })} /> : isLoading ? <Carregando /> : orcamentos && negocios ? <Orcamentos negocios={v.todos ?? negocios} nomeCliente={nomeCliente} valores={gerencia ? () => setValores(true) : undefined} abrir={(n, estado) => setAberto(estado === "rascunho" || estado === "aprovacao" ? { que: "orcamento", negocio: n } : { que: "ficha", negocio: n })} /> : error ? <ErroLeitura erro={error} /> : (negocios ?? []).length === 0 ? (
         <Vazio
           titulo="Ainda não há leads"
           texto="Basta um nome e um contacto. O resto junta-se pelo caminho."
@@ -173,12 +178,14 @@ export function Pipeline() {
         </>
       )}
 
+      {valores ? <JanelaParametros fechar={() => setValores(false)} /> : null}
       <AcoesVenda v={v} aberto={aberto} mudar={setAberto} podeEditar={podeEditar} festejar={festejar} comecou={comecou} />
     </div>
   );
 }
 
-function ListaNegocios({ passo, itens, vazio, nomeCliente, podeEditar, seguinte, aviso, medidas, abrir, seguir }: {
+function ListaNegocios({ passo, itens, vazio, nomeCliente, podeEditar, seguinte, aviso, medidas, abrir, seguir, orcamentar, aAbrir }: {
+  /** Ir já para o orçamento, sem levantamento; `null` quando não faz sentido. */ orcamentar: (n: Negocio) => (() => void) | null; aAbrir: string | null;
   medidas: (n: Negocio) => string; /** Na pesquisa os passos vêm misturados: cada cartão diz o seu. */ passo?: (n: Negocio) => string;
   itens: Negocio[]; vazio: string; nomeCliente: Map<string, string>; podeEditar: boolean;
   seguinte: (n: Negocio) => Seguinte | null; aviso: (n: Negocio) => AvisoCartao | null; abrir: (n: Negocio) => void; seguir: (n: Negocio) => void;
@@ -188,7 +195,7 @@ function ListaNegocios({ passo, itens, vazio, nomeCliente, podeEditar, seguinte,
     <ul className="grid gap-3 sm:max-xl:grid-cols-2">
       {itens.map((n, i) => {
         const s = seguinte(n);
-        const a = aviso(n);
+        const a = aviso(n), ja = orcamentar(n);
         const Icone = s ? ICONE_SEGUINTE[s.tipo] : undefined;
         const quem = n.cliente_id ? nomeCliente.get(n.cliente_id) : n.contacto_nome;
         return (
@@ -217,6 +224,7 @@ function ListaNegocios({ passo, itens, vazio, nomeCliente, podeEditar, seguinte,
                 {Icone ? null : <ArrowRight className="h-4 w-4" aria-hidden="true" />}
               </button>
             ) : null}
+            {ja ? <button type="button" disabled={aAbrir !== null} onClick={ja} aria-label={`Orçamentar já: ${n.titulo}`} className="bms-mola -mt-1 flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-full px-3 text-sm font-bold text-primary hover:bg-secondary disabled:opacity-60"><Calculator className="h-4 w-4 shrink-0" aria-hidden="true" />{aAbrir === n.id ? "A abrir…" : "Orçamentar já"}</button> : null}
             {n.cliente_id ? (
               <p className="-mt-1 flex gap-2 text-sm font-bold text-primary">
                 <Link to={`/bmg/clientes/${n.cliente_id}`} aria-label={`Cliente: ${quem ?? n.titulo}`} className="bms-mola flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full hover:bg-secondary"><UserRound className="h-4 w-4 shrink-0" aria-hidden="true" />Cliente</Link>

@@ -1,7 +1,7 @@
 // O levantamento por duas vias: escolher (visita ou o cliente mostra), marcar a visita, dar o acesso ao cliente e confirmar o que ele
 // enviou. Regras em regrasVias.ts; o que se escreve do lado do cliente está em portal/LevantamentoCliente.tsx.
 import { useMemo, useState } from "react";
-import { CalendarClock, CalendarHeart, Check, ClipboardList, Footprints, MapPin, MessageCircleQuestion, Phone, Search, Smartphone, Sparkles } from "lucide-react";
+import { CalendarClock, CalendarHeart, Check, ClipboardList, Footprints, MapPin, MessageCircleQuestion, PencilLine, Phone, Search, Smartphone, Sparkles } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
@@ -28,7 +28,7 @@ import { horaDaVisita, instanteEmLisboa, visitaAoMesmoTempo } from "./regrasVias
 const figura = (n: Negocio) => <Predio semente={n.id} humor="feliz" className="h-14" />;
 const NADA = () => undefined;
 
-export function JanelaVia({ negocio: n, fechar, voltar, visita, cliente, agora, unico }: { /** Um trabalho de uma só vez: não precisa de levantamento. */ unico?: () => void; negocio: Negocio; fechar: () => void; voltar?: () => void; visita: () => void; cliente: () => void; agora: () => void }) {
+export function JanelaVia({ negocio: n, fechar, voltar, visita, cliente, agora, unico, livre }: { /** Escrever o orçamento à mão, sem levantamento. */ livre?: () => void; /** Um trabalho de uma só vez: não precisa de levantamento. */ unico?: () => void; negocio: Negocio; fechar: () => void; voltar?: () => void; visita: () => void; cliente: () => void; agora: () => void }) {
   return (
     <JanelaForm semGravar titulo="Como fazemos o levantamento?" etiqueta={n.titulo} descricao="É com ele que o orçamento bate certo: as áreas, os equipamentos e o edifício em 3D." figura={figura(n)} erro={null} aGravar={false} aoSubmeter={NADA} fechar={fechar} voltar={voltar}>
       <div className="grid gap-3 sm:grid-cols-2">
@@ -39,6 +39,12 @@ export function JanelaVia({ negocio: n, fechar, voltar, visita, cliente, agora, 
         <button type="button" onClick={unico} className={cn("bms-mola bms-levanta flex w-full items-center gap-4 rounded-[1.75rem] p-5 text-left", TOM.pessego)}>
           <span aria-hidden="true" className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-card"><CalendarHeart className="h-6 w-6" /></span>
           <span className="min-w-0"><span className="block text-lg font-bold">É um trabalho de uma só vez</span><span className="block text-sm">Lavar uns vidros, uma reparação… Sem levantamento: dizes quem vai, as horas e o material.</span></span>
+        </button>
+      ) : null}
+      {livre ? (
+        <button type="button" onClick={livre} className={cn("bms-mola bms-levanta flex w-full items-center gap-4 rounded-[1.75rem] p-5 text-left", TOM.lilas)}>
+          <span aria-hidden="true" className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-card"><PencilLine className="h-6 w-6" /></span>
+          <span className="min-w-0"><span className="block text-lg font-bold">Orçamento livre</span><span className="block text-sm">Sem levantamento nem 3D: escreves as linhas e o preço.</span></span>
         </button>
       ) : null}
       <BotaoLigeiro type="button" onClick={agora} className="w-full"><ClipboardList className="h-4 w-4" aria-hidden="true" />Já tenho os dados, faço já</BotaoLigeiro>

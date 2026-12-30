@@ -4,7 +4,7 @@ import { useClientes, useGravarNegocio } from "@/hooks/bms/useBms";
 import type { SituacaoVenda } from "@/hooks/bms/usePercursoBms";
 import type { VendasVivas } from "@/hooks/bms/useVendasBms";
 import type { Negocio } from "@/lib/bms/tipos";
-import { PASSOS_VENDA } from "../regrasFluxo";
+import { PASSOS_VENDA, passoDaFase } from "../regrasFluxo";
 import { JanelaEntradas } from "./JanelaEntradas";
 import { JanelaLembrar } from "./JanelaLembrar";
 import { JanelaLevantamento, JanelaOnde } from "./JanelaLevantamento";
@@ -21,7 +21,7 @@ export type Aberto =
   | { que: "entradas" }
   | { que: "ficha" | "cliente" | "via" | "visita" | "acesso" | "validar" | "levantamento" | "onde" | "lembrar" | "acompanhar"; negocio: Negocio }
   /** `unico`: um trabalho que se faz uma só vez. */
-  | { que: "orcamento"; negocio: Negocio; unico?: boolean }
+  | { que: "orcamento"; negocio: Negocio; unico?: boolean; /** Escrito à mão, sem levantamento. */ livre?: boolean }
   /** `dito`: a chamada já se gravou e voltou-se atrás para a corrigir. */
   | { que: "ligar"; negocio: Negocio; dito?: Negocio }
   | { que: "partilhar"; negocio: Negocio; propostaId: string; nova: boolean }
@@ -44,6 +44,23 @@ export function abrirSeguinte(v: VendasVivas, n: Negocio): Aberto | { ir: string
   }
 }
 
+/** «Orçamentar já»: do cartão ou da ficha para o orçamento, num toque. Uma lead passa a estar em orçamento; o que ainda não foi visto escreve-se à mão. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function useOrcamentarJa(v: VendasVivas, abrir: (a: Aberto) => void) {
+  const gravar = useGravarNegocio();
+  return {
+    aAbrir: gravar.isPending ? gravar.variables?.id ?? null : null,
+    orcamentar: (n: Negocio) => {
+      const seguir = (m: Negocio) => abrir({ que: "orcamento", negocio: m, livre: v.falta(m) || undefined }), p = passoDaFase(n.fase);
+      if (p !== "ligar" && n.fase !== "perdido") return seguir(n);
+      gravar.mutate({ id: n.id, dados: { fase: "orcamento", proximo_contacto: null }, calado: true }, { onSuccess: (m) => seguir({ ...n, ...m }) });
+    },
+  };
+}
+/** Só antes da primeira proposta, e enquanto a base o deixa enviar. */
+// eslint-disable-next-line react-refresh/only-export-components
+export const podeOrcamentarJa = (v: VendasVivas, n: Negocio): boolean => !v.vendas.semSql && v.lido && n.fecha_pessoa_id !== undefined && n.fase !== "perdido" && !v.situacao(n) && v.seguinte(n)?.tipo !== "orcamento" && ["ligar", "levantamento", "orcamento"].includes(v.passo(n) ?? "");
+
 /** O que o cliente disse da última proposta, para o ter à vista enquanto se faz a próxima. */
 function respostaDoCliente(v: SituacaoVenda | undefined): { ajuste: boolean; texto: string } | null {
   if (v?.proposta === "ajuste" && v.pedidoAjuste) return { ajuste: true, texto: v.pedidoAjuste };
@@ -54,14 +71,14 @@ export function AcoesVenda({ v, aberto, mudar, podeEditar, festejar, comecou }: 
   v: VendasVivas; aberto: Aberto | null; mudar: (a: Aberto | null) => void; podeEditar: boolean; festejar: () => void;
   /** O pagamento entrou (ou o cliente ficou criado): o serviço começa. */ comecou: (clienteId: string) => void;
 }) {
-  const { data: clientes } = useClientes(), gravar = useGravarNegocio();
+  const { data: clientes } = useClientes(), gravar = useGravarNegocio(), ja = useOrcamentarJa(v, (a) => seguirPara(a));
   const [rasto, setRasto] = useState<Rasto | null>(null), fechar = () => mudar(null), { vias, levantamento, vivo } = v;
   if (!aberto) return null;
   /** Segue para outra janela, a lembrar esta para o «Voltar». */
-  const seguirPara = (a: Aberto, de: Aberto = aberto) => { const r = seguir(rasto?.para === aberto ? { ...rasto, para: de } : null, de, a); setRasto(r); mudar(a); };
-  const atras = voltarDe(rasto, aberto, "negocio" in aberto ? vivo(aberto.negocio) : null, { vias: vias.tem, levantamento: !levantamento.semSql, unico: "negocio" in aberto && v.unico(aberto.negocio) });
+  function seguirPara(a: Aberto, de: Aberto = aberto!) { const r = seguir(rasto?.para === aberto ? { ...rasto, para: de } : null, de, a); setRasto(r); mudar(a); }
+  const atras = voltarDe(rasto, aberto, "negocio" in aberto ? vivo(aberto.negocio) : null, { vias: vias.tem, levantamento: !levantamento.semSql, unico: "negocio" in aberto && v.unico(aberto.negocio), livre: "negocio" in aberto && (v.livre(aberto.negocio) || (aberto.que === "orcamento" && !!aberto.livre)) });
   const voltar = atras ? () => { setRasto(atras); mudar(atras.para); } : undefined;
-  if (aberto.que === "novo") return <JanelaNegocio negocio={null} comVias={vias.tem} podeEditar={podeEditar} fechar={fechar} />;
+  if (aberto.que === "novo") return <JanelaNegocio negocio={null} comVias={vias.tem} podeEditar={podeEditar} fechar={fechar} orcamentar={v.vendas.semSql || !v.temLivre ? undefined : (n) => mudar({ que: "orcamento", negocio: n, livre: true })} />;
   if (aberto.que === "entradas") {
     return <JanelaEntradas fechar={fechar} abrir={async (id) => { const n = (v.negocios ?? []).find((x) => x.id === id) ?? (await v.refetch()).data?.find((x) => x.id === id); if (n) seguirPara({ que: "ficha", negocio: n }); return !!n; }} />;
   }
@@ -77,9 +94,9 @@ export function AcoesVenda({ v, aberto, mudar, podeEditar, festejar, comecou }: 
     gravar.mutate({ id: n.id, calado: true, dados: { levantamento_validado_em: new Date().toISOString() } }, { onSuccess: abrir });
   }
   switch (aberto.que) {
-    case "ficha": return <JanelaNegocio negocio={n} passoAtual={PASSOS_VENDA.find((p) => p.id === v.passo(n))?.nome} comVias={vias.tem} venda={x} podeEditar={podeEditar} fechar={fechar} voltar={voltar} />;
+    case "ficha": return <JanelaNegocio negocio={n} passoAtual={PASSOS_VENDA.find((p) => p.id === v.passo(n))?.nome} comVias={vias.tem} venda={x} podeEditar={podeEditar} fechar={fechar} voltar={voltar} orcamentar={podeEditar && podeOrcamentarJa(v, n) ? ja.orcamentar : undefined} />;
     case "ligar": return <JanelaLigar negocio={n} dito={aberto.dito} fechar={fechar} voltar={voltar} querProposta={(m) => orcamentar(m, { que: "ligar", negocio: n, dito: m })} comVias={vias.tem} />;
-    case "via": return <JanelaVia negocio={n} fechar={fechar} voltar={voltar} visita={() => trocar("visita")} cliente={() => trocar("acesso")} agora={() => trocar("levantamento")} unico={levantamento.semSql ? undefined : () => trocar("onde")} />;
+    case "via": return <JanelaVia negocio={n} fechar={fechar} voltar={voltar} visita={() => trocar("visita")} cliente={() => trocar("acesso")} agora={() => trocar("levantamento")} livre={v.temLivre ? () => ja.orcamentar(vivo(n)) : undefined} unico={levantamento.semSql ? undefined : () => trocar("onde")} />;
     case "onde": return <JanelaOnde negocio={vivo(n)} fechar={fechar} voltar={voltar} feito={(id) => seguirPara({ que: "orcamento", unico: true, negocio: { ...vivo(n), edificio_id: id } })} />;
     case "visita": return <JanelaVisita negocio={vivo(n)} fechar={fechar} voltar={voltar} comecar={() => trocar("levantamento")} cliente={() => trocar("acesso")} />;
     case "acesso": return <JanelaAcesso negocio={vivo(n)} fechar={fechar} voltar={voltar} visita={() => trocar("visita")} fazer={() => trocar("levantamento")} />;
@@ -88,7 +105,7 @@ export function AcoesVenda({ v, aberto, mudar, podeEditar, festejar, comecou }: 
     case "orcamento": return (
       <JanelaOrcamento
         key={n.id} negocio={n} resposta={respostaDoCliente(x)} anterior={x?.propostaId ?? null} fechar={fechar} voltar={voltar}
-        unico={aberto.unico} onde={levantamento.semSql ? undefined : () => trocar("onde")}
+        unico={aberto.unico} livre={aberto.livre} onde={levantamento.semSql ? undefined : () => trocar("onde")}
         rever={levantamento.semSql ? undefined : () => trocar("levantamento")}
         combinada={comecou}
         // depois de enviada já não se volta ao orçamento: para emendar, há «Corrigir a proposta»

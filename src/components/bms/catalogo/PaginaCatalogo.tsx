@@ -2,7 +2,7 @@
 // equipamentos, consumíveis, técnicos e fornecedores se faz. Tudo sai do que já existe na plataforma; aqui só se acertam os preços da casa.
 import { useMemo, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ArrowRight, Boxes, Building2, Package, SlidersHorizontal, Truck, Users, type LucideIcon } from "lucide-react";
+import { ArrowRight, Boxes, Building2, ConciergeBell, Package, SlidersHorizontal, Truck, Users, type LucideIcon } from "lucide-react";
 import { useClientes, useEdificios, useEscopoBms, useNegocios, useSubempresas } from "@/hooks/bms/useBms";
 import { useAtivosDoCatalogo } from "@/hooks/bms/useCatalogoBms";
 import { useFornecedores } from "@/hooks/bms/useFornecedoresBms";
@@ -10,6 +10,7 @@ import { useGestao } from "@/hooks/bms/useGestaoBms";
 import { useMapaOrcamento } from "@/hooks/bms/useMapaOrcamento";
 import { useTecnicosBeta } from "@/hooks/bms/useOperacao";
 import { usePrecosDeCasa } from "@/hooks/bms/useOrcamentoBms";
+import { useGerencia } from "@/hooks/bms/usePortariaBms";
 import { useInventario } from "@/hooks/bms/useProdutosBms";
 import { usePermissions } from "@/hooks/usePermissions";
 import { SERVICOS, TIPO_NEGOCIO_DO_SERVICO, euros, type Servico } from "@/lib/bms/tipos";
@@ -20,6 +21,7 @@ import { ASPETO_SERVICO, BotaoPrincipal, BotaoSecundario, CARTAO, Cabecalho, Car
 import { dinheiro } from "../percurso/regrasPercurso";
 import { metros } from "../percurso/regrasLevantamento";
 import type { Precos } from "../percurso/orcamento/contas";
+import { JanelaParametros } from "../percurso/orcamento/JanelaParametros";
 import { FiguraCategoria, Procurar } from "../produtos/pecasProdutos";
 import { JanelaPrecos } from "./JanelaPrecos";
 import { PERGUNTA_DA_LEAD, TIPO_DO_SERVICO, fornecedoresDoServico, gruposDeAtivos, gruposDeConsumiveis, leadsDoServico, pessoasDoCatalogo, precosDoCatalogo, tabelaDePrecos, type GrupoAtivos, type GrupoConsumiveis, type PessoaCatalogo } from "./regrasCatalogo";
@@ -33,7 +35,7 @@ const GRELHA = "grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3";
 export function PaginaCatalogo() {
   const { ehMae, pronto } = useEscopoBms(), casa = usePrecosDeCasa(), inventario = useInventario(), ativos = useAtivosDoCatalogo(), clientes = useClientes(), edificios = useEdificios();
   const negocios = useNegocios(), tecnicos = useTecnicosBeta(), empresas = useSubempresas(), forn = useFornecedores(), { isSystemAdmin, hasPermission } = usePermissions();
-  const [params, setParams] = useSearchParams(), [acertar, setAcertar] = useState(false);
+  const [params, setParams] = useSearchParams(), [acertar, setAcertar] = useState(false), gerencia = useGerencia(), [valores, setValores] = useState(false);
   const ver = VER.find((v) => v === params.get("v")) ?? "servicos", so = SERVICOS.find((s) => s.id === params.get("s"))?.id;
   const ir = (v: Ver, s: Servico | undefined = undefined) => { const p = new URLSearchParams(params); if (v === "servicos") p.delete("v"); else p.set("v", v); if (s) p.set("s", s); else p.delete("s"); setParams(p); };
 
@@ -57,7 +59,8 @@ export function PaginaCatalogo() {
   }));
   return (
     <div className="space-y-6">
-      <Cabecalho titulo="Serviços" descricao="Os mesmos que se escolhem na ficha da lead, com preços, material e equipa." acoes={vePrecos ? <BotaoPrincipal type="button" onClick={() => setAcertar(true)}><SlidersHorizontal className="h-5 w-5" aria-hidden="true" />Acertar preços</BotaoPrincipal> : undefined} />
+      <Cabecalho titulo="Serviços" descricao="Os mesmos que se escolhem na ficha da lead, com preços, material e equipa." acoes={vePrecos || gerencia ? <>{gerencia ? <BotaoSecundario type="button" onClick={() => setValores(true)}><ConciergeBell className="h-5 w-5" aria-hidden="true" />Valores da portaria</BotaoSecundario> : null}{vePrecos ? <BotaoPrincipal type="button" onClick={() => setAcertar(true)}><SlidersHorizontal className="h-5 w-5" aria-hidden="true" />Acertar preços</BotaoPrincipal> : null}</> : undefined} />
+      {valores ? <JanelaParametros fechar={() => setValores(false)} /> : null}
       <Pastilhas rotulo="O que ver" valor={ver} aoMudar={(v) => ir(v)} opcoes={[
         { id: "servicos", nome: "Serviços", n: SERVICOS.length }, { id: "equipamentos", nome: "Equipamentos", n: equipamentos.reduce((t, g) => t + g.n, 0) }, { id: "consumiveis", nome: "Consumíveis", n: produtos.length }, { id: "tecnicos", nome: "Técnicos", n: pessoas.length }, { id: "ligacoes", nome: "Ligações" },
       ]} />

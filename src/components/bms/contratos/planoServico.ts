@@ -100,7 +100,7 @@ export function rotinasDoContrato(d: { contratoId: string; linhas: readonly Linh
             out.push({
               chave: `cp:${k}:${p}:${t}`, edificio_id: casa(a), ativo_id: a, servico, nome: curto(`Posto: ${i.nome}${i.qtd > 1 ? ` ${p + 1}` : ""}${turnos > 1 ? ` (turno ${t + 1} de ${turnos})` : ""}`, 200), ...(i.detalhe ? { descricao: curto(i.detalhe, 2000) } : {}),
               frequencia: i.freq!, dias_semana: salto ? dias.map((x) => ((x - 1 + salto) % 7) + 1).sort((x, y) => x - y) : dias, hora_inicio: relogio(ini), duracao_min: Math.min(dura, min - t * dura), data_inicio: maisDias(inicio, salto), pessoa: `${k}:${p}:${t}`,
-              ...(ditos.feriados === false ? { feriados: false } : {}), ...(ditos.almoco === false && t === 0 ? { pausa_min: PAUSA_ALMOCO } : {}),
+              ...(ditos.feriados === false ? { feriados: false } : {}), ...(ditos.almoco === false && t === 0 ? { pausa_min: ditos.pausa ?? PAUSA_ALMOCO } : {}),
             });
           }
         }
