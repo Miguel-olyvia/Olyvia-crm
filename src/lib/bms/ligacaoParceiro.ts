@@ -29,6 +29,8 @@ export class PortalDoTecnico extends Portal {
       case "bmg_beta_tarefa_checkin": return tirar(await this.agir("comecar", { tarefa_id: a.p_tarefa, lat: a.p_lat, lng: a.p_lng }), "distancia_m");
       case "bmg_beta_tarefa_checkout":
       case "bmg_beta_tarefa_fechar": return this.agir("terminar", { tarefa_id: a.p_tarefa, notas: a.p_notas, fotos: a.p_fotos, resolvido: a.p_resolvido ?? null });
+      case "bmg_beta_tarefa_passos": return await this.rpc("bmg_beta_parceiro_passos", { p_codigo: this.codigo, p_tarefa: a.p_tarefa });
+      case "bmg_beta_tarefa_passo": return tirar(await this.rpc("bmg_beta_parceiro_passos", { p_codigo: this.codigo, p_tarefa: a.p_tarefa, p_passo: a.p_passo, p_feito: a.p_feito }), "feitos");
       case "bmg_beta_edificio_medidas": return { data: [], error: null };
       default: return falha(`A agenda do técnico não faz «${nome}».`);
     }

@@ -83,6 +83,8 @@ export interface Rotina {
   /** Marca-se trabalho nos feriados, e quantos minutos pára para almoço. Não vêm numa base sem a migração 20270191100000. */
   feriados?: boolean;
   pausa_min?: number;
+  /** A versão dos passos em vigor (bmg_beta_passos). Não vem numa base sem a migração 20270192100000. */
+  passos_id?: string | null;
   data_inicio: string; // date: a primeira ocorrência conta a partir daqui
   data_fim: string | null;
   ativa: boolean;

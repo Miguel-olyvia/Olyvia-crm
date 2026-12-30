@@ -142,6 +142,8 @@ export interface Ativo {
   negocio_id?: string | null;
   /** A empresa de fora que lhe dá assistência (migração 20270192000000: falta enquanto o SQL não correr). */
   fornecedor_id?: string | null;
+  /** As fotografias, no bucket bmg-beta. Não vêm numa base sem a migração 20270192100000. */
+  fotos?: { caminho: string; legenda?: string }[];
 }
 
 export interface Negocio {

@@ -1,6 +1,7 @@
 // O guia do posto (30/12/2026): o que quem está na portaria precisa de saber sem procurar. A quem ligar agora, o que fazer em cada
 // situação, o dia do posto e as regras dos espaços. Vive num JSON por edifício (bmg_beta_guias). Puro, com testes.
 import { eFeriado } from "@/lib/bms/feriados";
+import { lerFotos, lerPassos, type FotoBms, type Passo } from "../../passos/regrasPassos";
 
 export interface ContactoGuia { id: string; nome: string; papel: string; telefones: string[]; nota?: string }
 export type DiasFaixa = "todos" | "uteis" | "descanso";
@@ -8,18 +9,18 @@ export type DiasFaixa = "todos" | "uteis" | "descanso";
 export interface FaixaGuia { dias: DiasFaixa; das: string; ate: string; ligar: string[]; nota?: string }
 export interface EscalaGuia { nome: string; faixas: FaixaGuia[] }
 export type TipoSituacao = "emergencia" | "tarefa";
-export interface SituacaoGuia { id: string; tipo: TipoSituacao; titulo: string; aviso?: string; passos: string[]; nunca?: string; ligar: string[]; porConfirmar?: string }
+export interface SituacaoGuia { id: string; tipo: TipoSituacao; titulo: string; aviso?: string; passos: Passo[]; nunca?: string; ligar: string[]; porConfirmar?: string }
 export interface MomentoGuia { id: string; hora: string; ate?: string; titulo: string; texto?: string }
 export interface EspacoGuia { id: string; nome: string; das?: string; ate?: string; texto?: string }
-export interface Guia { v: 1; contactos: ContactoGuia[]; escala: EscalaGuia | null; situacoes: SituacaoGuia[]; dia: MomentoGuia[]; espacos: EspacoGuia[]; fonte?: string }
+export interface Guia { v: 1; contactos: ContactoGuia[]; escala: EscalaGuia | null; situacoes: SituacaoGuia[]; dia: MomentoGuia[]; espacos: EspacoGuia[]; /** Plantas, pontos-chave e painéis: o que se procura com os olhos. */ plantas: FotoBms[]; fonte?: string }
 
 /** Em «quem ligar», quer dizer «quem estiver de serviço nesta hora». */
 export const ESCALA = "escala";
 export const DIAS_FAIXA: readonly { id: DiasFaixa; nome: string }[] = [{ id: "todos", nome: "Todos os dias" }, { id: "uteis", nome: "Dias úteis" }, { id: "descanso", nome: "Fins de semana e feriados" }];
 export const MAX_LISTA = 60;
 
-export const guiaVazio = (): Guia => ({ v: 1, contactos: [], escala: null, situacoes: [], dia: [], espacos: [] });
-export const temGuia = (g: Guia | null | undefined): g is Guia => !!g && g.contactos.length + g.situacoes.length + g.dia.length + g.espacos.length + (g.escala?.faixas.length ?? 0) > 0;
+export const guiaVazio = (): Guia => ({ v: 1, contactos: [], escala: null, situacoes: [], dia: [], espacos: [], plantas: [] });
+export const temGuia = (g: Guia | null | undefined): g is Guia => !!g && g.contactos.length + g.situacoes.length + g.dia.length + g.espacos.length + g.plantas.length + (g.escala?.faixas.length ?? 0) > 0;
 
 const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
 export const horaValida = (h: string | null | undefined): h is string => HORA.test(h ?? "") || h === "24:00";
@@ -39,9 +40,10 @@ export function lerGuia(json: unknown): Guia | null {
   const faixas = lista(e?.faixas).flatMap((x) => (horaValida(x.das as string) && horaValida(x.ate as string) ? [{ dias: DIAS_FAIXA.find((d) => d.id === x.dias)?.id ?? "todos", das: x.das as string, ate: x.ate as string, ligar: ligar(x.ligar).filter((c) => c !== ESCALA), ...talvez("nota", texto(x.nota, 300)) }] : []));
   return {
     v: 1, contactos, escala: faixas.length ? { nome: texto(e?.nome, 60) || "Assistência", faixas } : null,
-    situacoes: lista(j.situacoes).flatMap((x, i) => { const titulo = texto(x.titulo, 80); return titulo ? [{ id: id(x, "s", i), tipo: x.tipo === "tarefa" ? "tarefa" as const : "emergencia" as const, titulo, passos: textos(x.passos, 600), ligar: ligar(x.ligar), ...talvez("aviso", texto(x.aviso, 400)), ...talvez("nunca", texto(x.nunca, 400)), ...talvez("porConfirmar", texto(x.porConfirmar, 300)) }] : []; }),
+    situacoes: lista(j.situacoes).flatMap((x, i) => { const titulo = texto(x.titulo, 80); return titulo ? [{ id: id(x, "s", i), tipo: x.tipo === "tarefa" ? "tarefa" as const : "emergencia" as const, titulo, passos: lerPassos(x.passos), ligar: ligar(x.ligar), ...talvez("aviso", texto(x.aviso, 400)), ...talvez("nunca", texto(x.nunca, 400)), ...talvez("porConfirmar", texto(x.porConfirmar, 300)) }] : []; }),
     dia: lista(j.dia).flatMap((x, i) => { const titulo = texto(x.titulo, 100); return titulo && horaValida(x.hora as string) ? [{ id: id(x, "d", i), hora: x.hora as string, titulo, ...(horaValida(x.ate as string) ? { ate: x.ate as string } : {}), ...talvez("texto", texto(x.texto, 600)) }] : []; }).sort((a, b) => a.hora.localeCompare(b.hora)),
     espacos: lista(j.espacos).flatMap((x, i) => { const nome = texto(x.nome, 80); return nome ? [{ id: id(x, "e", i), nome, ...(horaValida(x.das as string) && horaValida(x.ate as string) ? { das: x.das as string, ate: x.ate as string } : {}), ...talvez("texto", texto(x.texto, 600)) }] : []; }),
+    plantas: lerFotos(j.plantas),
     ...talvez("fonte", texto(j.fonte, 200)),
   };
 }
@@ -107,9 +109,9 @@ export const linhas = (t: string) => t.split("\n").map((x) => x.replace(/^\s*(?:
 
 /** Um ponto de partida para qualquer portaria: o que é igual em todo o lado. Os telefones e os horários são de cada casa. */
 export function guiaDePartida(): Guia {
-  const s = (id: string, titulo: string, passos: string[], x: Partial<SituacaoGuia> = {}): SituacaoGuia => ({ id, tipo: "emergencia", titulo, passos, ligar: ["c112"], ...x });
+  const s = (id: string, titulo: string, passos: string[], x: Partial<SituacaoGuia> = {}): SituacaoGuia => ({ id, tipo: "emergencia", titulo, passos: lerPassos(passos), ligar: ["c112"], ...x });
   return {
-    v: 1, escala: null, espacos: [],
+    v: 1, escala: null, espacos: [], plantas: [],
     contactos: [{ id: "c112", nome: "112", papel: "Emergência médica, incêndio ou polícia", telefones: ["112"] }, { id: "csns", nome: "SNS 24", papel: "Quando alguém se sente mal e não é emergência", telefones: ["808 24 24 24"] }],
     situacoes: [
       s("incendio", "Alarme de incêndio", ["Ler na central a zona em alarme.", "Ver as câmaras antes de sair da portaria.", "Ir ao local confirmar se há fumo ou fogo.", "Fogo confirmado: ligar 112 e encaminhar as pessoas para as saídas.", "Falso alarme: repor a central e registar."], { nunca: "Usar os elevadores." }),

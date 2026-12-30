@@ -1,17 +1,20 @@
 // O separador «Serviço» do edifício (28/12/2026): o que lá se faz, em que dias, a que horas e por quem, o que há para cuidar e os papéis.
 import { useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { ArrowUpRight, CalendarClock, ChevronDown, UserRound } from "lucide-react";
+import { ArrowUpRight, CalendarClock, ChevronDown, ListChecks, UserRound } from "lucide-react";
 import { useDocumentosDoCliente } from "@/hooks/bms/useArquivoBms";
 import { useEdificios } from "@/hooks/bms/useBms";
 import { useContratos } from "@/hooks/bms/useContratosBms";
+import { usePassosDasRotinas } from "@/hooks/bms/usePassosBms";
 import { useRotinasDoEdificio } from "@/hooks/bms/useServicoEdificioBms";
 import { SERVICOS, TIPOS_ATIVO, type Ativo, type Edificio, type TipoAtivo } from "@/lib/bms/tipos";
 import { DIAS_SEMANA, type Contrato } from "@/lib/bms/tiposOperacao";
 import { cn } from "@/lib/utils";
 import { LinhaDocumento } from "../clientes/LinhaDocumento";
 import { dataPorExtenso, descreverAvenca, descreverPeriodo, hoje } from "../contratos/regrasContratos";
-import { ASPETO_SERVICO, CARTAO, Carregando, Chip, ErroLeitura, TOM, Vazio, ordem } from "../pecas";
+import { ListaPassos } from "../passos/ListaPassos";
+import { JanelaPassos } from "../passos/PassosDaRotina";
+import { ASPETO_SERVICO, BotaoSecundario, CARTAO, Carregando, Chip, ErroLeitura, TOM, Vazio, ordem } from "../pecas";
 import { documentosDoEdificio, notaDosPapeis, porConfirmar, trabalhoDoEdificio, type TrabalhoDoServico, type Turno } from "./regrasServicoEdificio";
 
 const LIGACAO = "bms-mola inline-flex min-h-11 items-center gap-1 rounded-full text-[15px] font-bold text-primary hover:underline";
@@ -21,6 +24,7 @@ export function ServicoDoEdificio({ edificio, cliente, ativos, nomeEmpresa, ehMa
   edificio: Edificio; cliente: string; ativos: readonly Ativo[]; nomeEmpresa: ReadonlyMap<string, string>; /** Só a BMG Services vê contratos, valores e documentos. */ ehMae: boolean; acao?: ReactNode; aoVerAtivos: () => void;
 }) {
   const dono = ehMae ? edificio.cliente_id : undefined, rotinas = useRotinasDoEdificio(edificio.id), contratos = useContratos(dono), irmaos = useEdificios(edificio.cliente_id), docs = useDocumentosDoCliente(dono);
+  const passos = usePassosDasRotinas(rotinas.data ?? []), [aEscrever, setAEscrever] = useState<Turno | null>(null);
   const unico = (irmaos.data?.length ?? 2) === 1, aLer = rotinas.isLoading || (ehMae && (contratos.isLoading || irmaos.isLoading));
   const t = useMemo(() => trabalhoDoEdificio({ rotinas: rotinas.data ?? [], contratos: contratos.data ?? [], unico, hoje: hoje() }), [rotinas.data, contratos.data, unico]);
   const papeis = useMemo(() => documentosDoEdificio(docs.data ?? [], edificio, cliente, unico), [docs.data, edificio, cliente, unico]);
@@ -35,7 +39,7 @@ export function ServicoDoEdificio({ edificio, cliente, ativos, nomeEmpresa, ehMa
         <section aria-label="O que se faz aqui" className="space-y-3">
           <h2 className="pl-1 text-lg font-semibold">O que se faz aqui</h2>
           <div className={cn("grid items-start gap-4", t.servicos.length > 1 && "xl:grid-cols-2")}>
-            {t.servicos.map((s, i) => <CartaoServico key={s.servico} s={s} i={i} empresa={s.empresaId ? nomeEmpresa.get(s.empresaId) : undefined} avenca={ehMae ? avenca : null} />)}
+            {t.servicos.map((s, i) => <CartaoServico key={s.servico} s={s} i={i} empresa={s.empresaId ? nomeEmpresa.get(s.empresaId) : undefined} avenca={ehMae ? avenca : null} passos={passos} aoEscrever={ehMae && passos.ligado ? setAEscrever : undefined} />)}
           </div>
           {t.outros.map((c) => <div key={c.id} className={cn(CARTAO, "p-5")}><LinhaContrato c={c} avenca={avenca} /></div>)}
         </section>
@@ -63,11 +67,13 @@ export function ServicoDoEdificio({ edificio, cliente, ativos, nomeEmpresa, ehMa
       ) : null}
 
       {ehMae ? <Papeis erro={docs.error} papeis={papeis} unico={unico} historico={`/bmg/clientes/${edificio.cliente_id}?sep=historico`} /> : null}
+      {aEscrever ? <JanelaPassos rotinas={aEscrever.rotinas} passos={passos.de(aEscrever.rotinas[0]!)} fechar={() => setAEscrever(null)} /> : null}
     </div>
   );
 }
 
-function CartaoServico({ s, i, empresa, avenca }: { s: TrabalhoDoServico; i: number; empresa?: string; avenca: string | null }) {
+type Passos = ReturnType<typeof usePassosDasRotinas>;
+function CartaoServico({ s, i, empresa, avenca, passos, aoEscrever }: { s: TrabalhoDoServico; i: number; empresa?: string; avenca: string | null; passos: Passos; aoEscrever?: (t: Turno) => void }) {
   const { Icone, tom } = ASPETO_SERVICO[s.servico], nome = SERVICOS.find((x) => x.id === s.servico)?.nome ?? s.servico;
   return (
     <article aria-label={nome} style={ordem(i)} className={cn(CARTAO, "bms-entra space-y-4 p-4 sm:p-5")}>
@@ -80,7 +86,7 @@ function CartaoServico({ s, i, empresa, avenca }: { s: TrabalhoDoServico; i: num
           {DIAS_SEMANA.map((d) => { const sim = s.dias.includes(d.id); return <li key={d.id} className={cn("grid h-10 w-10 place-items-center rounded-full text-[13px] font-bold", sim ? TOM[tom] : "text-muted-foreground")}><span aria-hidden="true">{d.curto}</span><span className="sr-only">{d.nome}: {sim ? "com trabalho" : "sem trabalho"}</span></li>; })}
         </ol>
       ) : null}
-      {s.turnos.length ? <ul className="space-y-2">{s.turnos.map((x) => <LinhaTurno key={x.chave} t={x} />)}</ul> : <FaltaMarcar contratos={s.contratos} />}
+      {s.turnos.length ? <ul className="space-y-2">{s.turnos.map((x) => <LinhaTurno key={x.chave} t={x} passos={passos} aoEscrever={aoEscrever} />)}</ul> : <FaltaMarcar contratos={s.contratos} />}
       {avenca && s.contratos.length ? <div className="space-y-1">{s.contratos.map((c) => <LinhaContrato key={c.id} c={c} avenca={avenca} />)}</div> : null}
     </article>
   );
@@ -96,23 +102,27 @@ function FaltaMarcar({ contratos }: { contratos: readonly Contrato[] }) {
   );
 }
 
-function LinhaTurno({ t }: { t: Turno }) {
-  const tarefas = (t.descricao ?? "").split("\n").map((x) => x.trim()).filter(Boolean);
+function LinhaTurno({ t, passos: p, aoEscrever }: { t: Turno; passos: Passos; aoEscrever?: (t: Turno) => void }) {
+  const tarefas = (t.descricao ?? "").split("\n").map((x) => x.trim()).filter(Boolean), passos = p.de(t.rotinas[0]!);
   const cabeca = (
     <span className="min-w-0 flex-1 space-y-0.5">
-      <span className="flex flex-wrap items-center gap-x-2 gap-y-1"><span className="break-words font-bold">{t.nome}</span>{t.pessoas > 1 ? <Chip><UserRound className="h-3 w-3" aria-hidden="true" />{t.pessoas} pessoas</Chip> : null}</span>
+      <span className="flex flex-wrap items-center gap-x-2 gap-y-1"><span className="break-words font-bold">{t.nome}</span>{t.pessoas > 1 ? <Chip><UserRound className="h-3 w-3" aria-hidden="true" />{t.pessoas} pessoas</Chip> : null}{passos.length ? <Chip tom="azul"><ListChecks className="h-3 w-3" aria-hidden="true" />{passos.length === 1 ? "1 passo" : `${passos.length} passos`}</Chip> : null}</span>
       <span className="block text-[15px]">{t.quando}</span>
       {t.quem.length || t.comeca ? <span className="block text-sm text-muted-foreground">{[t.quem.join(", ") || null, t.comeca ? `Começa a ${dataPorExtenso(t.comeca)}` : null].filter(Boolean).join(" · ")}</span> : null}
     </span>
   );
-  if (!tarefas.length) return <li className="flex rounded-2xl bg-[hsl(var(--cartao-dentro))] px-4 py-3">{cabeca}</li>;
+  if (!tarefas.length && !passos.length && !aoEscrever) return <li className="flex rounded-2xl bg-[hsl(var(--cartao-dentro))] px-4 py-3">{cabeca}</li>;
   return (
     <li>
       <details className="group rounded-2xl bg-[hsl(var(--cartao-dentro))]">
         <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 rounded-2xl px-4 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary [&::-webkit-details-marker]:hidden">
           {cabeca}<span className="sr-only">Ver o que se faz</span><ChevronDown className="h-5 w-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
         </summary>
-        <ul className="space-y-1 px-4 pb-4 text-[15px]">{tarefas.map((x, i) => <li key={i} className={cn("break-words", x.endsWith(":") ? "pt-2 font-bold" : "text-muted-foreground")}>{x}</li>)}</ul>
+        <div className="space-y-4 px-4 pb-4">
+          {p.erro ? <ErroLeitura erro={p.erro} /> : passos.length ? <ListaPassos passos={passos} /> : null}
+          {tarefas.length ? <ul className="space-y-1 text-[15px]">{tarefas.map((x, i) => <li key={i} className={cn("break-words", x.endsWith(":") ? "pt-2 font-bold" : "text-muted-foreground")}>{x}</li>)}</ul> : null}
+          {aoEscrever ? <BotaoSecundario type="button" disabled={p.aLer || !!p.erro} onClick={() => aoEscrever(t)}><ListChecks className="h-5 w-5" aria-hidden="true" />{passos.length ? "Mudar os passos" : "Escrever os passos"}</BotaoSecundario> : null}
+        </div>
       </details>
     </li>
   );

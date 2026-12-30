@@ -6,12 +6,14 @@
 // Com `emMoldura` (um gestor no Overview) o ecrã é só de leitura: sem localização, sem check-in e sem check-out.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Camera, Check, ChevronRight, ExternalLink, Loader2, MapPin, X } from "lucide-react";
+import { ArrowLeft, BookOpen, Camera, Check, ChevronRight, ExternalLink, Loader2, MapPin, X } from "lucide-react";
 import { Button, type ButtonProps } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { mensagemErro } from "@/hooks/bms/useBms";
 import { useFecharTarefa, useMarcarRecebida } from "@/hooks/bms/useOrdensBms";
 import { vistaAberta } from "@/lib/verComo";
+import { useGuiaDoPosto } from "@/hooks/bms/useGuiaBms";
+import { usePassosDaTarefa } from "@/hooks/bms/usePassosBms";
 import { useEnderecosAssinados, useTarefas, useTecnicosBeta } from "@/hooks/bms/useOperacao";
 import {
   carregarFotoTarefa,
@@ -31,7 +33,11 @@ import { NOME_ESTADO_TAREFA, RAIO_CHECKIN_M, type EstadoTarefa, type Tarefa } fr
 import { DIAS_DO_3D, abre3DDeFora, tecnicoDeFora } from "@/lib/bms/ligacaoParceiro";
 import { cn } from "@/lib/utils";
 import { JanelaMotivo } from "../fornecedores/pecasFornecedor";
-import { BotaoSecundario, Carregando, Chip, Dados, ErroLeitura, Etiqueta, Vazio } from "../pecas";
+import { GuiaDoPosto } from "../edificio/guia/GuiaDoPosto";
+import { temGuia } from "../edificio/guia/regrasGuia";
+import { PassosDaTarefa } from "../passos/PassosDaTarefa";
+import { progresso, textoFaltam } from "../passos/regrasPassos";
+import { BotaoSecundario, Carregando, Chip, Dados, ErroLeitura, Etiqueta, TOM, Vazio } from "../pecas";
 import { Sitio3D } from "../mundo/Edificio3D";
 import {
   AJUDA_LOCALIZACAO,
@@ -129,10 +135,12 @@ export function Pulse({ pessoaId, emMoldura }: { pessoaId: string; emMoldura?: b
     if (pedidaPara && pedidaPara !== tarefaId) setPedidaPara(null);
   }, [tarefaId, pedidaPara]);
 
-  const abrir = (id: string | null) => {
+  // o guia do posto abre-se por cima de tudo: numa emergência não se procura a tarefa
+  const guiaDe = params.get("guia"), perto = [...new Set([...listaHoje, ...listaSeguir.flatMap((g) => g.tarefas)].map((t) => t.edificio_id))].slice(0, 3);
+  const abrir = (id: string | null, campo: "tarefa" | "guia" = "tarefa") => {
     const p = new URLSearchParams(params);
-    if (id) p.set("tarefa", id);
-    else p.delete("tarefa");
+    if (id) p.set(campo, id);
+    else p.delete(campo);
     // o que está depois do «#» fica: para um técnico de fora é a ligação dele
     navigate({ search: p.toString(), hash });
   };
@@ -150,7 +158,12 @@ export function Pulse({ pessoaId, emMoldura }: { pessoaId: string; emMoldura?: b
         <p className="text-sm text-muted-foreground">{primeiraMaiuscula(dataPorExtenso(agora))}</p>
       </header>
 
-      {tarefaId ? (
+      {guiaDe ? (
+        <div className="space-y-4 pb-6">
+          <button type="button" onClick={() => abrir(null, "guia")} className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary"><ArrowLeft className="h-4 w-4" aria-hidden="true" />Voltar</button>
+          <GuiaDoPosto edificioId={guiaDe} ativos={SEM_ATIVOS} podeEditar={false} />
+        </div>
+      ) : tarefaId ? (
         escolhida ? (
           <DetalheTarefa
             key={escolhida.id}
@@ -163,6 +176,7 @@ export function Pulse({ pessoaId, emMoldura }: { pessoaId: string; emMoldura?: b
             aoPedirLocalizacao={() => setPedidaPara(escolhida.id)}
             aoDesligarLocalizacao={() => setPedidaPara(null)}
             aoVoltar={() => abrir(null)}
+            aoGuia={(e) => abrir(e, "guia")}
           />
         ) : erro || qSeguir.error || porId.error ? (
           <div className="space-y-4 py-6">
@@ -196,6 +210,7 @@ export function Pulse({ pessoaId, emMoldura }: { pessoaId: string; emMoldura?: b
               </ul>
             )}
           </section>
+          {perto.length ? <div className="space-y-2 pb-1 pt-5">{perto.map((e) => <AtalhoGuia key={e} edificioId={e} nome={edificios.data?.get(e)?.nome} aoAbrir={(x) => abrir(x, "guia")} />)}</div> : null}
           <section aria-labelledby="pulse-seguir" className="py-5">
             <h2 id="pulse-seguir" className="text-lg font-semibold">A seguir</h2>
             <p className="text-sm text-muted-foreground">{semanas === 1 ? "Os próximos 7 dias." : "As próximas 4 semanas."}</p>
@@ -220,6 +235,20 @@ export function Pulse({ pessoaId, emMoldura }: { pessoaId: string; emMoldura?: b
         </>
       )}
     </div>
+  );
+}
+
+const SEM_ATIVOS: never[] = [];
+/** O atalho para o guia do posto. Só aparece onde há um guia que se possa ler. */
+function AtalhoGuia({ edificioId, nome, aoAbrir }: { edificioId: string; nome?: string; aoAbrir: (edificioId: string) => void }) {
+  const q = useGuiaDoPosto(tecnicoDeFora() ? undefined : edificioId);
+  if (!temGuia(q.data?.guia)) return null;
+  return (
+    <button type="button" onClick={() => aoAbrir(edificioId)} className="bms-mola bms-entra flex min-h-16 w-full items-center gap-3 rounded-3xl bg-card px-4 py-3 text-left shadow-cartao focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+      <span className={cn("grid h-11 w-11 shrink-0 place-items-center rounded-2xl", TOM.alerta)}><BookOpen className="h-5 w-5" aria-hidden="true" /></span>
+      <span className="min-w-0 flex-1"><span className="block font-bold">Emergências e contactos</span><span className="block break-words text-sm text-muted-foreground">{nome ? `Guia do posto: ${nome}` : "Guia do posto"}</span></span>
+      <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+    </button>
   );
 }
 
@@ -280,9 +309,10 @@ interface PropsDetalhe {
   aoPedirLocalizacao: () => void;
   aoDesligarLocalizacao: () => void;
   aoVoltar: () => void;
+  aoGuia: (edificioId: string) => void;
 }
 
-function DetalheTarefa({ tarefa: t, agora, soLeitura, souEu, localizacao, ligada, aoPedirLocalizacao, aoDesligarLocalizacao, aoVoltar }: PropsDetalhe) {
+function DetalheTarefa({ tarefa: t, agora, soLeitura, souEu, localizacao, ligada, aoPedirLocalizacao, aoDesligarLocalizacao, aoVoltar, aoGuia }: PropsDetalhe) {
   const local = useLocalTarefa(t);
   const { mutate: marcarRecebida } = useMarcarRecebida(), porVer = souEu && !vistaAberta() && t.estado === "atribuida" && t.recebida_em === null;
   const pediu = useRef(false);
@@ -331,10 +361,11 @@ function DetalheTarefa({ tarefa: t, agora, soLeitura, souEu, localizacao, ligada
       ) : null}
 
       <section aria-labelledby="pulse-fazer" className="mt-5">
-        <Etiqueta><span id="pulse-fazer">O que fazer</span></Etiqueta>
-        <p className="mt-1 whitespace-pre-wrap break-words text-[15px] leading-relaxed">{t.descricao?.trim() || t.titulo}</p>
+        <h3 id="pulse-fazer" className="mb-2 text-lg font-semibold">O que fazer</h3>
+        <PassosDaTarefa tarefa={t} podeMarcar={!soLeitura} descricao={t.descricao?.trim() || t.titulo} />
         {t.especialidade ? <p className="mt-1 text-sm text-muted-foreground">Ofício: {t.especialidade}</p> : null}
       </section>
+      {t.estado === "atribuida" || t.estado === "em_curso" ? <div className="mt-5"><AtalhoGuia edificioId={t.edificio_id} aoAbrir={aoGuia} /></div> : null}
 
       {t.estado === "atribuida" && !soLeitura && tecnicoDeFora() ? <NaoPossoIr tarefa={t} aoVoltar={aoVoltar} /> : null}
 
@@ -526,7 +557,7 @@ const libertar = (u: string) => {
 };
 
 function BlocoCheckout({ tarefa, equipamento }: { tarefa: Tarefa; /** O nome do equipamento, se a tarefa for num. */ equipamento: string | null }) {
-  const checkout = useFecharTarefa();
+  const checkout = useFecharTarefa(), p = usePassosDaTarefa(tarefa.id).data;
   const agora = useAgora();
   /** Já tocou em «Terminei»: só então se pedem as fotos e as notas. */
   const [aFechar, setAFechar] = useState(false);
@@ -633,6 +664,7 @@ function BlocoCheckout({ tarefa, equipamento }: { tarefa: Tarefa; /** O nome do 
             {textoDistanciaCheckin(tarefa.checkin_distancia_m) ? `, ${textoDistanciaCheckin(tarefa.checkin_distancia_m)} do edifício` : ""}.
             {" "}Junte as fotos e as notas para fechar.
           </p>
+          {p && textoFaltam(progresso(p.passos, p.feitos).faltam) ? <p className={cn("mt-3 rounded-2xl px-4 py-3 text-[15px]", TOM.aviso)}>{textoFaltam(progresso(p.passos, p.feitos).faltam)} Pode fechar na mesma: diga nas notas porquê.</p> : null}
         </div>
 
         {equipamento ? (

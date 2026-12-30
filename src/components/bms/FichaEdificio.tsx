@@ -2,7 +2,7 @@
 // 28/12: a primeira é o serviço (o que lá se faz e quando); depois o 3D, os ativos e a saúde. Abre no 3D quando já há uma planta. A lista dos ativos agrupa-se por piso; tocar no cubo de um ativo leva-o ao 3D. Um ativo novo pede só o
 // tipo, o nome e onde está; o resto fica em «Mais detalhes». Na BMG Services edita-se; nas subempresas é só leitura e só aparecem
 // os ativos de que a empresa é a responsável (a RLS decide).
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { Box, MapPin, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -31,6 +31,8 @@ import { porConfirmar } from "./edificio/regrasServicoEdificio";
 import { ServicoDoEdificio } from "./edificio/ServicoDoEdificio";
 import { useFornecedores } from "@/hooks/bms/useFornecedoresBms";
 import { GuiaDoPosto } from "./edificio/guia/GuiaDoPosto";
+import { EditarFotos, Miniaturas } from "./passos/Fotos";
+import { lerFotos } from "./passos/regrasPassos";
 import { AgoraAqui } from "./ordens/AgoraAqui";
 import { DarOrdem } from "./ordens/DarOrdem";
 import { useTarefas } from "@/hooks/bms/useOperacao";
@@ -159,7 +161,7 @@ export function FichaEdificio() {
               {pisos.length === 0 ? <p className="py-6 text-center text-muted-foreground">Nenhum ativo encontrado.</p> : pisos.map((g) => (
                 <section key={g.piso} aria-label={g.nome} className="space-y-3">
                   <h2 className="pl-1 text-lg font-semibold">{g.nome}</h2>
-                  <ul className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
+                  <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3">
                     {g.ativos.map((a, i) => {
                       const { Icone, tom } = ASPETO_TIPO[a.tipo];
                       const empresa = a.empresa_responsavel_id ? nomeEmpresa.get(a.empresa_responsavel_id) : null;
@@ -247,6 +249,8 @@ function DialogoAtivo({ ativo, edificioId, espacos, empresas, podeEditar, fechar
   const [detalhes, setDetalhes] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [juntados, setJuntados] = useState(0);
+  // só depois de a base ter a coluna
+  const comFotos = !!ativo && "fotos" in ativo, [fotos, setFotos] = useState(() => lerFotos(ativo?.fotos)), [mudarFotos, setMudarFotos] = useState(false), aCaminho = useRef(0);
   const falhou = (m: string) => { setDetalhes(true); setErro(m); };
   const t = f.tipo as TipoAtivo;
   const str = (k: string) => String(f[k] ?? "");
@@ -269,6 +273,7 @@ function DialogoAtivo({ ativo, edificioId, espacos, empresas, podeEditar, fechar
   function submeter(outro = false) {
     setErro(null);
     if (!str("nome").trim()) return setErro("Escreve o nome do ativo.");
+    if (aCaminho.current) return setErro("Espera que a foto acabe de carregar.");
     // Um número mal escrito não se grava como vazio em silêncio (apagaria o valor que lá estava).
     const numericos: [string, string, boolean][] = [
       ["ano_instalacao", "ano de instalação", t === "equipamento"], ["area_m2", "área", t === "espaco"],
@@ -314,6 +319,7 @@ function DialogoAtivo({ ativo, edificioId, espacos, empresas, podeEditar, fechar
       tarefas_posto: t === "posto" ? ouNulo(str("tarefas_posto")) : null,
       notas: ouNulo(str("notas")),
       ...(comFornecedor ? { fornecedor_id: t === "equipamento" ? ouNulo(str("fornecedor_id")) : null } : {}),
+      ...(comFotos ? { fotos: lerFotos(fotos) } : {}),
     };
     // o código gera-se na base (SIGLA-PISO-CATEGORIA-NNN); só se envia se foi escrito à mão num ativo novo
     if (!ativo && ouNulo(str("codigo"))) dados.codigo = str("codigo").trim().toUpperCase();
@@ -355,6 +361,13 @@ function DialogoAtivo({ ativo, edificioId, espacos, empresas, podeEditar, fechar
           : texto("area_m2", "Área (m²)", { inputMode: "decimal" })}
       </div>
       {ativo ? escolha("estado", "Estado", ESTADOS_ATIVO.map((c) => ({ value: c.id, label: c.nome }))) : null}
+      {comFotos && (podeEditar || fotos.length) ? (
+        <section aria-label="Fotos" className="space-y-2">
+          <p className="pl-1 text-sm font-semibold">Fotos</p>
+          {mudarFotos ? null : <Miniaturas fotos={fotos} />}
+          {!podeEditar ? null : !mudarFotos && fotos.length ? <BotaoSecundario type="button" onClick={() => setMudarFotos(true)}><Pencil className="h-4 w-4" aria-hidden="true" />Mudar as fotos</BotaoSecundario> : <EditarFotos id="ativo" fotos={fotos} edificioId={edificioId} mudar={setFotos} aoOcupar={(d) => { aCaminho.current += d; }} />}
+        </section>
+      ) : null}
 
       <MaisDetalhes aberto={detalhes} aoMudar={setDetalhes}>
         {t === "equipamento" ? (

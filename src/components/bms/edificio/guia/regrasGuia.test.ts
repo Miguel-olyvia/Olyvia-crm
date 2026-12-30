@@ -8,7 +8,7 @@ const escala: EscalaGuia = { nome: "Assistência técnica", faixas: [
   { dias: "descanso", das: "00:00", ate: "24:00", ligar: ["piquete"] },
 ] };
 const c = (id: string, nome = id) => ({ id, nome, papel: "", telefones: ["900 000 000"] });
-const guia: Guia = { ...guiaVazio(), escala, contactos: [c("tec"), c("gestor"), c("piquete"), c("chefe")], situacoes: [{ id: "s1", tipo: "emergencia", titulo: "Água", passos: ["Fechar"], ligar: [ESCALA, "chefe"] }] };
+const guia: Guia = { ...guiaVazio(), escala, contactos: [c("tec"), c("gestor"), c("piquete"), c("chefe")], situacoes: [{ id: "s1", tipo: "emergencia", titulo: "Água", passos: [{ id: "p1", texto: "Fechar" }], ligar: [ESCALA, "chefe"] }] };
 
 describe("quem atende agora", () => {
   const quem = (iso: string) => faixaDeAgora(escala, em(iso));
@@ -50,7 +50,7 @@ describe("ler o guia", () => {
   it("limpa o que não se sabe mostrar e guarda o resto", () => {
     const g = lerGuia({ v: 1, contactos: [{ nome: " Ana ", telefones: ["900 000 000", 3] }, { nome: "" }], situacoes: [{ titulo: "X", passos: ["a", ""], ligar: ["c1", "ninguem"] }], dia: [{ hora: "25:00", titulo: "mau" }, { hora: "20:00", titulo: "b" }, { hora: "08:00", titulo: "a" }], espacos: [{ nome: "Piscina", das: "08:00" }] })!;
     expect(g.contactos).toEqual([{ id: "c1", nome: "Ana", papel: "", telefones: ["900 000 000"] }]);
-    expect(g.situacoes[0]).toEqual({ id: "s1", tipo: "emergencia", titulo: "X", passos: ["a"], ligar: ["c1"] });
+    expect(g.situacoes[0]).toEqual({ id: "s1", tipo: "emergencia", titulo: "X", passos: [{ id: "p1", texto: "a" }], ligar: ["c1"] });
     expect(g.dia.map((x) => x.titulo)).toEqual(["a", "b"]); expect(g.espacos[0]).toEqual({ id: "e1", nome: "Piscina" }); expect(g.escala).toBeNull();
   });
   it("ler o que se gravou dá o mesmo", () => { expect(lerGuia(JSON.parse(JSON.stringify(guia)))).toEqual(guia); const p = guiaDePartida(); expect(lerGuia(p)).toEqual(p); });

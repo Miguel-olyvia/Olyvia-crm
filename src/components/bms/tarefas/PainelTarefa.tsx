@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils";
 import { BotaoPrincipal, BotaoSecundario, Campo, Carregando, Chip, ErroLeitura, Etiqueta, PAINEL, TOM, Vazio } from "../pecas";
 import { tituloSemNumero } from "../agenda/regrasTrabalhos";
 import { EquipaTarefa, MudarQuando, sabeMudar } from "./EquipaTarefa";
+import { PassosDaTarefa } from "../passos/PassosDaTarefa";
 import { AvisoLeitura, DadosTarefa } from "./pecasTarefas";
 import {
   podeMudarTecnico, textoCarga, textoIntervalo,
@@ -72,6 +73,7 @@ function Detalhe({ tarefa, fechar, irPara }: { tarefa: Tarefa; fechar: () => voi
       ) : null}
       <AvisoLeitura erro={nomes.erro} texto="Faltam nomes de clientes, edifícios ou ativos." />
       <DadosTarefa tarefa={tarefa} nomes={nomes} />
+      <PassosDaTarefa tarefa={tarefa} titulo={<h3 className="text-lg font-semibold">Passos</h3>} />
       <BotaoSecundario asChild className="w-full"><Link to={`/bmg/edificios/${tarefa.edificio_id}?ver=3d${tarefa.ativo_id ? `&ativo=${tarefa.ativo_id}` : ""}`}><Box className="h-4 w-4" aria-hidden="true" />Ver no edifício em 3D</Link></BotaoSecundario>
       <EquipaTarefa tarefa={tarefa} irPara={irPara} ocupado={escritas.ocupado} />
       {editavel ? (

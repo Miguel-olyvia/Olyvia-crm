@@ -6,8 +6,10 @@ import { useGravarGuia, useGuiaDoPosto } from "@/hooks/bms/useGuiaBms";
 import type { Ativo } from "@/lib/bms/tipos";
 import { cn } from "@/lib/utils";
 import { BotaoLigeiro, BotaoPrincipal, BotaoSecundario, CARTAO, Carregando, Chip, ErroLeitura, Pastilhas, TOM, Vazio, ordem } from "../../pecas";
+import { Miniaturas } from "../../passos/Fotos";
+import { FotosPorCarregar } from "../../passos/FotosPorCarregar";
 import { Contacto } from "./Contacto";
-import { JanelaEditar, JanelaEscala, JanelaSituacao, type AEditar } from "./JanelasGuia";
+import { JanelaEditar, JanelaEscala, JanelaPlantas, JanelaSituacao, type AEditar } from "./JanelasGuia";
 import { ESCALA, aQuemLigar, descreverFaixa, estadoDoEspaco, faixaDeAgora, guiaDePartida, guiaVazio, horaCurta, instante, momentoDoDia, temGuia, type Guia, type Instante, type SeccaoGuia, type SituacaoGuia } from "./regrasGuia";
 
 type Parte = "agora" | "dia" | "espacos" | "contactos";
@@ -24,9 +26,9 @@ function useInstante(): Instante {
   return t;
 }
 
-export function GuiaDoPosto({ edificioId, ativos, podeEditar, aoVerAtivo }: { edificioId: string; ativos: readonly Ativo[]; podeEditar: boolean; aoVerAtivo: (id: string) => void }) {
+export function GuiaDoPosto({ edificioId, ativos, podeEditar, aoVerAtivo }: { edificioId: string; ativos: readonly Ativo[]; podeEditar: boolean; /** Sem ele, os avisos dos equipamentos não se abrem. */ aoVerAtivo?: (id: string) => void }) {
   const q = useGuiaDoPosto(edificioId), gravar = useGravarGuia(), t = useInstante();
-  const [parte, setParte] = useState<Parte>("agora"), [tudo, setTudo] = useState(false), [mudar, setMudar] = useState(false), [ver, setVer] = useState<string | null>(null), [editar, setEditar] = useState<AEditar | null>(null), [escala, setEscala] = useState(false);
+  const [parte, setParte] = useState<Parte>("agora"), [tudo, setTudo] = useState(false), [mudar, setMudar] = useState(false), [ver, setVer] = useState<string | null>(null), [editar, setEditar] = useState<AEditar | null>(null), [escala, setEscala] = useState(false), [plantas, setPlantas] = useState(false);
   const guia = useMemo(() => q.data?.guia ?? guiaVazio(), [q.data]);
   if (q.isLoading) return <Carregando />;
   if (q.error) return <ErroLeitura erro={q.error} />;
@@ -44,6 +46,7 @@ export function GuiaDoPosto({ edificioId, ativos, podeEditar, aoVerAtivo }: { ed
 
   return (
     <div className="space-y-6">
+      {podeEditar ? <FotosPorCarregar edificioId={edificioId} guia={guia} ativos={ativos} /> : null}
       <Pastilhas rotulo="Partes do guia" valor={parte} opcoes={PARTES} aoMudar={setParte} />
       {parte === "agora" ? (
         <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]">
@@ -54,7 +57,7 @@ export function GuiaDoPosto({ edificioId, ativos, podeEditar, aoVerAtivo }: { ed
           {porResolver.length ? (
             <Seccao titulo="Por resolver">
               <ul className={cn(CARTAO, "p-2")}>{(tudo ? porResolver : porResolver.slice(0, A_VISTA)).map((a) => (
-                <li key={a.id}><button type="button" onClick={() => aoVerAtivo(a.id)} className="bms-mola flex min-h-14 w-full items-center gap-3 rounded-2xl px-3 py-2 text-left hover:bg-muted/60">
+                <li key={a.id}><button type="button" disabled={!aoVerAtivo} onClick={() => aoVerAtivo?.(a.id)} className="bms-mola flex min-h-14 w-full items-center gap-3 rounded-2xl px-3 py-2 text-left hover:bg-muted/60">
                   <span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-full", TOM.alerta)}><CircleAlert className="h-5 w-5" aria-hidden="true" /></span>
                   <span className="min-w-0 flex-1"><span className="block break-words font-semibold">{a.nome}</span><span className="block text-sm text-muted-foreground">{a.estado === "reparacao" ? "Em reparação" : a.estado === "avaria" ? "Com avaria" : "Fora de serviço"}</span></span>
                   <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -85,6 +88,9 @@ export function GuiaDoPosto({ edificioId, ativos, podeEditar, aoVerAtivo }: { ed
           {tarefas.length || mudar ? <Seccao titulo="Como se faz" juntar={mudar ? () => setEditar({ seccao: "situacoes", id: null, tipo: "tarefa" }) : undefined}><Situacoes l={tarefas} abrir={abrir} /></Seccao> : null}
         </div>
       ) : null}
+      {parte === "espacos" && (guia.plantas.length || mudar) ? (
+        <Seccao titulo="Plantas e pontos-chave" juntar={mudar ? () => setPlantas(true) : undefined}><Miniaturas grandes fotos={guia.plantas} /></Seccao>
+      ) : null}
       {parte === "espacos" ? (guia.espacos.length || mudar ? (
           <Seccao titulo="Os espaços" juntar={juntar("espacos")}>
             <ul className="grid items-start gap-3 md:grid-cols-2 xl:grid-cols-3">{guia.espacos.map((e, i) => {
@@ -101,7 +107,7 @@ export function GuiaDoPosto({ edificioId, ativos, podeEditar, aoVerAtivo }: { ed
               );
             })}</ul>
           </Seccao>
-        ) : <Vazio titulo="Ainda não há espaços" texto="Junte os horários e as regras em «Mudar o guia»." />) : null}
+        ) : guia.plantas.length ? null : <Vazio titulo="Ainda não há espaços" texto="Junte os horários e as regras em «Mudar o guia»." />) : null}
       {parte === "contactos" ? (guia.contactos.length || mudar ? (
         <Seccao titulo="Contactos" juntar={juntar("contactos")}>
           <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{guia.contactos.map((c, i) => <li key={c.id} style={ordem(i)} className={cn(CARTAO, "bms-entra p-3")}><Contacto c={c} lado={lapis("contactos", c.id, c.nome)} /></li>)}</ul>
@@ -114,7 +120,8 @@ export function GuiaDoPosto({ edificioId, ativos, podeEditar, aoVerAtivo }: { ed
       </div>
 
       {situacao ? <JanelaSituacao s={situacao} guia={guia} t={t} fechar={() => setVer(null)} aoMudar={mudar ? () => setEditar({ seccao: "situacoes", id: situacao.id }) : undefined} /> : null}
-      {editar ? <JanelaEditar key={`${editar.seccao}${editar.id}`} pedido={editar} guia={guia} gravar={guardar} fechar={() => setEditar(null)} voltar={situacao ? () => setEditar(null) : undefined} /> : null}
+      {editar ? <JanelaEditar key={`${editar.seccao}${editar.id}`} pedido={editar} guia={guia} edificioId={edificioId} gravar={guardar} fechar={() => setEditar(null)} voltar={situacao ? () => setEditar(null) : undefined} /> : null}
+      {plantas ? <JanelaPlantas guia={guia} edificioId={edificioId} gravar={guardar} fechar={() => setPlantas(false)} /> : null}
       {escala ? <JanelaEscala guia={guia} gravar={guardar} fechar={() => setEscala(false)} /> : null}
     </div>
   );
