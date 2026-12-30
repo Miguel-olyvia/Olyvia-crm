@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 import { AcoesVenda, abrirSeguinte, type Aberto } from "./percurso/AcoesVenda";
 import { ICONE_SEGUINTE, TOM_PASSO } from "./percurso/iconesVenda";
 import { NumerosPipeline } from "./percurso/NumerosPipeline";
+import { PorFechar } from "./percurso/porFechar/PorFechar";
 import { horaDeVoltar, procurarNegocios } from "./percurso/regrasHistorico";
 import { esperaChamada, primeiroQuemEspera } from "./percurso/regrasEntradas";
 import { resumoDoNegocio } from "./percurso/regrasLevantamento";
@@ -37,7 +38,7 @@ export function Pipeline() {
   const [aberto, setAberto] = useState<Aberto | null>(null);
   const [passoMovel, setPassoMovel] = useState<PassoVenda>(() => PASSOS_VENDA.find((p) => p.id === params.get("passo"))?.id ?? "ligar");
   const [verPerdidos, setVerPerdidos] = useState(false), [texto, setTexto] = useState("");
-  const { quando, festejar } = useFesta();
+  const { quando, festejar } = useFesta(), fechar = podeEditar && params.get("ver") === "por-fechar";
   // sem as duas vias na base, o passo do levantamento não tem o que mostrar
   const passos = vias.lidas && !vias.tem ? PASSOS_A_MAO : PASSOS_VENDA;
 
@@ -109,7 +110,8 @@ export function Pipeline() {
       {podeEditar && vendas.semSql ? (
         <p role="status" className={cn("rounded-3xl px-5 py-4 text-[15px] font-semibold", TOM.aviso)}>As chamadas, as propostas no portal e os pagamentos ainda não estão ligados: falta correr o SQL do percurso na base. Até lá, os botões abrem a ficha do negócio.</p>
       ) : v.erroParcial || porJuntar.error || tarefas.error ? <ErroLeitura erro={v.erroParcial ?? porJuntar.error ?? tarefas.error} /> : null}
-      {isLoading ? <Carregando /> : error ? <ErroLeitura erro={error} /> : (negocios ?? []).length === 0 ? (
+      {podeEditar ? <Pastilhas rotulo="O que ver" valor={fechar ? "por-fechar" : "curso"} aoMudar={(x) => setParams((p) => { const y = new URLSearchParams(p); if (x === "curso") y.delete("ver"); else y.set("ver", x); return y; })} opcoes={[{ id: "curso", nome: "Em curso" }, { id: "por-fechar", nome: "Propostas por fechar" }]} /> : null}
+      {fechar ? <PorFechar podeEditar={podeEditar} abrirNegocio={(id) => setParams((p) => { const y = new URLSearchParams(p); y.set("negocio", id); return y; })} /> : isLoading ? <Carregando /> : error ? <ErroLeitura erro={error} /> : (negocios ?? []).length === 0 ? (
         <Vazio
           titulo="Ainda não há leads"
           texto="Basta um nome e um contacto. O resto junta-se pelo caminho."

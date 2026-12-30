@@ -18,6 +18,7 @@ import { ConfirmarRefazer } from "./ConfirmarRefazer";
 import { DialogoContrato } from "./DialogoContrato";
 import { DialogoRotina } from "./DialogoRotina";
 import { EscolherTecnico } from "./EscolherTecnico";
+import { AvencaDoContrato } from "./MudarAvenca";
 import { PlanoDeServico } from "./PlanoDeServico";
 import { avaliarFixos, tecnicoComum } from "./tecnicoRotina";
 import { textoConfirmarAtribuidas, descreverAvenca, descreverFrequencia, especialidadeUtil, descreverPeriodo, hoje } from "./regrasContratos";
@@ -81,7 +82,7 @@ function CartaoContrato({ contrato: c, edificiosQ, podeEditar, editar }: { contr
             {rotinas.isLoading ? "A contar as rotinas…" : `${ativas} ${ativas === 1 ? "rotina ativa" : "rotinas ativas"}`}
           </p>
           {c.notas ? <p className="whitespace-pre-line text-sm text-muted-foreground">{c.notas}</p> : null}
-          {podeEditar ? <Renovar contrato={c} /> : null}
+          {podeEditar ? <><AvencaDoContrato contrato={c} /><Renovar contrato={c} /></> : null}
         </div>
         {podeEditar ? (
           <Button type="button" variant="outline" size="icon" className="h-11 w-11 shrink-0" onClick={editar} aria-label={`Editar o contrato ${c.titulo}`}>

@@ -1,14 +1,18 @@
 // A ficha de um negócio e a janela de quem fechou por fora (saíram do Pipeline a 23/12/2026, para o «Hoje» as abrir também).
-import { useRef, useState } from "react";
-import { Phone, RotateCcw } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { Building2, Phone, RotateCcw } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { NativeSelect } from "@/components/ui/native-select";
 import { useClientes, useGravarCliente, useGravarNegocio } from "@/hooks/bms/useBms";
 import { useTemCobrancas } from "@/hooks/bms/useCobrancasBms";
+import { useGravarTrouxe, useTrouxe } from "@/hooks/bms/useTrouxeBms";
 import type { SituacaoVenda } from "@/hooks/bms/usePercursoBms";
 import { CANAIS, NOME_FASE, SERVICOS, euros, numeroInvalido, numeroOuNulo, ouNulo, type Canal, type Cliente, type FaseNegocio, type Negocio, type Servico, type TipoEdificio } from "@/lib/bms/tipos";
 import { cn } from "@/lib/utils";
+import { EscolherQuem } from "../premios/EscolherQuem";
+import { presoPorque } from "../premios/regrasTrouxe";
 import { Predio } from "../Predio";
 import { JanelaForm } from "../contratos/JanelaForm";
 import { ASPETO_SERVICO, BotaoLigeiro, BotaoSecundario, Campo, EscolhaCartoes, Etiqueta, MaisDetalhes, Pastilhas, TOM } from "../pecas";
@@ -25,6 +29,11 @@ const OPCOES_SERVICO = SERVICOS.map((s) => ({ id: s.id, nome: s.nome, ...ASPETO_
 export function JanelaNegocio({ negocio, venda, podeEditar, fechar, voltar, comVias, passoAtual }: { comVias: boolean; passoAtual?: string; negocio: Negocio | null; venda?: SituacaoVenda; podeEditar: boolean; fechar: () => void; voltar?: () => void }) {
   const gravar = useGravarNegocio();
   const { data: clientes } = useClientes();
+  // quem trouxe o cliente: só aparece quando a base já o sabe guardar
+  const trouxe = useTrouxe(podeEditar), gravarTrouxe = useGravarTrouxe(), escrita = negocio ? trouxe.data?.escritas.find((e) => e.negocio_id === negocio.id) : undefined;
+  const [quemNovo, setQuem] = useState<string | null | undefined>(undefined), quem = quemNovo === undefined ? escrita?.quem_id ?? null : quemNovo;
+  /** Se a lead ficou gravada mas quem a trouxe não, a segunda tentativa não cria outra. */
+  const criada = useRef<string | null>(null);
   const [f, setF] = useState({
     titulo: negocio?.titulo ?? "",
     contacto_nome: negocio?.contacto_nome ?? "",
@@ -38,6 +47,9 @@ export function JanelaNegocio({ negocio, venda, podeEditar, fechar, voltar, comV
     canal: negocio?.canal ?? ("" as Canal | ""),
     tipo_edificio: negocio?.tipo_edificio ?? (null as TipoEdificio | null),
   });
+  // uma lead nova pode ser de quem já é cliente: um serviço a mais
+  const [jaCliente, setJaCliente] = useState(false), listaClientes = useMemo(() => (clientes ?? []).map((c) => ({ id: c.id, nome: c.nome, empresa: c.contacto_nome ?? "" })), [clientes]);
+  const escolherCliente = (id: string | null) => { const c = clientes?.find((x) => x.id === id); setF((x) => ({ ...x, cliente_id: id ?? "", ...(c ? { titulo: x.titulo || c.nome, contacto_nome: x.contacto_nome || (c.contacto_nome ?? ""), contacto_telefone: x.contacto_telefone || (c.contacto_telefone ?? ""), contacto_email: x.contacto_email || (c.contacto_email ?? "") } : {}) })); };
   const [detalhes, setDetalhes] = useState(false), [perder, setPerder] = useState(false);
   /** A base já guarda o motivo dos perdidos e o histórico. */
   const guarda = useTemCobrancas();
@@ -49,13 +61,13 @@ export function JanelaNegocio({ negocio, venda, podeEditar, fechar, voltar, comV
   const presa = venda?.proposta === "enviada" || venda?.proposta === "ajuste" || venda?.proposta === "aceite";
 
   /** O que impede de gravar; vê-se antes de perguntar porque se perdeu. */
-  const problema = () => (!f.titulo.trim() ? "Escreve o nome do negócio." : numeroInvalido(f.valor_mensal) ? "O valor por mês leva só números." : null);
+  const problema = () => (!negocio && jaCliente && !f.cliente_id ? "Escolhe o cliente." : !f.titulo.trim() ? "Escreve o nome do negócio." : numeroInvalido(f.valor_mensal) ? "O valor por mês leva só números." : null);
   async function submeter(fase: FaseNegocio = f.fase, mais: Partial<Negocio> = {}) {
     const p = problema();
     setErro(p);
     if (p) return;
     await gravar.mutateAsync({
-      id: negocio?.id,
+      id: negocio?.id ?? criada.current ?? undefined,
       dados: {
         titulo: f.titulo.trim(),
         contacto_nome: ouNulo(f.contacto_nome),
@@ -69,7 +81,11 @@ export function JanelaNegocio({ negocio, venda, podeEditar, fechar, voltar, comV
         ...(comVias ? { canal: f.canal || null, tipo_edificio: f.tipo_edificio } : {}),
         ...mais,
       },
-    }).then(fechar).catch(() => undefined);
+    }).then(async (n) => {
+      if (!negocio) criada.current = n.id;
+      if (quem !== (escrita?.quem_id ?? null)) await gravarTrouxe.mutateAsync({ negocio: n.id, quem });
+      fechar();
+    }).catch(() => undefined);
   }
 
   if (perder && negocio) return <JanelaPerdido negocio={negocio} aGravar={gravar.isPending} fechar={fechar} voltar={() => setPerder(false)} perder={(perdido_motivo, proximo_contacto) => void submeter("perdido", { perdido_motivo, proximo_contacto })} />;
@@ -79,7 +95,7 @@ export function JanelaNegocio({ negocio, venda, podeEditar, fechar, voltar, comV
       etiqueta={negocio ? passoAtual ?? NOME_FASE[negocio.fase] : undefined}
       descricao={negocio ? undefined : "Um nome e um contacto chegam para começar."}
       figura={<Predio semente={negocio?.id ?? "novo"} humor="feliz" className="h-14" />}
-      erro={erro} aGravar={gravar.isPending} soLeitura={!podeEditar} fechar={fechar} voltar={voltar} aoSubmeter={() => submeter()}
+      erro={erro} aGravar={gravar.isPending || gravarTrouxe.isPending} soLeitura={!podeEditar} fechar={fechar} voltar={voltar} aoSubmeter={() => submeter()}
       gravarRotulo={negocio ? "Gravar" : "Juntar ao Pipeline"}
       acaoExtra={negocio && podeEditar && venda?.proposta !== "aceite" ? (
         negocio.fase === "perdido"
@@ -98,8 +114,17 @@ export function JanelaNegocio({ negocio, venda, podeEditar, fechar, voltar, comV
         </div>
       ) : null}
       {negocio ? <PedidosDaPessoa negocioId={negocio.id} entradas={negocio.entradas} /> : null}
+      {!negocio ? (
+        <div className="space-y-3">
+          <Pastilhas rotulo="De quem é" valor={jaCliente ? "sim" : "nao"} aoMudar={(v) => { setJaCliente(v === "sim"); if (v === "nao") escolherCliente(null); }} opcoes={[{ id: "nao", nome: "Cliente novo" }, { id: "sim", nome: "Já é cliente" }]} className="w-full" />
+          {jaCliente ? <>
+            <EscolherQuem obrigatorio rotulo="Cliente" procurar="Nome do cliente" nada="Nenhum cliente com esse nome." Icone={Building2} pessoas={listaClientes} valor={f.cliente_id || null} aoMudar={escolherCliente} />
+            {f.cliente_id ? <p className="pl-1 text-sm text-muted-foreground">É só um aumento da avença? <Link to={`/bmg/clientes/${f.cliente_id}?sep=contratos`} className="inline-flex min-h-11 items-center font-bold text-primary hover:underline">Marca-se no contrato</Link></p> : null}
+          </> : null}
+        </div>
+      ) : null}
       <Campo id="n-titulo" rotulo="Nome">
-        <Input id="n-titulo" value={f.titulo} onChange={(e) => mudar("titulo", e.target.value)} placeholder="Ex.: Escritórios Avenida 24" className="h-11" autoFocus={!negocio} />
+        <Input id="n-titulo" value={f.titulo} onChange={(e) => mudar("titulo", e.target.value)} placeholder="Ex.: Escritórios Avenida 24" className="h-11" autoFocus={!negocio && !jaCliente} />
       </Campo>
       <div className="grid gap-4 sm:grid-cols-2">
         <Campo id="n-cnome" rotulo="Contacto">
@@ -117,6 +142,8 @@ export function JanelaNegocio({ negocio, venda, podeEditar, fechar, voltar, comV
         <Etiqueta className="pl-1 text-sm text-foreground">De onde veio</Etiqueta>
         <div role="group" aria-label="De onde veio" className="flex flex-wrap gap-2">{CANAIS.map((c) => <button key={c.id} type="button" aria-pressed={f.canal === c.id} onClick={() => mudar("canal", f.canal === c.id ? "" : c.id)} className={cn("bms-mola min-h-11 rounded-full px-4 text-sm font-bold", f.canal === c.id ? "bg-primary text-primary-foreground" : "bg-[hsl(var(--cartao-dentro))] text-muted-foreground hover:text-foreground")}>{c.nome}</button>)}</div>
       </div> : null}
+      {trouxe.data ? <EscolherQuem rotulo={f.cliente_id && !negocio ? "Quem trouxe este serviço" : "Quem trouxe"} ajuda={escrita?.por_confirmar && quem === escrita.quem_id ? "À espera de quem gere os prémios." : "O colega que ganha o prémio, se houver um."} pessoas={trouxe.data.pessoas} valor={quem} nomeGravado={escrita?.quem} aoMudar={setQuem} preso={presoPorque(escrita, trouxe.data.gere)} /> : null}
+      {trouxe.error ? <p role="alert" className="text-sm text-muted-foreground">Não foi possível ver quem trouxe este cliente.</p> : null}
       {unico != null ? <p className={cn("rounded-3xl px-5 py-4 text-[15px]", TOM.pessego)}><span className="font-bold">{euros(Number(unico))}</span> uma só vez, sem IVA</p> : negocio && !presa ? (
         <Campo id="n-valor" rotulo="Valor por mês (€)">
           <Input id="n-valor" inputMode="decimal" value={f.valor_mensal} onChange={(e) => mudar("valor_mensal", e.target.value)} className="h-11" />
@@ -141,7 +168,7 @@ export function JanelaNegocio({ negocio, venda, podeEditar, fechar, voltar, comV
         <Campo id="n-cemail" rotulo="Email">
           <Input id="n-cemail" type="email" value={f.contacto_email} onChange={(e) => mudar("contacto_email", e.target.value)} className="h-11" />
         </Campo>
-        {presa ? null : <Campo id="n-cliente" rotulo="Já é cliente?">
+        {presa || !negocio ? null : <Campo id="n-cliente" rotulo="Já é cliente?">
           <NativeSelect id="n-cliente" value={f.cliente_id} onValueChange={(v) => mudar("cliente_id", v)} options={[{ value: "", label: "Ainda não" }, ...(clientes ?? []).map((c) => ({ value: c.id, label: c.nome }))]} className="h-11" />
         </Campo>}
         <Campo id="n-notas" rotulo="Notas">

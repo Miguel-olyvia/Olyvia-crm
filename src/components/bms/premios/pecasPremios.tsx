@@ -4,7 +4,7 @@ import { Building2, Check, Clock, Euro, UserRound, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CARTAO, Chip, ChipServico, TOM, ordem } from "../pecas";
 import { diaLisboa, diaPorExtenso } from "../tarefas/regrasTarefas";
-import { dinheiro, nomeLinha, passoDoCliente, percentagem, situacao, textoLinha, type EstadoLinha, type Indicacao, type LinhaPremio } from "./regrasPremios";
+import { NOME_QUE, dinheiro, nomeLinha, passoDoCliente, percentagem, situacao, textoLinha, type EstadoLinha, type Indicacao, type LinhaPremio } from "./regrasPremios";
 
 const parado = (): boolean => typeof window === "undefined" || typeof requestAnimationFrame === "undefined" || !window.matchMedia || window.matchMedia("(prefers-reduced-motion: reduce)").matches || document.hidden;
 /** O valor sobe até ao certo em menos de um segundo. O leitor de ecrã recebe logo o valor final. */
@@ -75,7 +75,7 @@ export function CabecaIndicacao({ i }: { i: Indicacao }) {
       <div className="min-w-0 flex-1">
         <h3 className="break-words text-lg font-semibold leading-tight">{i.empresa ?? i.nome}</h3>
         <p className="text-sm text-muted-foreground">{i.empresa ? `${i.nome} · ` : ""}{diaPorExtenso(diaLisboa(i.criada_em))}</p>
-        <p className="mt-1.5 flex flex-wrap gap-1.5"><Chip tom={s.tom}>{s.texto}</Chip>{i.servicos.map((x) => <ChipServico key={x} servico={x} />)}</p>
+        <p className="mt-1.5 flex flex-wrap gap-1.5"><Chip tom={s.tom}>{s.texto}</Chip>{i.que && i.que !== "novo" ? <Chip>{NOME_QUE[i.que]}</Chip> : null}{i.servicos.map((x) => <ChipServico key={x} servico={x} />)}</p>
       </div>
     </div>
   );
@@ -86,7 +86,7 @@ export function CartaoIndicacao({ i, ordem: n }: { i: Indicacao; ordem: number }
   return (
     <li style={ordem(Math.min(n, 10))} className={cn(CARTAO, "bms-entra space-y-4 p-5")}>
       <CabecaIndicacao i={i} />
-      {i.tipo === "cliente" ? <Caminho i={i} /> : null}
+      {i.tipo === "cliente" && i.que !== "aumento" ? <Caminho i={i} /> : null}
       {i.recusada && i.motivo ? <p className="text-[15px]"><b>Porquê:</b> {i.motivo}</p> : null}
       {i.linhas.length ? <LinhasPremio linhas={i.linhas} /> : i.tipo === "cliente" && !i.recusada && i.fase !== "perdido" ? <p className="text-[15px] text-muted-foreground">{regra}</p> : null}
     </li>

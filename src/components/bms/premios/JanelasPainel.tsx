@@ -13,7 +13,7 @@ import { hoje } from "../contratos/regrasContratos";
 import { JanelaForm } from "../contratos/JanelaForm";
 import { BotaoLigeiro, BotaoPrincipal, BotaoSecundario, Campo, Carregando, ErroLeitura } from "../pecas";
 import { telefoneLimpo } from "../percurso/regrasPercurso";
-import { normalizar } from "../tarefas/regrasTarefas";
+import { diaPorExtenso, normalizar } from "../tarefas/regrasTarefas";
 import { LinhasPremio } from "./pecasPremios";
 import { dinheiro, formDasRegras, oQueFalta, premioDoCliente, regrasDoForm, situacao, type IndicacaoGerida, type PorPagar, type RegrasPremios } from "./regrasPremios";
 
@@ -70,7 +70,7 @@ function EscolherAlvo({ i, ligar }: { i: IndicacaoGerida; ligar: (id: string) =>
 
 export function JanelaTratar({ i, fechar }: { i: IndicacaoGerida; fechar: () => void }) {
   const id = useId(), tratar = useTratarIndicacao(), anular = useAnularPremio(), [recusar, setRecusar] = useState(false), [motivo, setMotivo] = useState(""), [tentou, setTentou] = useState(false);
-  const pessoa = i.tipo === "pessoa", falta = oQueFalta(i), tel = telefoneLimpo(i.telefone), ligada = pessoa ? i.pessoa_id : i.negocio_id, comum = { etiqueta: `Indicado por ${i.quem} · ${i.quem_empresa}`, titulo: i.empresa ?? i.nome, fechar, aGravar: tratar.isPending || anular.isPending };
+  const pessoa = i.tipo === "pessoa", falta = oQueFalta(i), tel = telefoneLimpo(i.telefone), ligada = pessoa ? i.pessoa_id : i.negocio_id ?? i.aumento?.cliente_id ?? null, comum = { etiqueta: `Indicado por ${i.quem} · ${i.quem_empresa}`, titulo: i.empresa ?? i.nome, fechar, aGravar: tratar.isPending || anular.isPending };
   const fazer = (acao: AcaoIndicacao, alvo?: string, m?: string) => tratar.mutateAsync({ id: i.id, acao, alvo, motivo: m }).then(() => true, () => false);
   if (recusar) return (
     <JanelaForm {...comum} descricao="A indicação deixa de contar. O colega vê o motivo." voltar={() => setRecusar(false)} gravarRotulo="Recusar" erro={tentou && motivo.trim().length < 3 ? "Diz porquê." : null}
@@ -97,9 +97,9 @@ export function JanelaTratar({ i, fechar }: { i: IndicacaoGerida; fechar: () => 
         </section>
       ) : null}
       {ligada ? (
-        <p className="flex flex-wrap items-center gap-2 text-[15px]">Ligada a <b className="break-words">{pessoa ? i.pessoa_nome : i.negocio}</b>
-          <BotaoSecundario asChild><Link to={pessoa ? `/rh-exemplo/pessoas/${ligada}` : "/bmg/pipeline"}>{pessoa ? "Abrir a ficha" : "Abrir o Pipeline"}</Link></BotaoSecundario>
-          {i.linhas.some((l) => l.estado === "pago") ? null : <BotaoLigeiro type="button" onClick={() => void fazer("desligar")}>Não é esta</BotaoLigeiro>}
+        <p className="flex flex-wrap items-center gap-2 text-[15px]">{i.aumento ? <>De <b>{dinheiro(Number(i.aumento.antes))}</b> para <b>{dinheiro(Number(i.aumento.depois))}</b>, a partir de {diaPorExtenso(i.aumento.desde)}</> : <>Ligada a <b className="break-words">{pessoa ? i.pessoa_nome : i.negocio}</b></>}
+          <BotaoSecundario asChild><Link to={pessoa ? `/rh-exemplo/pessoas/${ligada}` : i.aumento ? `/bmg/clientes/${ligada}?sep=contratos` : `/bmg/pipeline?negocio=${ligada}`}>{pessoa ? "Abrir a ficha" : i.aumento ? "Abrir o contrato" : "Abrir o negócio"}</Link></BotaoSecundario>
+          {i.pela_equipa || i.linhas.some((l) => l.estado === "pago") ? null : <BotaoLigeiro type="button" onClick={() => void fazer("desligar")}>Não é esta</BotaoLigeiro>}
         </p>
       ) : null}
       {i.linhas.length ? <LinhasPremio linhas={i.linhas} acao={(l) => (l.estado === "pago" ? <BotaoLigeiro type="button" className="-ml-4 text-sm" onClick={() => anular.mutate({ indicacao: i.id, marco: l.marco, numero: l.numero })}>Afinal não paguei</BotaoLigeiro> : null)} /> : !pessoa && ligada && !i.recusada ? <p className="text-[15px] text-muted-foreground">{i.pct == null ? "Falta definir a percentagem nas regras." : "O valor aparece quando o negócio tiver mensalidade."}</p> : null}

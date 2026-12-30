@@ -5,14 +5,19 @@ import { diaPorExtenso } from "../tarefas/regrasTarefas";
 
 export type Marco = "entrada" | "6m" | "12m" | "cliente";
 export type EstadoLinha = "previsto" | "ganho" | "pago" | "perdido";
+/** novo: um cliente novo · servico: mais um serviço a quem já é cliente · renovacao e aumento: conta só o que se paga a mais. */
+export type QueTrouxe = "novo" | "servico" | "renovacao" | "aumento";
+export const NOME_QUE: Record<Exclude<QueTrouxe, "novo">, string> = { servico: "Serviço novo", renovacao: "Renovação", aumento: "Aumento de avença" };
 export interface LinhaPremio { marco: Marco; numero: number; quando: string | null; valor: number; estado: EstadoLinha; pago_em: string | null }
 export interface Indicacao {
   id: string; tipo: "pessoa" | "cliente"; nome: string; empresa: string | null; servicos: Servico[]; criada_em: string; por_confirmar: boolean; recusada: boolean; motivo: string | null;
   pct: number | null; meses: number | null; entrou: boolean; saiu: boolean; assinou: boolean; fase: FaseNegocio | null; linhas: LinhaPremio[];
+  /** O que trouxe, num cliente (falta sem a migração 20270189000000). */ que?: QueTrouxe | null;
 }
 export interface IndicacaoGerida extends Indicacao {
   quem_id: string; quem: string; quem_empresa: string; telefone: string | null; email: string | null; nota: string | null; pista: string | null;
   pessoa_id: string | null; pessoa_nome: string | null; negocio_id: string | null; negocio: string | null;
+  /** Escreveu-se na lead ou no contrato, em vez de ser o colega a indicar. */ pela_equipa?: boolean; aumento?: { cliente_id: string; antes: number; depois: number; desde: string } | null;
   fichas: { id: string; nome: string; empresa: string }[] | null; negocios: { id: string; nome: string; fase: FaseNegocio }[] | null;
 }
 export interface RegrasPremios { ativo: boolean; pessoa_entrada: number; pessoa_6m: number; pessoa_12m: number; cliente_pct: number | null; cliente_meses: number }
@@ -61,6 +66,7 @@ export function situacao(i: Indicacao): { texto: string; tom: "neutro" | "azul" 
     if (i.assinou) return { texto: "Já é colega", tom: "ok" };
     return i.entrou ? { texto: "Falta assinar o contrato", tom: "azul" } : { texto: "Entregue aos recursos humanos", tom: "azul" };
   }
+  if (i.que === "aumento") return i.fase === "em_servico" ? { texto: "Já vale", tom: "ok" } : { texto: "Marcado", tom: "azul" };
   if (!i.fase) return { texto: "À espera do comercial", tom: "azul" };
   if (i.fase === "perdido") return { texto: "Não avançou", tom: "neutro" };
   return i.fase === "em_servico" ? { texto: "Em serviço", tom: "ok" } : { texto: NOME_FASE[i.fase], tom: "azul" };
@@ -84,7 +90,7 @@ export function oQueFalta(i: IndicacaoGerida): string | null {
   if (i.recusada) return null;
   if (i.por_confirmar) return i.pista ?? "Está por confirmar.";
   if (i.tipo === "pessoa" && !i.pessoa_id) return i.fichas?.length ? "Já há uma ficha que parece ser desta pessoa." : "Fala com esta pessoa. Quando entrar, liga aqui a ficha dela.";
-  if (i.tipo === "cliente" && !i.negocio_id) return i.negocios?.length ? "Já há um negócio que parece ser este." : "Ainda não está no Pipeline.";
+  if (i.tipo === "cliente" && !i.negocio_id && !i.aumento) return i.negocios?.length ? "Já há um negócio que parece ser este." : "Ainda não está no Pipeline.";
   return null;
 }
 /** Pede uma decisão já; as pessoas que ainda não entraram só esperam. */

@@ -95,6 +95,8 @@ export function JanelaLigar({ negocio: n, dito, fechar, voltar, querProposta, co
         <Campo id="lg-tel" rotulo="Telefone"><Input id="lg-tel" type="tel" value={telefone} onChange={(e) => setTelefone(e.target.value)} placeholder="912 345 678" className="h-12" /></Campo>
       ) : null}
       <PedidosDaPessoa negocioId={n.id} entradas={n.entradas} />
+      {/* de que proposta se está a falar, quando a lead nasceu de uma antiga */}
+      {n.notas?.includes("Retomado da proposta") ? <p className={cn("rounded-3xl px-5 py-3 text-sm font-semibold [overflow-wrap:anywhere]", TOM.azul)}>{n.notas.split("\n").find((l) => l.startsWith("Retomado da proposta"))}</p> : null}
       <div className="space-y-2">
         <Etiqueta className="pl-1 text-sm text-foreground">Como correu?</Etiqueta>
         <div role="group" aria-label="Como correu?" className="grid grid-cols-2 gap-2">
