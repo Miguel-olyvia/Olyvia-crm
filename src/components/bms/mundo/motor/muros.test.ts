@@ -96,3 +96,11 @@ describe("a rede de paredes", () => {
     expect(r.tortos).toHaveLength(1);
   });
 });
+
+describe("uma zona ao ar livre", () => {
+  it("não levanta paredes, e a sala ao lado fica com as suas quatro", () => {
+    const so = redeDoPiso(piso({ salas: [sala("jardim", 0, 0, 10, 8, { aberta: true })] })); expect(so.muros).toHaveLength(0);
+    const com = redeDoPiso(piso({ salas: [sala("casa", 0, 0, 4, 3), sala("jardim", 4, 0, 10, 8, { aberta: true })] })), sem = redeDoPiso(piso({ salas: [sala("casa", 0, 0, 4, 3)] }));
+    expect(com.muros).toHaveLength(4); expect(area(com.muros)).toBeCloseTo(area(sem.muros), 6);
+  });
+});

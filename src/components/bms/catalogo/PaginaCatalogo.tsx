@@ -2,7 +2,7 @@
 // equipamentos, consumíveis, técnicos e fornecedores se faz. Tudo sai do que já existe na plataforma; aqui só se acertam os preços da casa.
 import { useMemo, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ArrowRight, Boxes, Building2, ConciergeBell, Package, SlidersHorizontal, Truck, Users, type LucideIcon } from "lucide-react";
+import { ArrowRight, Boxes, Building2, ChevronDown, ConciergeBell, Package, SlidersHorizontal, Truck, Users, type LucideIcon } from "lucide-react";
 import { useClientes, useEdificios, useEscopoBms, useNegocios, useSubempresas } from "@/hooks/bms/useBms";
 import { useAtivosDoCatalogo } from "@/hooks/bms/useCatalogoBms";
 import { useFornecedores } from "@/hooks/bms/useFornecedoresBms";
@@ -24,6 +24,7 @@ import type { Precos } from "../percurso/orcamento/contas";
 import { JanelaParametros } from "../percurso/orcamento/JanelaParametros";
 import { FiguraCategoria, Procurar } from "../produtos/pecasProdutos";
 import { JanelaPrecos } from "./JanelaPrecos";
+import { O_QUE_INCLUI } from "./oQueInclui";
 import { PERGUNTA_DA_LEAD, TIPO_DO_SERVICO, fornecedoresDoServico, gruposDeAtivos, gruposDeConsumiveis, leadsDoServico, pessoasDoCatalogo, precosDoCatalogo, tabelaDePrecos, type GrupoAtivos, type GrupoConsumiveis, type PessoaCatalogo } from "./regrasCatalogo";
 
 type Ver = "servicos" | "equipamentos" | "consumiveis" | "tecnicos" | "ligacoes";
@@ -117,6 +118,12 @@ function CartaoServico({ s, empresa, precos, leads, contas, atalhos }: { s: Serv
         <h3 className="text-sm font-semibold text-muted-foreground">{p.titulo} que se preenchem na lead</h3>
         <ul className="flex flex-wrap gap-1.5">{p.itens.map((x) => <li key={x}><Chip>{x}</Chip></li>)}</ul>
       </section>
+      {O_QUE_INCLUI[s].length ? (
+        <details className="group rounded-2xl bg-[hsl(var(--cartao-dentro))]">
+          <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 rounded-2xl px-4 py-3 text-[15px] font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary [&::-webkit-details-marker]:hidden"><span className="min-w-0 flex-1">O que se faz</span><span className="text-sm font-semibold text-muted-foreground">{conta(O_QUE_INCLUI[s].length, "tarefa", "tarefas")}</span><ChevronDown className="h-5 w-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" /></summary>
+          <ul className="space-y-2 px-4 pb-4 text-[15px]">{O_QUE_INCLUI[s].map((x) => <li key={x.nome} className="flex flex-wrap items-baseline justify-between gap-x-3"><span className="min-w-0 break-words font-semibold">{x.nome}</span><span className="text-sm text-muted-foreground">{x.quando}</span></li>)}</ul>
+        </details>
+      ) : null}
       {precos ? (
         <section aria-label={`Preços de ${NOME[s].toLowerCase()}`} className="space-y-2">
           <h3 className="text-sm font-semibold text-muted-foreground">Preço por mês, sem IVA</h3>

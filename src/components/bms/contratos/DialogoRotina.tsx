@@ -12,6 +12,7 @@ import { SERVICOS, TIPO_NEGOCIO_DO_SERVICO, type Edificio, type Servico } from "
 import { DIAS_SEMANA, FREQUENCIAS, type Frequencia, type Rotina } from "@/lib/bms/tiposOperacao";
 import { cn } from "@/lib/utils";
 import { Campo, Tique } from "../pecas";
+import { BotaoPassos } from "../passos/PassosDaRotina";
 import { ConfirmarRefazer } from "./ConfirmarRefazer";
 import { EscolherTecnico } from "./EscolherTecnico";
 import { JanelaForm } from "./JanelaForm";
@@ -177,6 +178,7 @@ export function DialogoRotina({
       <Campo id="r-descricao" rotulo="Descrição (opcional)">
         <Textarea id="r-descricao" value={f.descricao} onChange={(e) => mudar({ descricao: e.target.value })} rows={2}  />
       </Campo>
+      {rotina ? <BotaoPassos rotina={rotina} /> : null}
       <Campo id="r-freq" rotulo="Frequência">
         <NativeSelect
           id="r-freq"

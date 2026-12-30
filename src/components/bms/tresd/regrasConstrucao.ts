@@ -148,6 +148,8 @@ export interface SalaC {
   dentro?: LadosAcab;
   /** O acabamento de fora de cada lado, por cima do da fachada. */
   fora?: LadosAcab;
+  /** Uma zona ao ar livre (piscina, campo, terraço, estacionamento, jardim): tem chão e nome, mas não tem paredes nem telhado. */
+  aberta?: true;
 }
 export interface ParedeC {
   id: string; x1: number; z1: number; x2: number; z2: number;
@@ -330,6 +332,7 @@ export interface Segmento { x1: number; z1: number; x2: number; z2: number; sala
 export function segmentosDoPiso(p: PisoC): Segmento[] {
   const out: Segmento[] = [];
   for (const s of p.salas) {
+    if (s.aberta) continue; // ao ar livre não há paredes
     const x0 = s.x, z0 = s.z, x1 = s.x + s.larg, z1 = s.z + s.prof;
     out.push(
       { x1: x0, z1: z0, x2: x1, z2: z0, salaId: s.id, paredeId: null },
@@ -954,6 +957,7 @@ export function lerConstrucao(json: unknown): Construcao | null {
         ...(TINTAS.some((t) => t.id === s.tinta) ? { tinta: s.tinta as IdTinta } : {}),
         ...(dentro ? { dentro } : {}),
         ...(fora ? { fora } : {}),
+        ...(s.aberta === true ? { aberta: true as const } : {}),
       });
     }
     for (const w of lista(bruto.paredes, LIMITES.paredes)) {

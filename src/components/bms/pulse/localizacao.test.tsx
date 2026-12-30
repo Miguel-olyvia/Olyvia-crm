@@ -7,7 +7,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import type { Tarefa } from "@/lib/bms/tiposOperacao";
 
-const estado = vi.hoisted(() => ({ tarefas: [] as unknown[], rpc: vi.fn(), porId: null as unknown, filtrosPorId: [] as [string, unknown][] }));
+const estado = vi.hoisted(() => ({ tarefas: [] as unknown[], rpc: vi.fn(), porId: null as unknown, passos: undefined as unknown, filtrosPorId: [] as [string, unknown][] }));
 
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { storage: { from: () => ({ upload: vi.fn(), createSignedUrls: vi.fn() }) } } }));
 vi.mock("@/hooks/use-toast", () => ({ toast: vi.fn() }));
@@ -51,7 +51,10 @@ vi.mock("@/hooks/bms/useOperacao", async (orig) => {
       },
       // O nome do cliente vem por RPC (uma subempresa não lê a ficha dos clientes); as outras RPC são as que o teste observa.
       rpc: (nome: string, args: unknown) =>
-        nome === "bmg_beta_clientes_nomes" ? Promise.resolve({ data: [{ id: "c1", nome: "Cliente Exemplo" }], error: null }) : estado.rpc(nome, args),
+        nome === "bmg_beta_clientes_nomes" ? Promise.resolve({ data: [{ id: "c1", nome: "Cliente Exemplo" }], error: null })
+        // sem `passos`, é uma base onde o SQL deles ainda não correu
+        : nome === "bmg_beta_tarefa_passos" ? Promise.resolve(estado.passos ? { data: estado.passos, error: null } : { data: null, error: { code: "PGRST202", message: "Could not find the function" } })
+        : estado.rpc(nome, args),
     },
   };
 });
@@ -69,7 +72,7 @@ beforeEach(() => {
   clear = vi.fn();
   Object.defineProperty(navigator, "geolocation", { configurable: true, value: { watchPosition: watch, clearWatch: clear, getCurrentPosition: vi.fn() } });
 });
-afterEach(() => { cleanup(); vi.clearAllMocks(); });
+afterEach(() => { cleanup(); vi.clearAllMocks(); estado.passos = undefined; });
 
 const posicao = (lat: number, lng: number) => ({ coords: { latitude: lat, longitude: lng, accuracy: 8 }, timestamp: Date.now() });
 
@@ -239,6 +242,30 @@ describe("Pulse: a localização só entre o toque e o check-in", () => {
     expect(screen.getAllByText(/Escreva as notas do que fez/).length).toBeGreaterThan(0);
     expect(estado.rpc).not.toHaveBeenCalled();
     expect(watch).not.toHaveBeenCalled();
+  });
+});
+
+describe("Pulse: os passos da tarefa", () => {
+  const passos = [{ id: "a", texto: "Desligar o quadro", aviso: "Risco elétrico" }, { id: "b", texto: "Limpar o filtro" }];
+  it("antes do check-in só se leem, com a descrição da tarefa à vista", async () => {
+    estado.tarefas = [tarefaHoje()]; estado.passos = { passos, feitos: {} };
+    desenhar("/bmg/pulse?tarefa=t1");
+    expect(await screen.findByText("Desligar o quadro")).toBeInTheDocument();
+    expect(screen.getByText("Risco elétrico")).toBeInTheDocument();
+    expect(screen.getByText("Aspirar e lavar o chão.")).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox")).toBeNull();
+  });
+  it("em curso marca-se cada um, e o fecho diz quantos faltam sem o impedir", async () => {
+    estado.tarefas = [tarefaHoje({ estado: "em_curso", checkin_em: new Date().toISOString() })]; estado.passos = { passos, feitos: {} };
+    estado.rpc.mockResolvedValue({ data: { b: { em: new Date().toISOString() } }, error: null });
+    desenhar("/bmg/pulse?tarefa=t1");
+    fireEvent.click(await screen.findByRole("checkbox", { name: /Limpar o filtro/ }));
+    expect(await screen.findByRole("checkbox", { name: /Limpar o filtro/, checked: true })).toBeInTheDocument();
+    expect(estado.rpc).toHaveBeenCalledWith("bmg_beta_tarefa_passo", { p_tarefa: "t1", p_passo: "b", p_feito: true });
+    expect(await screen.findByText("1 de 2 feitos")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Terminei" }));
+    expect(await screen.findByText(/Falta marcar 1 passo/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Fechar o serviço" })).toBeEnabled();
   });
 });
 

@@ -37,6 +37,12 @@ describe("a agenda de um técnico de fora", () => {
       ["comecar", { tarefa_id: "t", lat: 1, lng: 2 }], ["terminar", { tarefa_id: "t", notas: "Feito", fotos: ["f"], resolvido: false }], ["terminar", { tarefa_id: "t", notas: "Feito", fotos: ["f"], resolvido: null }],
     ]);
   });
+  it("os passos leem-se e marcam-se pela ligação dele", async () => {
+    const { p, pedidos } = abrir((_n, a) => ({ passos: [{ id: "a", texto: "Abrir" }], feitos: a.p_passo ? { a: { em: "x" } } : {} })); aberta = p;
+    expect((await dbBms.rpc("bmg_beta_tarefa_passos", { p_tarefa: "t" })).data.passos).toHaveLength(1);
+    expect((await dbBms.rpc("bmg_beta_tarefa_passo", { p_tarefa: "t", p_passo: "a", p_feito: true })).data).toEqual({ a: { em: "x" } });
+    expect(pedidos).toEqual([["bmg_beta_parceiro_passos", { p_codigo: "cod", p_tarefa: "t" }], ["bmg_beta_parceiro_passos", { p_codigo: "cod", p_tarefa: "t", p_passo: "a", p_feito: true }]]);
+  });
   it("um erro da base chega ao ecrã, e o que ele não pode fazer também o diz", async () => {
     const p = new PortalDoTecnico("cod", async () => ({ data: null, error: { code: "23514", message: "BMS101: está a 400 m do edifício." } })); aberta = p; ligarPortal(p, "o");
     expect((await dbBms.rpc("bmg_beta_tarefa_checkin", { p_tarefa: "t" })).error.message).toContain("400 m");

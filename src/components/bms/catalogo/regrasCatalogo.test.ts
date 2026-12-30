@@ -3,6 +3,7 @@ import { SERVICOS, USOS_ESPACO } from "@/lib/bms/tipos";
 import { TAXAS_DA_CASA } from "../gestao/mapaOrcamento";
 import { EQUIPAMENTOS_COMUNS, POSTOS_COMUNS } from "../percurso/regrasLevantamento";
 import type { Produto } from "../produtos/regrasProdutos";
+import { O_QUE_INCLUI } from "./oQueInclui";
 import { PERGUNTA_DA_LEAD, erroPrecos, formPrecos, fornecedoresDoServico, gruposDeAtivos, gruposDeConsumiveis, leadsDoServico, pessoasDoCatalogo, precosDoCatalogo, tabelaDePrecos, type AtivoCatalogo } from "./regrasCatalogo";
 
 const P = { taxas: { limpeza: 10, manutencao: 15, concierge: 12 }, ritmo: 200, margem: 30 };
@@ -59,5 +60,11 @@ describe("o que há, com quê e com quem", () => {
     const casa = [{ pessoa_id: "p1", nome: "Um", empresa_id: "e", empresa_nome: "BM24 Beta", cargo: "AVAC", subcontratado: false }, { pessoa_id: "p2", nome: "Dois", empresa_id: "e", empresa_nome: "BM24 Beta", cargo: null, subcontratado: true }, { pessoa_id: "p3", nome: "Sem serviço", empresa_id: "x", empresa_nome: "X", cargo: null, subcontratado: false }];
     const fora = [{ id: "t2", pessoa_id: "p2", nome: "Dois", servico: "manutencao" as const, oficios: ["AVAC"], estado: "aprovado", fornecedor: "Clima" }, { id: "t4", pessoa_id: null, nome: "Quatro", servico: "limpeza" as const, oficios: [], estado: "proposto", fornecedor: "Clima" }];
     expect(pessoasDoCatalogo(casa, new Map([["e", "manutencao" as const]]), fora).map((p) => [p.nome, p.de, p.fora])).toEqual([["Dois", "Clima", true], ["Um", "BM24", false]]);
+  });
+});
+
+describe("o que se faz em cada serviço", () => {
+  it("os serviços de portaria e de limpeza dizem as tarefas, sem repetir nomes", () => {
+    for (const s of ["concierge", "limpeza"] as const) { const l = O_QUE_INCLUI[s].map((x) => x.nome); expect(l.length).toBeGreaterThan(5); expect(new Set(l).size).toBe(l.length); expect(O_QUE_INCLUI[s].every((x) => x.quando)).toBe(true); }
   });
 });

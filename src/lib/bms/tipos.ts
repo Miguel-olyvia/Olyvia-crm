@@ -60,7 +60,7 @@ export const ESTADOS_ATIVO: readonly { id: EstadoAtivo; nome: string }[] = [
 ];
 export const NOME_ESTADO: Record<EstadoAtivo, string> = Object.fromEntries(ESTADOS_ATIVO.map((e) => [e.id, e.nome])) as Record<EstadoAtivo, string>;
 
-export const USOS_ESPACO = ["Escritório", "Casa de banho", "Copa", "Corredor", "Escada", "Receção", "Sala de reuniões", "Armazém"] as const;
+export const USOS_ESPACO = ["Escritório", "Casa de banho", "Copa", "Corredor", "Escada", "Receção", "Sala de reuniões", "Armazém", "Sala comum", "Ginásio", "Piscina", "Balneário", "Garagem", "Exterior"] as const;
 export const TIPOS_CHAO = ["Vinílico", "Mosaico", "Alcatifa", "Madeira", "Betão", "Pedra"] as const;
 
 export interface Cliente {
@@ -140,6 +140,10 @@ export interface Ativo {
   notas: string | null;
   /** O negócio que vai pôr este equipamento no contrato (migração 20270169500000: falta enquanto o SQL não correr). */
   negocio_id?: string | null;
+  /** A empresa de fora que lhe dá assistência (migração 20270192000000: falta enquanto o SQL não correr). */
+  fornecedor_id?: string | null;
+  /** As fotografias, no bucket bmg-beta. Não vêm numa base sem a migração 20270192100000. */
+  fotos?: { caminho: string; legenda?: string }[];
 }
 
 export interface Negocio {

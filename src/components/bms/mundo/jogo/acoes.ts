@@ -1,7 +1,7 @@
 // BMG Services, o Mundo: o que cada ferramenta faz à obra. Tudo puro (acoes.test.ts): recebe a obra e devolve a obra nova, ou diz
 // por palavras porque não deu.
 import {
-  LIMITES, cabeNoPiso, encaixar, encaixarAbertura, fecharSalas, lerMedidasDoVao, medidasDaSala, medidasDoVao, mudarSala, nomeDoPiso, novaAbertura, novaLigacao, novaParede, novaSala, paredeMaisProxima, pisoDaConstrucao, pisoVazio, puxarSala, temConteudo,
+  LIMITES, cabeNoPiso, encaixar, encaixarAbertura, fecharSalas, lerMedidasDoVao, limparAberturas, medidasDaSala, medidasDoVao, mudarSala, nomeDoPiso, novaAbertura, novaLigacao, novaParede, novaSala, paredeMaisProxima, pisoDaConstrucao, pisoVazio, puxarSala, temConteudo,
   type AberturaC, type IdAcab, type IdChao, type ItemRef, type PisoC, type Rot, type TelhadoC, type TipoAbertura, type TipoLigacao,
 } from "../../tresd/regrasConstrucao";
 import { pintarFace, pintarFachada, pintarSalaToda, type FaceParede } from "../../tresd/regrasAcabamentos";
@@ -92,6 +92,8 @@ export function tamanhoDoVao(o: Obra, nivel: number, id: string, t: { larg: numb
 export const puxarLado = (o: Obra, nivel: number, id: string, lado: 0 | 1 | 2 | 3, v: number): Obra => noPiso(o, nivel, (p) => puxarSala(p, id, lado, v));
 export const nomeDaSala = (o: Obra, nivel: number, id: string, nome: string): Obra => noPiso(o, nivel, (p) => mudarSala(p, id, { nome }));
 export const chaoDe = (o: Obra, nivel: number, id: string, chao: IdChao): Obra => noPiso(o, nivel, (p) => (p.salas.find((s) => s.id === id)?.chao === chao ? p : mudarSala(p, id, { chao })));
+/** Ao ar livre: a sala fica só com o chão, sem paredes nem telhado (e volta a tê-los). As portas e janelas dela deixam de ter onde estar. */
+export const arLivre = (o: Obra, nivel: number, id: string, sim: boolean): Obra => noPiso(o, nivel, (p) => limparAberturas({ ...p, salas: p.salas.map((s) => { if (s.id !== id) return s; const { aberta: _a, ...r } = s; return sim ? { ...r, aberta: true as const } : r; }) }));
 export const mobilar = (o: Obra, m: Mapa, nivel: number, id: string, pronta: string): Feito => {
   const p = pisoDaConstrucao(o.c, nivel), r = p ? mobilarSala(p, id, pronta, ocupantesDe(m, nivel)) : null;
   return r ? { obra: noPiso(o, nivel, () => r.p), diz: r.faltaram ? "Mobilada. Algumas peças não couberam." : "Mobilada." } : { erro: "Não deu para mobilar esta sala." };

@@ -462,3 +462,10 @@ describe("etiquetas dentro da moldura", () => {
     expect(meiaLarguraEtiqueta("André Exemplo Pinto · desde as 14:31")).toBe(100);
   });
 });
+
+describe("um terreno construído com mais de 200 metros", () => {
+  const longe = ativo({ id: "longe", tipo: "equipamento", piso: "0", pos_x: 230, pos_y: 0, pos_z: 10 });
+  const rua = { v: 1 as const, pisos: [{ nivel: 0, salas: [{ id: "rua", nome: "Rua", x: 0, z: 0, larg: 240, prof: 20, chao: "cimento", ativoId: null, aberta: true as const }], paredes: [], aberturas: [], objetos: [], ligacoes: [] }] };
+  it("a laje chega ao fim, e o que lá está fica no seu lugar", () => { const p = gerarPlanta([longe], { construcao: rua }); expect(p.largura).toBeGreaterThan(230); expect(Math.abs(p.porAtivo.longe!.x - 230)).toBeLessThanOrEqual(1); });
+  it("sem nada construído, uma posição escrita à mão não faz crescer a laje sem fim", () => { expect(gerarPlanta([longe]).largura).toBeLessThanOrEqual(200); });
+});

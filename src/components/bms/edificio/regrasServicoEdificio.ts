@@ -8,10 +8,10 @@ export const ORDEM_SERVICOS: readonly Servico[] = ["limpeza", "manutencao", "con
 const simples = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 /** Uma linha do horário: as rotinas iguais feitas por várias pessoas («Limpeza (1 de 3)») contam como uma, com três pessoas. */
-export interface Turno { chave: string; nome: string; quando: string; pessoas: number; quem: string[]; descricao: string | null; dias: number[]; comeca: string | null }
+export interface Turno { chave: string; nome: string; quando: string; pessoas: number; quem: string[]; descricao: string | null; dias: number[]; comeca: string | null; /** As rotinas que esta linha junta. */ rotinas: Rotina[] }
 export interface TrabalhoDoServico { servico: Servico; contratos: Contrato[]; turnos: Turno[]; /** Os dias da semana com trabalho certo. */ dias: number[]; empresaId: string | null }
 
-const semNumero = (nome: string) => nome.replace(/\s*\(\d+ de \d+\)\s*$/, "").trim();
+export const semNumero = (nome: string) => nome.replace(/\s*\(\d+ de \d+\)\s*$/, "").trim();
 /** «19:00» e 120 min dão «das 19:00 às 21:00»; um turno que passa da meia-noite acaba no dia seguinte. */
 export function horario(hora: string, minutos: number): string {
   const [h, m] = hora.split(":").map(Number), fim = (h! * 60 + m! + minutos) % 1440;
@@ -52,17 +52,22 @@ export function servicoDoTitulo(titulo: string): Servico | null {
  * O que se faz neste edifício, por serviço. Um contrato sem rotinas só se mostra aqui quando o cliente tem um único edifício: com vários
  * não se sabe de qual é, e isso diz-se na avença do cliente.
  */
+type Igual = Pick<Rotina, "nome" | "frequencia" | "dias_semana" | "hora_inicio" | "duracao_min" | "data_inicio">;
+const chaveTurno = (r: Igual, hoje: string) => [semNumero(r.nome), r.frequencia, [...diasDa(r)].sort((a, b) => a - b).join(""), r.hora_inicio, r.duracao_min, r.data_inicio > hoje ? r.data_inicio : ""].join("|");
+/** Uma rotina e as iguais do mesmo contrato, feitas por outras pessoas. A pedida vem primeiro. */
+export const rotinasIguais = (todas: readonly Rotina[], r: Rotina, hoje: string): Rotina[] => [r, ...todas.filter((x) => x.id !== r.id && x.ativa && x.contrato_id === r.contrato_id && x.servico === r.servico && chaveTurno(x, hoje) === chaveTurno(r, hoje))];
+
 export function trabalhoDoEdificio(d: { rotinas: readonly Rotina[]; contratos: readonly Contrato[]; unico: boolean; hoje: string }): { servicos: TrabalhoDoServico[]; outros: Contrato[]; semEdificio: number } {
   const vivas = d.rotinas.filter((r) => r.ativa && (!r.data_fim || r.data_fim >= d.hoje)), ativos = d.contratos.filter((c) => c.estado === "ativo" && (!c.data_fim || c.data_fim >= d.hoje));
   const daqui = new Set(d.rotinas.map((r) => r.contrato_id)), soltos = ativos.filter((c) => !daqui.has(c.id)), mapa = new Map<Servico, TrabalhoDoServico>();
   const de = (s: Servico) => { let t = mapa.get(s); if (!t) { t = { servico: s, contratos: [], turnos: [], dias: [], empresaId: null }; mapa.set(s, t); } return t; };
   for (const r of [...vivas].sort((a, b) => a.hora_inicio.localeCompare(b.hora_inicio) || a.nome.localeCompare(b.nome, "pt", { numeric: true }))) {
-    const t = de(r.servico), nome = semNumero(r.nome), dias = [...diasDa(r)].sort((a, b) => a - b), chave = [nome, r.frequencia, dias.join(""), r.hora_inicio, r.duracao_min, r.data_inicio > d.hoje ? r.data_inicio : ""].join("|");
+    const t = de(r.servico), nome = semNumero(r.nome), dias = [...diasDa(r)].sort((a, b) => a - b), chave = chaveTurno(r, d.hoje);
     const c = d.contratos.find((x) => x.id === r.contrato_id), igual = t.turnos.find((x) => x.chave === chave);
     if (c && !t.contratos.includes(c)) t.contratos.push(c);
     t.empresaId ??= r.empresa_responsavel_id; t.dias = [...new Set([...t.dias, ...dias])].sort((a, b) => a - b);
-    if (igual) { igual.pessoas++; if (r.tecnico_nome && !igual.quem.includes(r.tecnico_nome)) igual.quem.push(r.tecnico_nome); igual.descricao ??= r.descricao; }
-    else t.turnos.push({ chave, nome, quando: quando(r), pessoas: 1, quem: r.tecnico_nome ? [r.tecnico_nome] : [], descricao: r.descricao, dias, comeca: r.data_inicio > d.hoje ? r.data_inicio : null });
+    if (igual) { igual.pessoas++; igual.rotinas.push(r); if (r.tecnico_nome && !igual.quem.includes(r.tecnico_nome)) igual.quem.push(r.tecnico_nome); igual.descricao ??= r.descricao; }
+    else t.turnos.push({ chave, nome, quando: quando(r), pessoas: 1, quem: r.tecnico_nome ? [r.tecnico_nome] : [], descricao: r.descricao, dias, comeca: r.data_inicio > d.hoje ? r.data_inicio : null, rotinas: [r] });
   }
   const outros: Contrato[] = [];
   if (d.unico) for (const c of soltos) { const s = servicoDoTitulo(c.titulo); if (s) de(s).contratos.push(c); else outros.push(c); }

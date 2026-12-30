@@ -301,7 +301,7 @@ export class Motor {
   /** O andar em que se tocou, visto de fora. */
   andarNoRaio(cx: number, cy: number): number | null {
     let melhor: number | null = null, d = Infinity;
-    this.andares.forEach((a) => { if (!a.piso || !a.grupo.visible) return; const r = this.raio(cx, cy, a.y); for (const s of a.piso.salas) { const t = caixaNoRaio(r, s.x, 0, s.z, s.x + s.larg, 2.8, s.z + s.prof); if (t != null && t < d) { d = t; melhor = a.nivel; } } });
+    this.andares.forEach((a) => { if (!a.piso || !a.grupo.visible) return; const r = this.raio(cx, cy, a.y); for (const s of a.piso.salas) { const t = caixaNoRaio(r, s.x, 0, s.z, s.x + s.larg, s.aberta ? 0.05 : 2.8, s.z + s.prof); if (t != null && t < d) { d = t; melhor = a.nivel; } } });
     return melhor;
   }
   /** Onde um ponto do edifício aparece na caixa (pixels). null = atrás da câmara ou andar escondido. */
