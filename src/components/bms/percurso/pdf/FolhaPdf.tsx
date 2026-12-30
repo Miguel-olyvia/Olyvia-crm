@@ -2,7 +2,7 @@
 import { Document, Image, Page, StyleSheet, Text, View, pdf } from "@react-pdf/renderer";
 import { eUnica } from "../regrasPercurso";
 import marca from "./bmg-services.png";
-import { EMISSORES, MORADA_DA_CASA, TELEFONE_DA_CASA, diaCurto, limpo, linhasPdf, pontosPdf, quantia, textosPdf, type EmissorId, type PropostaPdf } from "./regrasPdf";
+import { CASA, MORADA_DA_CASA, TELEFONE_DA_CASA, diaCurto, limpo, linhasPdf, pontosPdf, quantia, textosPdf, type PropostaPdf } from "./regrasPdf";
 
 const AZUL = "#0000ff", NOITE = "#191970", LARANJA = "#c2410c";
 const e = StyleSheet.create({
@@ -19,9 +19,9 @@ const e = StyleSheet.create({
   rodape: { position: "absolute", top: 818, fontSize: 6.5, color: "#555" },
 });
 
-export function FolhaPdf({ p, emissor }: { p: PropostaPdf; emissor: EmissorId }) {
-  const casa = EMISSORES.find((x) => x.id === emissor)!, c = p.cliente, linhas = linhasPdf(p), textos = textosPdf(p), iva = quantia(p.valor.iva_taxa), assunto = [limpo(p.titulo), p.edificio && p.edificio !== p.titulo ? limpo(p.edificio) : ""].filter(Boolean).join(", ");
-  const dados: [string, string][] = [["Morada:", limpo(c.morada)], ["NIF:", limpo(c.nif)], ["Telefone:", limpo(c.telefone)], ["Email:", limpo(c.email)]];
+export function FolhaPdf({ p }: { p: PropostaPdf }) {
+  const c = p.cliente, linhas = linhasPdf(p), textos = textosPdf(p), iva = quantia(p.valor.iva_taxa), assunto = [limpo(p.titulo), p.edificio && p.edificio !== p.titulo ? limpo(p.edificio) : ""].filter(Boolean).join(", ");
+  const dados: [string, string][] = [["Morada:", limpo(c.morada)], ...(limpo(c.contacto) ? [["Contacto:", limpo(c.contacto)] as [string, string]] : []), ["NIF:", limpo(c.nif)], ["Telefone:", limpo(c.telefone)], ["Email:", limpo(c.email)]];
   return (
     <Document title={`Proposta ${p.referencia ?? ""}`.trim()} author="BMG Services" language="pt-PT">
       <Page size="A4" style={e.folha}>
@@ -35,9 +35,9 @@ export function FolhaPdf({ p, emissor }: { p: PropostaPdf; emissor: EmissorId })
         <View style={[e.caixa, e.partes]}>
           <View style={{ width: 236, paddingLeft: 26 }}>
             <Image src={marca} style={{ width: 140, marginLeft: -2, marginBottom: 2 }} />
-            <Text style={e.forte}>{casa.nome}</Text>
+            <Text style={e.forte}>{CASA.nome}</Text>
             {MORADA_DA_CASA.map((x) => <Text key={x}>{x}</Text>)}
-            <Text>NIF: {casa.nif}</Text>
+            <Text>NIF: {CASA.nif}</Text>
             <Text>Telef. {TELEFONE_DA_CASA}</Text>
           </View>
           <View style={{ flex: 1, paddingTop: 24, paddingRight: 10, fontSize: 8 }}>
@@ -73,4 +73,4 @@ export function FolhaPdf({ p, emissor }: { p: PropostaPdf; emissor: EmissorId })
   );
 }
 
-export const fazerPdf = (p: PropostaPdf, emissor: EmissorId): Promise<Blob> => pdf(<FolhaPdf p={p} emissor={emissor} />).toBlob();
+export const fazerPdf = (p: PropostaPdf): Promise<Blob> => pdf(<FolhaPdf p={p} />).toBlob();

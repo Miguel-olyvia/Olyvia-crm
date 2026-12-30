@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { emissorDe, limpo, linhasPdf, nomeDoFicheiro, pontosPdf, quantia } from "./regrasPdf";
+import { limpo, linhasPdf, nomeDoFicheiro, paraFicha, pontosPdf, quantia } from "./regrasPdf";
 
 const valor = { valor_mes: 1527.5, meses: 1, iva_taxa: 23, periodicidade: "Mensal" as const, data_inicio: "2027-01-01", duracao_meses: 12, validade: "2027-01-27" };
 const item = (nome: string, valor?: number) => ({ nome, qtd: 1, vezes: null, dias: null, ...(valor == null ? {} : { valor }) }) as never;
@@ -20,9 +20,9 @@ describe("a proposta em PDF", () => {
     const t = linhasPdf({ valor, linhas: [{ servico: "limpeza", descricao: "", valor: 100, itens: [item("Escritório"), item("Copa")] }] });
     expect(t.map((x) => x.valor)).toEqual([100, null, null]);
   });
-  it("sai em nome da empresa do serviço", () => {
-    expect(emissorDe([{ servico: "limpeza" }])).toBe("bmclean"); expect(emissorDe([{ servico: "manutencao" }])).toBe("bm24");
-    expect(emissorDe([{ servico: "limpeza" }, { servico: "manutencao" }])).toBe("bmgest"); expect(emissorDe([{ servico: "concierge" }])).toBe("bmgest");
+  it("os dados escritos vão limpos para a ficha, e o NIF sem espaços", () => {
+    expect(paraFicha({ nome: " Casa de Ensaio ", nif: "500 000 000", morada: "", contacto: " Ana ", telefone: null, email: "a@exemplo.pt" }))
+      .toEqual({ nome: "Casa de Ensaio", nif: "500000000", morada_faturacao: null, contacto_nome: "Ana", contacto_telefone: null, contacto_email: "a@exemplo.pt" });
   });
   it("tira os sinais que a letra do PDF não tem, e não os portugueses", () => {
     expect(limpo("Ação às 3.ªs · 50 € – «já» 🎉→")).toBe("Ação às 3.ªs · 50 € – «já»");

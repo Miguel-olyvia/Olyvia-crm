@@ -7,6 +7,7 @@ import { FREQUENCIAS, type Frequencia } from "@/lib/bms/tiposOperacao";
 import { descreverDias, usaDiasDaSemana } from "../../contratos/regrasContratos";
 import { metros } from "../regrasLevantamento";
 import { CONDICOES_BASE, centimos, diaUtilDaquiA, type BlocoDocumento, type DocumentoProposta, type ItemProposta, type LinhaProposta, type Periodicidade } from "../regrasPercurso";
+import type { ClientePdf } from "../pdf/regrasPdf";
 
 export const ORDEM_SERVICOS: readonly Servico[] = ["limpeza", "manutencao", "concierge"];
 /** Um ponto de partida, até a equipa guardar os valores dela. */
@@ -59,6 +60,8 @@ export interface Orcamento {
   acrescimoFeriado?: number;
   /** O texto de cada serviço, quando a equipa o escreveu. */
   descricoes: Partial<Record<Servico, string>>;
+  /** Os dados de quem recebe, enquanto ainda não há ficha do cliente. */
+  para?: ClientePdf;
   titulo: string;
   mensagem: string;
   condicoes: string;

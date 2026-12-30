@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Building2, Check, CloudOff, Coins, Eye, FileText, Handshake, ListChecks, Loader2, PackageOpen, Send, UsersRound, type LucideIcon } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { mensagemErro, useClientes, useGravarNegocio } from "@/hooks/bms/useBms";
+import { mensagemErro, useClientes, useGravarCliente } from "@/hooks/bms/useBms";
 import { useContratos } from "@/hooks/bms/useContratosBms";
 import { useContratoRenovado } from "@/hooks/bms/useHistoricoBms";
 import { useMedidas } from "@/hooks/bms/useLevantamentoBms";
@@ -21,7 +21,9 @@ import { clienteComONome } from "../../regrasFluxo";
 import { TEXTO_FALTA, oQueFalta } from "../regrasLevantamento";
 import { somarDias } from "../../tarefas/regrasTarefas";
 import { cadaQuanto, comIva, dinheiro, eUnica, inicioDaMudanca, mesesDe, type Periodicidade } from "../regrasPercurso";
+import { useFichaDaProposta } from "@/hooks/bms/usePdfBms";
 import { clientePdf } from "../pdf/CartaoPdf";
+import { paraFicha, type ClientePdf } from "../pdf/regrasPdf";
 import { aArrastar } from "./Arrastar";
 import { ComoAvanca } from "./ComoAvanca";
 import { JanelaParametros } from "./JanelaParametros";
@@ -131,13 +133,12 @@ function Guiado({ negocio: n, resposta, fechar, voltar, enviada, combinada, clie
   const ivaPosto = useRef(!nova);
   useEffect(() => { if (!conta || ivaPosto.current) return; ivaPosto.current = true; setO((x) => (x.iva_taxa === conta.iva ? x : { ...x, iva_taxa: conta.iva })); }, [conta]);
   // de quem é o negócio: guarda-se logo que se escolhe
-  const trouxe = useTrouxe(!!conta), escrita = trouxe.data?.escritas.find((e) => e.negocio_id === n.id), gravarTrouxe = useGravarTrouxe(), gravarNegocio = useGravarNegocio(), [vende, setVende] = useState<Partial<Vende>>({});
-  const quem: Vende = { trouxe: escrita?.quem_id ?? null, fecha: n.fecha_pessoa_id ?? null, ...vende, ninguem: !!o.portaria?.semAngariador };
+  const trouxe = useTrouxe(!!conta), escrita = trouxe.data?.escritas.find((e) => e.negocio_id === n.id), gravarTrouxe = useGravarTrouxe(), gravarCliente = useGravarCliente(), fichaDaProposta = useFichaDaProposta(), [vende, setVende] = useState<Partial<Vende>>({});
+  const quem: Vende = { trouxe: escrita?.quem_id ?? null, ...vende, ninguem: !!o.portaria?.semAngariador };
   function mudarQuem(d: Partial<Vende>) {
     setErro(null);
     if (d.ninguem !== undefined) mexer((x) => mudarPortaria(x, { semAngariador: d.ninguem }));
     if (d.trouxe !== undefined) { const antes = quem.trouxe; setVende((x) => ({ ...x, trouxe: d.trouxe })); if (d.trouxe) setO((x) => mudarPortaria(x, { semAngariador: false })); gravarTrouxe.mutate({ negocio: n.id, quem: d.trouxe }, { onError: () => setVende((x) => ({ ...x, trouxe: antes })) }); }
-    if (d.fecha !== undefined) { const antes = quem.fecha; setVende((x) => ({ ...x, fecha: d.fecha })); gravarNegocio.mutate({ id: n.id, dados: { fecha_pessoa_id: d.fecha }, calado: true }, { onError: () => setVende((x) => ({ ...x, fecha: antes })) }); }
   }
 
   const uma = unicoAtivo(o) ? o : null;
@@ -151,10 +152,11 @@ function Guiado({ negocio: n, resposta, fechar, voltar, enviada, combinada, clie
   const porFazer = t.semPreco > 0 && v.conta?.estado === "pode";
   const total = t.preco || null, aEspera = !uma && calculo.aCalcular;
   useEffect(() => { if (o !== inicial) guardar(aEspera ? o : { ...o, total }); }, [o, inicial, total, aEspera, guardar]);
-  const problemaDe = (): { passo: Passo; texto: string; item?: string } | null => {
+  // `soEnviar`: trava o envio, mas não o PDF
+  const problemaDe = (): { passo: Passo; texto: string; item?: string; soEnviar?: boolean } | null => {
     if (!clienteId && !nome.trim()) return { passo: "edificio", texto: "Escreve o nome do cliente." };
     if (falta) return { passo: "edificio", texto: falta };
-    if (uma && passo === "ver" && semUnica) return { passo: "ver", texto: "Falta correr o SQL «BMG 58». O que escreveste está guardado." };
+    if (uma && passo === "ver" && semUnica) return { passo: "ver", soEnviar: true, texto: "Falta correr o SQL «BMG 58». O que escreveste está guardado." };
     const daPortaria = uma ? null : problemaDaPortaria(v), resto = problemaDoOrcamento(v, hoje()), ordem = (x: { passo: Passo } | null) => (x ? passos.findIndex((p) => p.id === x.passo) : Infinity);
     if (daPortaria && ordem(daPortaria) <= ordem(resto)) return daPortaria;
     if (resto) return resto;
@@ -162,7 +164,7 @@ function Guiado({ negocio: n, resposta, fechar, voltar, enviada, combinada, clie
     if (calculo.erro) return { passo: "concierge", texto: `Não foi possível fazer as contas da portaria. ${mensagemErro(calculo.erro)}` };
     if (calculo.aCalcular) return { passo: "ver", texto: "As contas da portaria ainda estão a ser feitas. Espera um instante." };
     if (!conta || !trouxe.data) return null;
-    return !quem.trouxe && !quem.ninguem ? { passo: "ver", texto: "Diz quem trouxe este negócio." } : !quem.fecha ? { passo: "ver", texto: "Diz quem fecha este negócio." } : null;
+    return !quem.trouxe && !quem.ninguem ? { passo: "ver", soEnviar: true, texto: "Diz quem trouxe este negócio." } : null;
   };
   const porResolver = problemaDe(), iFalta = porResolver ? passos.findIndex((p) => p.id === porResolver.passo) : passos.length;
   const humor: Humor = t.preco && (!gerencia || conta) ? "feliz" : !t.preco ? "dorme" : t.margem == null ? "assim" : t.margem < 10 ? "triste" : t.margem < 20 ? "assim" : "feliz";
@@ -191,11 +193,17 @@ function Guiado({ negocio: n, resposta, fechar, voltar, enviada, combinada, clie
         return;
       }
       const id = await enviar.mutateAsync({ negocioId: n.id, clienteId: clienteId || null, clienteNome: clienteId ? null : nome.trim(), dados: dadosDaProposta(v, semSql, hoje()) });
+      // o cliente acabou de ser criado só com o nome: passa a ter os dados que já se tinham escrito
+      if (!clienteId && o.para) await fichaDaProposta.mutateAsync({ propostaId: id, dados: paraFicha(o.para) }).catch(() => undefined);
       // o rascunho fica preso à proposta que seguiu: se o cliente pedir um ajuste, os custos e as margens ainda cá estão
       guardar({ ...o, base: id, intacto: true });
       await guarda.gravarJa();
       enviada(id);
-    } catch (e) { setErro(mensagemErro(e)); setAEnviar(false); }
+    } catch (e) { const m = mensagemErro(e); setErro(/quem fecha/.test(m) ? "Falta correr o SQL «BMG 66». O orçamento está guardado." : m); setAEnviar(false); }
+  }
+  async function guardarPara(c: ClientePdf) {
+    if (clienteId) return gravarCliente.mutateAsync({ id: clienteId, dados: paraFicha(c) });
+    setNome(c.nome.trim()); setO((x) => ({ ...x, para: c }));
   }
   /** Sai daqui para outra janela, com o que se escreveu já guardado. */
   async function sairPara(ir?: () => void) {
@@ -253,7 +261,7 @@ function Guiado({ negocio: n, resposta, fechar, voltar, enviada, combinada, clie
                 : passo === "equipa" || passo === "material" ? null
                 : passo === "linhas" ? <PassoLinhas o={v} mexer={mexer} hoje={hoje()} acaba={acaba} antes={antes} abrir={ir} />
                 : passo === "documento" ? <PassoDocumento o={v} mexer={mexer} resposta={!!resposta} irPara={ir} item={foco} folha={folha} />
-                : passo === "ver" ? <div className="space-y-8">{conta && trouxe.data ? <QuemVende pessoas={trouxe.data.pessoas} valor={quem} nomes={{ trouxe: escrita?.quem }} preso={!!o.base && !gerencia} erro={gravarTrouxe.error ?? gravarNegocio.error ?? null} mudar={mudarQuem} /> : null}{ja.emVigor ? <ComoAvanca negocioId={n.id} combinado={combinado} mudar={(x) => { setCombinado(x); setErro(null); }} quem={quemDisse} escrever={(x) => { setQuemDisse(x); setErro(null); }} contacto={clientes?.find((c) => c.id === clienteId)?.contacto_nome ?? null} inicio={folha.valor.data_inicio} unico={!!uma} ajuste={ja.ajuste} podeCombinar={ja.combinar && !!combinada} /> : null}{combinado ? null : <PassoVer pdf={{ cliente: clientePdf(nomeCliente, clientes?.find((c) => c.id === clienteId), n), falta: porResolver?.texto ?? null }} o={v} folha={folha} contacto={clientes?.find((c) => c.id === clienteId)?.contacto_nome ?? null} tituloNegocio={n.titulo} semSql={semSql} semUnica={semUnica} resposta={!!resposta} />}</div>
+                : passo === "ver" ? <div className="space-y-8">{conta && trouxe.data ? <QuemVende pessoas={trouxe.data.pessoas} valor={quem} nomes={{ trouxe: escrita?.quem }} preso={!!o.base && !gerencia} erro={gravarTrouxe.error ?? null} mudar={mudarQuem} /> : null}{ja.emVigor ? <ComoAvanca negocioId={n.id} combinado={combinado} mudar={(x) => { setCombinado(x); setErro(null); }} quem={quemDisse} escrever={(x) => { setQuemDisse(x); setErro(null); }} contacto={clientes?.find((c) => c.id === clienteId)?.contacto_nome ?? null} inicio={folha.valor.data_inicio} unico={!!uma} ajuste={ja.ajuste} podeCombinar={ja.combinar && !!combinada} /> : null}{combinado ? null : <PassoVer pdf={{ cliente: (!clienteId && o.para) || clientePdf(nomeCliente, clientes?.find((c) => c.id === clienteId), n), falta: porResolver && !porResolver.soEnviar ? porResolver.texto : null, naFicha: !!clienteId, guardar: guardarPara }} o={v} folha={folha} contacto={clientes?.find((c) => c.id === clienteId)?.contacto_nome ?? null} tituloNegocio={n.titulo} semSql={semSql} semUnica={semUnica} resposta={!!resposta} />}</div>
                 : passo === "concierge" && v.conta ? <PassoPortaria negocioId={n.id} o={{ ...v, conta: v.conta }} aCalcular={calculo.aCalcular} erro={calculo.erro} mexer={mexer} item={foco} valores={gerencia ? () => setValores(true) : undefined} />
                 : passo === "concierge" && calculo.aCalcular ? <Carregando texto="A fazer as contas…" />
                 : passo === "concierge" && calculo.erro ? <div className="space-y-3"><ErroLeitura erro={calculo.erro} /><BotaoSecundario type="button" onClick={() => void calculo.refetch()}>Tentar outra vez</BotaoSecundario></div>

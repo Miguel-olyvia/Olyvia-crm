@@ -1,9 +1,10 @@
 // A proposta em PDF: a referência que a base dá a cada uma (migração 20270193000000) e a proposta tal como seguiu.
 import { useQuery } from "@tanstack/react-query";
 import { faltaSqlDoPercurso, type DocumentoProposta, type LinhaProposta, type Periodicidade } from "@/components/bms/percurso/regrasPercurso";
+import type { paraFicha } from "@/components/bms/percurso/pdf/regrasPdf";
 import type { TrabalhoUnico } from "@/components/bms/percurso/orcamento/contas";
 import { useEscopoBms } from "@/hooks/bms/useBms";
-import { CHAVE_BMS, dbBms, lerBms } from "@/hooks/bms/useOperacao";
+import { CHAVE_BMS, dbBms, lerBms, useEscreverBms } from "@/hooks/bms/useOperacao";
 
 /** Reserva a referência do negócio, ou devolve a que já tem. `null` numa base sem o SQL «BMG 65». */
 export async function lerReferencia(negocioId: string): Promise<string | null> {
@@ -25,3 +26,9 @@ export function usePropostaEnviada(id: string | null) {
     },
   });
 }
+
+/** Completa a ficha do cliente que nasceu com esta proposta. */
+export const useFichaDaProposta = () => useEscreverBms(async (v: { propostaId: string; dados: ReturnType<typeof paraFicha> }) => {
+  const p = await lerBms<{ cliente_id: string }>(dbBms.from("bmg_beta_propostas").select("cliente_id").eq("id", v.propostaId).single());
+  return lerBms(dbBms.from("bmg_beta_clientes").update(v.dados).eq("id", p.cliente_id).select("id").single());
+}, null);

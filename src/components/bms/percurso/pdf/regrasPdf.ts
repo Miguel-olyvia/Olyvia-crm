@@ -5,21 +5,12 @@ import type { ValorDaProposta } from "../DocumentoProposta";
 import { metros } from "../regrasLevantamento";
 import { eUnica, type DocumentoProposta, type LinhaProposta } from "../regrasPercurso";
 
-export type EmissorId = "bmgest" | "bm24" | "bmclean";
-export interface Emissor { id: EmissorId; curto: string; nome: string; nif: string }
-export const EMISSORES: readonly Emissor[] = [
-  { id: "bmgest", curto: "BMGest", nome: "BMGEST - SERVIÇOS TÉCNICOS & GESTÃO, LDA.", nif: "514767073" },
-  { id: "bm24", curto: "BM24", nome: "BM24, MANUTENÇÃO DE EDIFÍCIOS, UNIPESSOAL, LDA", nif: "517242400" },
-  { id: "bmclean", curto: "BMClean", nome: "BMCLEAN, SERVIÇOS DE LIMPEZA, UNIPESSOAL LDA", nif: "517399571" },
-];
+/** Todas as propostas saem em nome da BMGest, seja qual for o serviço. */
+export const CASA = { nome: "BMGEST - SERVIÇOS TÉCNICOS & GESTÃO, LDA.", nif: "514767073" } as const;
 export const MORADA_DA_CASA = ["Rua dos Eucaliptos, Nº10, Loja B", "1675-025 Pontinha"] as const, TELEFONE_DA_CASA = "213885479";
-/** Um só serviço sai em nome da empresa que o faz; vários, ou a portaria, em nome da BMGest. */
-export function emissorDe(linhas: readonly Pick<LinhaProposta, "servico">[]): EmissorId {
-  const s = [...new Set(linhas.map((l) => l.servico))];
-  return s.length !== 1 ? "bmgest" : s[0] === "limpeza" ? "bmclean" : s[0] === "manutencao" ? "bm24" : "bmgest";
-}
-
-export interface ClientePdf { nome: string; morada?: string | null; nif?: string | null; telefone?: string | null; email?: string | null }
+export interface ClientePdf { nome: string; /** A pessoa com quem se fala. */ contacto?: string | null; morada?: string | null; nif?: string | null; telefone?: string | null; email?: string | null }
+/** O que se escreveu no cartão do PDF, como fica na ficha do cliente. */
+export const paraFicha = (c: ClientePdf) => { const t = (x: string | null | undefined) => x?.trim() || null; return { nome: c.nome.trim(), nif: t(c.nif?.replace(/[\s.-]/g, "").toUpperCase()), morada_faturacao: t(c.morada), contacto_nome: t(c.contacto), contacto_telefone: t(c.telefone), contacto_email: t(c.email) }; };
 /** O que é preciso para fazer a folha. Só entra o que o cliente pode ver: nunca custos nem margens. */
 export interface PropostaPdf {
   /** `null`: a base ainda não dá referências. */ referencia: string | null;

@@ -11,7 +11,7 @@ import type { FolhaDaProposta } from "./PassoDocumento";
 
 const NADA = () => Promise.resolve(null);
 
-export function PassoVer({ pdf, o, folha, contacto, tituloNegocio, semSql, semUnica, resposta }: { /** Quem recebe o PDF, e o que ainda não o deixa sair. */ pdf?: { cliente: ClientePdf; falta: string | null }; /** A base ainda não aceita trabalhos de uma só vez. */ semUnica?: boolean; o: Orcamento; folha: FolhaDaProposta; contacto: string | null; tituloNegocio: string; /** A base ainda não guarda as linhas: o cliente só recebe o resumo. */ semSql: boolean; resposta: boolean }) {
+export function PassoVer({ pdf, o, folha, contacto, tituloNegocio, semSql, semUnica, resposta }: { /** Quem recebe o PDF, e o que ainda não o deixa sair. */ pdf?: { cliente: ClientePdf; falta: string | null; naFicha: boolean; guardar: (c: ClientePdf) => Promise<unknown> }; /** A base ainda não aceita trabalhos de uma só vez. */ semUnica?: boolean; o: Orcamento; folha: FolhaDaProposta; contacto: string | null; tituloNegocio: string; /** A base ainda não guarda as linhas: o cliente só recebe o resumo. */ semSql: boolean; resposta: boolean }) {
   const v = folha.valor, dados = dadosDaProposta(o, semSql, folha.hoje), uma = unicoAtivo(o);
   const p: Percurso = {
     id: "previa", negocio_id: folha.semente, edificio: folha.edificio ? { id: "previa", nome: folha.edificio } : null, empresa: "BMG Services", cliente: { nome: folha.cliente, contacto },
@@ -28,7 +28,7 @@ export function PassoVer({ pdf, o, folha, contacto, tituloNegocio, semSql, semUn
       {uma && semUnica ? <p role="status" className={cn("rounded-3xl px-5 py-4 text-sm font-semibold", TOM.aviso)}>Falta correr o SQL «BMG 58» para enviares um trabalho de uma só vez. O que escreveste fica guardado.</p> : null}
       {semSql && !uma ? <p role="status" className={cn("rounded-3xl px-5 py-4 text-sm font-semibold", TOM.aviso)}>Nesta base falta correr o SQL «BMG 12». Sem ele, o cliente recebe só o resumo de cada serviço, sem as linhas, e a apresentação que preparaste não segue.</p> : null}
       <div className="rounded-[2rem] bg-[hsl(var(--cartao-dentro))] px-3 py-6 sm:px-8 sm:py-10"><PercursoCliente percurso={p} agir={NADA} aAgir={false} erro={null} previa /></div>
-      {pdf ? <CartaoPdf negocioId={folha.semente} falta={pdf.falta} proposta={{ data: folha.hoje, titulo: x.titulo, cliente: pdf.cliente, edificio: folha.edificio, linhas: x.linhas, documento: x.documento, mensagem: x.mensagem, condicoes: x.condicoes, valor: v }} /> : null}
+      {pdf ? <CartaoPdf negocioId={folha.semente} falta={pdf.falta} naFicha={pdf.naFicha} guardarCliente={pdf.guardar} proposta={{ data: folha.hoje, titulo: x.titulo, cliente: pdf.cliente, edificio: folha.edificio, linhas: x.linhas, documento: x.documento, mensagem: x.mensagem, condicoes: x.condicoes, valor: v }} /> : null}
     </div>
   );
 }
