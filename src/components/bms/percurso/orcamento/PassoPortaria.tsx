@@ -41,7 +41,8 @@ export function PassoPortaria({ negocioId, o, aCalcular, erro, mexer, item, valo
       </div>
       {m ? <section aria-label="A margem" className={cn(CARTAO, "space-y-1 px-5 py-4")}>
         <BarraMargem valor={m.agora} minima={m.minima - 0.05} maxima={m.maxima} aoMudar={(x) => mexer((y) => mudarPortaria(y, { proposto: precoDaMargem(c, x) }))} />
-        <p className="text-sm text-muted-foreground">Arrasta e o preço acerta-se. Abaixo de {Math.ceil(m.minima - 0.05)}% precisa de aprovação. Só a gerência vê isto.</p>
+        <p className="text-[15px] font-semibold tabular-nums"><span className={cn("mr-1.5 inline-block rounded-full px-2.5 py-0.5", TOM.lilas)}>{Math.round(m.antes)}%</span>antes de tirar a estrutura</p>
+        <p className="text-sm text-muted-foreground">Arrasta e o preço acerta-se. A margem da barra já é depois da estrutura. Abaixo de {Math.ceil(m.minima - 0.05)}% precisa de aprovação. Só a gerência vê isto.</p>
       </section> : null}
       {postos.length ? <ul className="space-y-3">{postos.map((i) => <li key={i.id}><LinhaTurno negocioId={negocioId} o={o} i={i} mexer={mexer} aberta={aberta === i.id} abrir={(v) => setAberta(v ? i.id : null)} marcada={item === i.id} tirar={i.refs.length ? undefined : () => tirar(i.id)} /></li>)}</ul> : null}
       <div role="group" aria-label="Juntar um turno" className="space-y-2">
@@ -158,11 +159,11 @@ function Aprovar({ negocioId, o, aCalcular }: { negocioId: string; o: Orcamento 
 /** O que só a gerência vê. Nunca segue para o cliente. */
 function SoGerencia({ c }: { c: ContaPortaria }) {
   const k = c.custos!, [mais, setMais] = useState(false);
-  const cartoes = [{ nome: "Custo direto", v: dinheiro(k.custo), tom: "neutro" }, { nome: "Estrutura", v: dinheiro(k.estrutura), tom: "lilas" }, { nome: "Margem", v: dinheiro(k.margem), nota: pc(k.margem_pct), tom: k.margem < 0 ? "alerta" : c.estado === "aprovacao" ? "aviso" : "ok" }, { nome: "Preço mínimo", v: dinheiro(k.minimo), tom: "azul" }] as const;
+  const cartoes = [{ nome: "Custo direto", v: dinheiro(k.custo), tom: "neutro" }, { nome: "Estrutura", v: dinheiro(k.estrutura), tom: "lilas" }, { nome: "Margem", v: dinheiro(k.margem), nota: `${pc(k.margem_pct)} do preço`, mais: `${pc((k.margem + k.estrutura) / c.final)} antes da estrutura`, tom: k.margem < 0 ? "alerta" : c.estado === "aprovacao" ? "aviso" : "ok" }, { nome: "Preço mínimo", v: dinheiro(k.minimo), tom: "azul" }] as const;
   return (
     <section aria-label="Só para a gerência" className={cn(CARTAO, "space-y-4 p-5 sm:p-6")}>
       <div><h4 className="text-lg font-bold">Só para a gerência</h4><p className="text-sm text-muted-foreground">Quem orçamenta não vê isto, e o cliente também não.</p></div>
-      <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">{cartoes.map((x, i) => <div key={x.nome} style={ordem(i)} className={cn("bms-entra min-w-0 rounded-3xl px-4 py-3", TOM[x.tom])}><dt className="text-sm font-semibold">{x.nome}</dt><dd className="text-lg font-bold leading-tight tabular-nums">{x.v}</dd>{"nota" in x ? <dd className="text-sm font-semibold">{x.nota} do preço</dd> : null}</div>)}</dl>
+      <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">{cartoes.map((x, i) => <div key={x.nome} style={ordem(i)} className={cn("bms-entra min-w-0 rounded-3xl px-4 py-3", TOM[x.tom])}><dt className="text-sm font-semibold">{x.nome}</dt><dd className="text-lg font-bold leading-tight tabular-nums">{x.v}</dd>{"nota" in x ? <dd className="text-sm font-semibold">{x.nota}</dd> : null}{"mais" in x ? <dd className="text-sm">{x.mais}</dd> : null}</div>)}</dl>
       <MaisDetalhes rotulo="De onde vem o custo" aberto={mais} aoMudar={setMais}><ul className="divide-y divide-border/60 text-[15px]">{([["Horas de trabalho", k.horas], ["Acréscimo da noite", k.noite], ["Feriados trabalhados", k.feriados], ["Extras", k.extras]] as const).map(([n, v]) => <li key={n} className="flex items-baseline justify-between gap-3 py-2.5"><span>{n}</span><span className="font-bold tabular-nums">{dinheiro(v)}</span></li>)}</ul></MaisDetalhes>
     </section>
   );

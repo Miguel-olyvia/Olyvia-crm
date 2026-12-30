@@ -77,7 +77,7 @@ describe("acertos", () => {
   it("a barra da margem: o preço dá a margem pedida, já com a estrutura, e o mínimo não pede aprovação", () => {
     // 600 de custo, estrutura de 10% e margem mínima de 15%: o mínimo é 800
     const c = conta({ gerencia: true, tabela: 1000, final: 1000, custos: { horas: 600, noite: 0, feriados: 0, extras: 0, custo: 600, minimo: 800, estrutura: 100, margem: 300, margem_pct: 0.3 } });
-    const m = margensDaPortaria(c, null)!; expect(m.agora).toBeCloseTo(30); expect(m.minima).toBeCloseTo(15); expect(margensDaPortaria(c, 800)!.agora).toBeCloseTo(15);
+    const m = margensDaPortaria(c, null)!; expect(m.agora).toBeCloseTo(30); expect(m.antes).toBeCloseTo(40); expect(m.minima).toBeCloseTo(15); expect(margensDaPortaria(c, 800)!.agora).toBeCloseTo(15);
     expect(precoDaMargem(c, 30)).toBe(1000); expect(precoDaMargem(c, 15)).toBeGreaterThanOrEqual(800);
     for (let x = 0; x <= m.maxima; x++) { const y = margensDaPortaria(c, precoDaMargem(c, x))!.agora; expect(y).toBeGreaterThanOrEqual(x - 1e-9); expect(Math.round(y)).toBe(x); }
     expect(margensDaPortaria(conta(), null)).toBeNull();

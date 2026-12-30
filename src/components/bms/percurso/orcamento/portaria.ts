@@ -44,11 +44,11 @@ export function custoDosFeriados(o: Orcamento, id: string): number {
   return todas && com.some((i) => i.id === id) ? Math.round(((o.conta?.custos?.feriados ?? 0) * horas(id) * 100) / todas) / 100 : 0;
 }
 /** A margem do preço que está escrito, e a mínima da casa, em percentagem. A parte da estrutura vem da conta da base. Sem custos (quem não é da gerência), `null`. */
-export function margensDaPortaria(c: ContaPortaria, proposto: number | null): { agora: number; minima: number; maxima: number } | null {
+export function margensDaPortaria(c: ContaPortaria, proposto: number | null): { /** Depois da estrutura: é a que conta para a mínima. */ agora: number; /** Antes de tirar a estrutura. */ antes: number; minima: number; maxima: number } | null {
   const k = c.custos, preco = proposto ?? c.tabela;
   if (!k || c.final <= 0 || preco <= 0 || k.custo <= 0 || k.minimo <= 0) return null;
   const estrutura = k.estrutura / c.final, de = (p: number) => (1 - estrutura - k.custo / p) * 100;
-  return { agora: de(preco), minima: de(k.minimo), maxima: Math.min(70, Math.floor((1 - estrutura) * 100) - 5) };
+  return { agora: de(preco), antes: (1 - k.custo / preco) * 100, minima: de(k.minimo), maxima: Math.min(70, Math.floor((1 - estrutura) * 100) - 5) };
 }
 /** O preço que dá esta margem, já com a estrutura. Arredonda para cima ao euro, para nunca ficar aquém do que se pediu. */
 export function precoDaMargem(c: ContaPortaria, margem: number): number {
