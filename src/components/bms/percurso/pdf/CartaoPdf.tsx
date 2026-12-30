@@ -58,16 +58,16 @@ function DadosDoCliente({ c, mudar, mudou, naFicha, guardar }: { c: ClientePdf; 
   const escrever = (d: Partial<ClientePdf>) => { setErro(null); setFeito(false); mudar({ ...c, ...d }); };
   const faltam = [["a morada", c.morada], ["o NIF", c.nif]].filter(([, v]) => !v?.trim()).map(([n]) => n);
   return (
-    <div className="rounded-3xl bg-[hsl(var(--cartao-dentro))]">
-      <button type="button" aria-expanded={aberto} aria-controls={id} onClick={() => setAberto(!aberto)} className="flex min-h-14 w-full items-center gap-3 rounded-3xl px-5 py-3 text-left">
+    <div>
+      <button type="button" aria-expanded={aberto} aria-controls={id} onClick={() => setAberto(!aberto)} className="flex min-h-14 w-full items-center gap-3 rounded-3xl bg-[hsl(var(--cartao-dentro))] px-5 py-3 text-left">
         <span className="min-w-0 flex-1"><span className="block text-[15px] font-bold">Dados do cliente</span><span className="block break-words text-sm text-muted-foreground">{c.nome || "Sem nome"}{faltam.length ? `. Falta ${faltam.join(" e ")}` : ""}</span></span>
         <span className="shrink-0 text-sm font-bold text-primary">{aberto ? "Fechar" : "Alterar"}</span><ChevronDown className={cn("h-5 w-5 shrink-0 text-muted-foreground motion-safe:transition-transform motion-safe:duration-300", aberto && "rotate-180")} aria-hidden="true" />
       </button>
       {aberto ? (
-        <div id={id} className="bms-entra space-y-4 px-5 pb-5">
-          <Campo id={`${id}n`} rotulo="Nome"><Input id={`${id}n`} value={c.nome} maxLength={200} onChange={(e) => escrever({ nome: e.target.value })} className="h-11 bg-card" /></Campo>
-          <Campo id={`${id}m`} rotulo="Morada"><Textarea id={`${id}m`} rows={2} value={c.morada ?? ""} maxLength={400} onChange={(e) => escrever({ morada: e.target.value })} className="bg-card" /></Campo>
-          <div className="grid gap-4 sm:grid-cols-2">{CAMPOS.map(([k, nome, tipo]) => <Campo key={k} id={id + k} rotulo={nome}><Input id={id + k} type={tipo} inputMode={k === "nif" ? "numeric" : undefined} maxLength={k === "telefone" ? 40 : k === "nif" ? 20 : 200} value={c[k] ?? ""} onChange={(e) => escrever({ [k]: e.target.value })} className="h-11 bg-card" /></Campo>)}</div>
+        <div id={id} className="bms-entra space-y-4 pt-4">
+          <Campo id={`${id}n`} rotulo="Nome"><Input id={`${id}n`} value={c.nome} maxLength={200} onChange={(e) => escrever({ nome: e.target.value })} className="h-11" /></Campo>
+          <Campo id={`${id}m`} rotulo="Morada"><Textarea id={`${id}m`} rows={2} value={c.morada ?? ""} maxLength={400} onChange={(e) => escrever({ morada: e.target.value })} /></Campo>
+          <div className="grid gap-4 sm:grid-cols-2">{CAMPOS.map(([k, nome, tipo]) => <Campo key={k} id={id + k} rotulo={nome}><Input id={id + k} type={tipo} inputMode={k === "nif" ? "numeric" : undefined} maxLength={k === "telefone" ? 40 : k === "nif" ? 20 : 200} value={c[k] ?? ""} onChange={(e) => escrever({ [k]: e.target.value })} className="h-11" /></Campo>)}</div>
           {erro ? <p role="alert" className="text-sm font-semibold text-destructive">{erro}</p> : null}
           <div className="flex flex-wrap items-center gap-3">
             <BotaoSecundario type="button" disabled={!mudou || semNome || aGravar} onClick={() => { setAGravar(true); setErro(null); guardar().then(() => setFeito(true), (e) => setErro(`Não foi possível guardar. ${mensagemErro(e)}`)).finally(() => setAGravar(false)); }}>{aGravar ? "A guardar…" : "Guardar os dados"}</BotaoSecundario>
