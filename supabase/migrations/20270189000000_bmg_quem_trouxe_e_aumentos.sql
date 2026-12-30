@@ -22,6 +22,11 @@ END;
 $guardas$;
 
 -- ---------- 1. Tabelas ----------
+/* De quantos em quantos meses se paga; vazio se não se sabe. */
+CREATE FUNCTION public.bmg_beta_meses_pagamento(p_periodicidade text)
+RETURNS integer LANGUAGE sql IMMUTABLE SET search_path = ''
+AS $function$ SELECT CASE lower(btrim(coalesce(p_periodicidade, ''))) WHEN 'mensal' THEN 1 WHEN 'trimestral' THEN 3 WHEN 'semestral' THEN 6 WHEN 'anual' THEN 12 END $function$;
+
 CREATE TABLE public.bmg_beta_aumentos (
   id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   organization_id uuid NOT NULL REFERENCES public.anew_organizations (id) ON DELETE CASCADE,
@@ -29,6 +34,7 @@ CREATE TABLE public.bmg_beta_aumentos (
   cliente_id      uuid NOT NULL REFERENCES public.bmg_beta_clientes (id) ON DELETE CASCADE,
   valor_antes     numeric(12, 2) NOT NULL CHECK (valor_antes >= 0),
   valor_depois    numeric(12, 2) NOT NULL CHECK (valor_depois > 0),
+  meses           integer NULL,  -- de quantos em quantos meses se pagava quando se marcou
   desde           date NOT NULL,
   nota            text NULL CHECK (length(nota) <= 1000),
   aplicado_em     timestamptz NULL,
@@ -51,7 +57,7 @@ ALTER TABLE public.bmg_beta_indicacoes
   ADD COLUMN aumento_id uuid NULL REFERENCES public.bmg_beta_aumentos (id) ON DELETE CASCADE,
   DROP CONSTRAINT bmg_beta_indicacoes_tipo_check,
   DROP CONSTRAINT bmg_beta_indicacoes_contacto,
-  ADD CONSTRAINT bmg_beta_indicacoes_tipo_check CHECK (tipo IN ('pessoa', 'cliente', 'aumento') AND ((tipo = 'aumento') = (aumento_id IS NOT NULL))),
+  ADD CONSTRAINT bmg_beta_indicacoes_tipo_check CHECK (tipo IN ('pessoa', 'cliente', 'aumento') AND ((tipo = 'aumento') = (aumento_id IS NOT NULL)) AND (tipo <> 'aumento' OR negocio_id IS NULL)),
   -- uma pessoa ou um cliente indicado traz contacto; o que a equipa escreve já está na ficha
   ADD CONSTRAINT bmg_beta_indicacoes_contacto CHECK (origem = 'equipa' OR telefone IS NOT NULL OR email IS NOT NULL);
 CREATE UNIQUE INDEX bmg_beta_indicacoes_aumento_idx ON public.bmg_beta_indicacoes (aumento_id) WHERE aumento_id IS NOT NULL;
@@ -94,19 +100,22 @@ AS $function$
   casa AS (
     SELECT i.id, i.recusada_em, i.por_confirmar IS NOT NULL AS espera, coalesce(i.pct, r.cliente_pct) AS pct, coalesce(i.meses, 1) AS meses, n.fase, k.id AS contrato, k.data_inicio, k.data_fim, k.estado AS contrato_estado,
            -- numa renovação só conta o que se paga a mais; e um aumento que veio depois é de quem o conseguiu
-           coalesce(round(coalesce(au.valor_antes, k.valor_avenca) / CASE lower(btrim(coalesce(k.periodicidade_pagamento, ''))) WHEN 'mensal' THEN 1 WHEN 'trimestral' THEN 3 WHEN 'semestral' THEN 6 WHEN 'anual' THEN 12 END, 2), n.valor_mensal)
+           -- (se depois desceu, conta o que se paga agora)
+           coalesce(round(least(au.valor_antes / au.meses, k.valor_avenca / CASE lower(btrim(coalesce(k.periodicidade_pagamento, ''))) WHEN 'mensal' THEN 1 WHEN 'trimestral' THEN 3 WHEN 'semestral' THEN 6 WHEN 'anual' THEN 12 END), 2), n.valor_mensal)
              - CASE WHEN n.renova_contrato_id IS NULL THEN 0 ELSE coalesce(round(v.valor_avenca / CASE lower(btrim(coalesce(v.periodicidade_pagamento, ''))) WHEN 'mensal' THEN 1 WHEN 'trimestral' THEN 3 WHEN 'semestral' THEN 6 WHEN 'anual' THEN 12 END, 2), 0) END AS mes
       FROM i CROSS JOIN regras r
       JOIN public.bmg_beta_negocios n ON n.id = i.negocio_id AND n.deleted_at IS NULL
       LEFT JOIN LATERAL (SELECT c.* FROM public.bmg_beta_contratos c WHERE c.negocio_id = n.id AND c.deleted_at IS NULL AND c.tem_avenca AND c.estado <> 'rascunho'
                           ORDER BY (c.estado = 'ativo') DESC, c.data_inicio, c.id LIMIT 1) k ON true
       LEFT JOIN public.bmg_beta_contratos v ON v.id = n.renova_contrato_id
-      LEFT JOIN LATERAL (SELECT a.valor_antes FROM public.bmg_beta_aumentos a WHERE a.contrato_id = k.id AND a.aplicado_em IS NOT NULL ORDER BY a.desde, a.created_at LIMIT 1) au ON true
+      LEFT JOIN LATERAL (SELECT a.valor_antes, a.meses FROM public.bmg_beta_aumentos a WHERE a.contrato_id = k.id AND a.aplicado_em IS NOT NULL ORDER BY a.desde, a.created_at LIMIT 1) au ON true
      WHERE i.tipo = 'cliente'
     UNION ALL
     -- um aumento: a parte que se paga a mais, desde o dia em que vale
     SELECT i.id, i.recusada_em, i.por_confirmar IS NOT NULL, coalesce(i.pct, r.cliente_pct), coalesce(i.meses, 1), CASE WHEN a.aplicado_em IS NOT NULL THEN 'em_servico' ELSE 'contrato' END,
-           k.id, a.desde, k.data_fim, k.estado, round((a.valor_depois - a.valor_antes) / CASE lower(btrim(coalesce(k.periodicidade_pagamento, ''))) WHEN 'mensal' THEN 1 WHEN 'trimestral' THEN 3 WHEN 'semestral' THEN 6 WHEN 'anual' THEN 12 END, 2)
+           -- nunca antes de se ter escrito: uma data antiga não dá meses já ganhos
+           k.id, greatest(a.desde, (a.created_at AT TIME ZONE 'Europe/Lisbon')::date), k.data_fim, k.estado,
+           round(greatest(CASE WHEN a.aplicado_em IS NOT NULL AND a.meses = CASE lower(btrim(coalesce(k.periodicidade_pagamento, ''))) WHEN 'mensal' THEN 1 WHEN 'trimestral' THEN 3 WHEN 'semestral' THEN 6 WHEN 'anual' THEN 12 END THEN least(a.valor_depois, k.valor_avenca) ELSE a.valor_depois END - a.valor_antes, 0) / a.meses, 2)
       FROM i CROSS JOIN regras r
       JOIN public.bmg_beta_aumentos a ON a.id = i.aumento_id
       JOIN public.bmg_beta_contratos k ON k.id = a.contrato_id AND k.deleted_at IS NULL
@@ -206,13 +215,14 @@ AS $function$
 DECLARE
   v_agora numeric;
   v_certo numeric;
+  v_meses integer;
 BEGIN
-  SELECT k.valor_avenca INTO v_agora FROM public.bmg_beta_contratos k WHERE k.id = NEW.contrato_id;
+  SELECT k.valor_avenca, public.bmg_beta_meses_pagamento(k.periodicidade_pagamento) INTO v_agora, v_meses FROM public.bmg_beta_contratos k WHERE k.id = NEW.contrato_id;
   IF coalesce(v_agora, 0) <= 0 THEN RETURN NEW; END IF;
   -- já está marcada e vale nesse dia, ou já vale mas esse dia é anterior
   SELECT a.valor_depois INTO v_certo FROM public.bmg_beta_aumentos a WHERE a.contrato_id = NEW.contrato_id AND a.aplicado_em IS NULL AND a.desde <= NEW.periodo_inicio;
   IF NOT FOUND THEN
-    SELECT a.valor_antes INTO v_certo FROM public.bmg_beta_aumentos a WHERE a.contrato_id = NEW.contrato_id AND a.aplicado_em IS NOT NULL AND a.desde > NEW.periodo_inicio ORDER BY a.desde, a.created_at LIMIT 1;
+    SELECT a.valor_antes INTO v_certo FROM public.bmg_beta_aumentos a WHERE a.contrato_id = NEW.contrato_id AND a.aplicado_em IS NOT NULL AND a.desde > NEW.periodo_inicio AND a.meses IS NOT DISTINCT FROM v_meses ORDER BY a.desde, a.created_at LIMIT 1;
   END IF;
   IF v_certo > 0 AND v_certo <> v_agora THEN
     NEW.valor := CASE WHEN NEW.valor = v_agora THEN v_certo ELSE round(NEW.valor * v_certo / v_agora, 2) END;
@@ -220,6 +230,20 @@ BEGIN
   RETURN NEW;
 END;
 $function$;
+/* Com uma mudança marcada, o valor e a periodicidade não se mexem à mão: ao chegar o dia, a mudança apagava o que se escreveu. */
+CREATE FUNCTION public.bmg_beta_trg_contrato_avenca_marcada()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
+AS $function$
+BEGIN
+  IF EXISTS (SELECT 1 FROM public.bmg_beta_aumentos a WHERE a.contrato_id = NEW.id AND a.aplicado_em IS NULL) THEN
+    RAISE EXCEPTION 'BMS646: há uma mudança da avença marcada. Tira-a primeiro, no cartão do contrato.' USING ERRCODE = '23514';
+  END IF;
+  RETURN NEW;
+END;
+$function$;
+CREATE TRIGGER bmg_beta_contratos_avenca_marcada BEFORE UPDATE OF valor_avenca, periodicidade_pagamento, tem_avenca ON public.bmg_beta_contratos FOR EACH ROW
+  WHEN (NEW.valor_avenca IS DISTINCT FROM OLD.valor_avenca OR NEW.periodicidade_pagamento IS DISTINCT FROM OLD.periodicidade_pagamento OR NEW.tem_avenca IS DISTINCT FROM OLD.tem_avenca)
+  EXECUTE FUNCTION public.bmg_beta_trg_contrato_avenca_marcada();
 CREATE TRIGGER bmg_beta_faturas_valor BEFORE INSERT ON public.bmg_beta_faturas FOR EACH ROW WHEN (NEW.contrato_id IS NOT NULL AND NEW.periodo_inicio IS NOT NULL)
   EXECUTE FUNCTION public.bmg_beta_trg_fatura_valor();
 
@@ -233,16 +257,18 @@ DECLARE
 BEGIN
   FOR a IN
     SELECT x.id, x.contrato_id, x.valor_depois, k.titulo, k.negocio_id,
-           round(x.valor_depois / CASE lower(btrim(coalesce(k.periodicidade_pagamento, ''))) WHEN 'mensal' THEN 1 WHEN 'trimestral' THEN 3 WHEN 'semestral' THEN 6 WHEN 'anual' THEN 12 END, 2) AS mes
+           round(x.valor_depois / public.bmg_beta_meses_pagamento(k.periodicidade_pagamento), 2) AS mes
       FROM public.bmg_beta_aumentos x JOIN public.bmg_beta_contratos k ON k.id = x.contrato_id
      WHERE x.organization_id = p_org AND x.aplicado_em IS NULL AND x.desde <= (now() AT TIME ZONE 'Europe/Lisbon')::date
        AND k.deleted_at IS NULL AND k.estado IN ('ativo', 'suspenso')
+       AND (k.data_fim IS NULL OR x.desde <= k.data_fim)  -- depois do fim, manda o contrato que o renovou
      ORDER BY x.id FOR UPDATE OF x
   LOOP
     BEGIN
+      -- primeiro deixa de estar marcada, senão o contrato não deixava mudar o valor
+      UPDATE public.bmg_beta_aumentos SET aplicado_em = now() WHERE id = a.id;
       UPDATE public.bmg_beta_contratos SET valor_avenca = a.valor_depois WHERE id = a.contrato_id;
       IF a.mes IS NOT NULL THEN UPDATE public.bmg_beta_negocios SET valor_mensal = a.mes WHERE id = a.negocio_id; END IF;
-      UPDATE public.bmg_beta_aumentos SET aplicado_em = now() WHERE id = a.id;
       v_n := v_n + 1;
     EXCEPTION WHEN OTHERS THEN
       PERFORM public.bmg_beta_cobranca_falhou(p_org, 'contrato', a.contrato_id, a.titulo, SQLERRM, SQLSTATE);
@@ -334,6 +360,7 @@ BEGIN
     IF i.quem_pessoa_id = p_quem THEN RETURN; END IF;
     IF i.origem = 'colega' THEN RAISE EXCEPTION 'BMS641: foi o próprio colega que indicou este cliente. Se não está certo, trata-se nos Prémios.' USING ERRCODE = '23514'; END IF;
     IF i.recusada_em IS NOT NULL AND NOT v_gere THEN RAISE EXCEPTION 'BMS642: quem gere os prémios já decidiu que esta não conta.' USING ERRCODE = '23514'; END IF;
+    IF i.por_confirmar IS NULL AND NOT v_gere THEN RAISE EXCEPTION 'BMS642: quem gere os prémios já confirmou esta. Só essa pessoa a muda.' USING ERRCODE = '23514'; END IF;
     -- o que já se pagou fica escrito, mesmo que se tenha anulado
     IF EXISTS (SELECT 1 FROM public.bmg_beta_premios_pagos q WHERE q.indicacao_id = i.id) THEN RAISE EXCEPTION 'BMS643: já se registou um prémio por isto. Trata-se nos Prémios.' USING ERRCODE = '23514'; END IF;
     DELETE FROM public.bmg_beta_indicacoes WHERE id = i.id;
@@ -369,7 +396,7 @@ DECLARE
 BEGIN
   -- ninguém faz cobranças deste contrato enquanto o valor muda
   PERFORM pg_advisory_xact_lock(hashtext('bmg_beta_cobrancas:' || v_mae::text));
-  SELECT * INTO k FROM public.bmg_beta_contratos x WHERE x.id = p_contrato AND x.organization_id = v_mae AND x.deleted_at IS NULL FOR UPDATE;
+  SELECT * INTO k FROM public.bmg_beta_contratos x WHERE x.id = p_contrato AND x.organization_id = v_mae AND x.deleted_at IS NULL FOR UPDATE NOWAIT;
   IF NOT FOUND THEN RAISE EXCEPTION 'BMS645: este contrato já não existe.' USING ERRCODE = '23514'; END IF;
   IF k.estado NOT IN ('ativo', 'suspenso') OR NOT k.tem_avenca OR coalesce(k.valor_avenca, 0) <= 0 THEN
     RAISE EXCEPTION 'BMS645: só se muda a avença de um contrato a decorrer que tenha valor.' USING ERRCODE = '23514';
@@ -383,13 +410,15 @@ BEGIN
   IF v_feita IS NOT NULL THEN
     RAISE EXCEPTION 'BMS647: já se fez a cobrança que começa a %. Escolhe um dia depois desse.', to_char(v_feita, 'DD/MM/YYYY') USING ERRCODE = '23514';
   END IF;
-  INSERT INTO public.bmg_beta_aumentos (organization_id, contrato_id, cliente_id, valor_antes, valor_depois, desde, nota, criado_por)
-  VALUES (v_mae, k.id, k.cliente_id, k.valor_avenca, v_valor, v_desde, nullif(left(btrim(coalesce(p_dados ->> 'nota', '')), 1000), ''), public.bmg_beta_premios_utilizador())
+  INSERT INTO public.bmg_beta_aumentos (organization_id, contrato_id, cliente_id, valor_antes, valor_depois, meses, desde, nota, criado_por)
+  VALUES (v_mae, k.id, k.cliente_id, k.valor_avenca, v_valor, public.bmg_beta_meses_pagamento(k.periodicidade_pagamento), v_desde, nullif(left(btrim(coalesce(p_dados ->> 'nota', '')), 1000), ''), public.bmg_beta_premios_utilizador())
   RETURNING id INTO v_id;
   IF v_quem IS NOT NULL AND v_valor > k.valor_avenca THEN PERFORM public.bmg_beta_trouxe_gravar(p_org, NULL, v_id, v_quem); END IF;
   PERFORM public.bmg_beta_aumentos_aplicar(v_mae);
   RETURN v_id;
-EXCEPTION WHEN invalid_text_representation OR invalid_datetime_format OR datetime_field_overflow OR numeric_value_out_of_range THEN
+EXCEPTION WHEN lock_not_available THEN
+  RAISE EXCEPTION 'BMS646: este contrato está a ser mexido agora. Tenta outra vez daqui a pouco.' USING ERRCODE = '23514';
+WHEN invalid_text_representation OR invalid_datetime_format OR datetime_field_overflow OR numeric_value_out_of_range THEN
   RAISE EXCEPTION 'BMS645: vê o valor e o dia.' USING ERRCODE = '23514';
 END;
 $function$;
@@ -421,7 +450,7 @@ DO $portas$
 DECLARE f record;
 BEGIN
   FOR f IN SELECT p.oid::regprocedure AS nome, p.proname FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace
-            AND p.proname IN ('bmg_beta_trg_fatura_valor', 'bmg_beta_aumentos_aplicar', 'bmg_beta_cobrancas_gerar_base', 'bmg_beta_cobrancas_gerar_interno', 'bmg_beta_trouxe_exigir', 'bmg_beta_trouxe_ler',
+            AND p.proname IN ('bmg_beta_meses_pagamento', 'bmg_beta_trg_contrato_avenca_marcada', 'bmg_beta_trg_fatura_valor', 'bmg_beta_aumentos_aplicar', 'bmg_beta_cobrancas_gerar_base', 'bmg_beta_cobrancas_gerar_interno', 'bmg_beta_trouxe_exigir', 'bmg_beta_trouxe_ler',
                               'bmg_beta_trouxe_gravar', 'bmg_beta_avenca_mudar', 'bmg_beta_avenca_desmarcar') LOOP
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC, anon, authenticated', f.nome);
     IF f.proname IN ('bmg_beta_trouxe_ler', 'bmg_beta_trouxe_gravar', 'bmg_beta_avenca_mudar', 'bmg_beta_avenca_desmarcar') THEN EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO authenticated', f.nome); END IF;

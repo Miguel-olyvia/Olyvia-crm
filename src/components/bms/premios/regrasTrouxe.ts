@@ -15,7 +15,7 @@ export function procurarColegas(l: readonly Colega[], texto: string, max = 6): C
 }
 /** Porque é que já não se muda aqui, ou null. */
 export const presoPorque = (e: Escrita | undefined, gere: boolean): string | null =>
-  !e ? null : e.pelo_colega ? "Foi o próprio que indicou, nos Prémios." : e.paga ? "Já se registou um prémio por isto." : e.recusada && !gere ? "Quem gere os prémios decidiu que esta não conta." : null;
+  !e ? null : e.pelo_colega ? "Foi o próprio que indicou, nos Prémios." : e.paga ? "Já se registou um prémio por isto." : e.recusada && !gere ? "Quem gere os prémios decidiu que esta não conta." : !e.por_confirmar && !gere ? "Já foi confirmado por quem gere os prémios." : null;
 
 export interface FormAvenca { valor: string; desde: string; nota: string; quem: string | null }
 /** O dia 1 do mês que vem, que é quando uma avença costuma mudar. */

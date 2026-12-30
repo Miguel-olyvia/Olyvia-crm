@@ -7,7 +7,7 @@ describe("quem trouxe e a mudança da avença", () => {
     expect(procurarColegas(l, "ang so").map((x) => x.id)).toEqual(["1"]); expect(procurarColegas(l, "ana")).toEqual([]); expect(procurarColegas(l, "bmclean").map((x) => x.id)).toEqual(["2"]); expect(procurarColegas(l, " ")).toEqual([]);
   });
   it("não se troca o que o colega indicou, o que já se pagou, nem o recusado por quem não gere", () => {
-    expect(presoPorque(undefined, false)).toBeNull(); expect(presoPorque(e, false)).toBeNull(); expect(presoPorque({ ...e, pelo_colega: true }, true)).toMatch(/próprio/); expect(presoPorque({ ...e, paga: true }, true)).toMatch(/prémio/);
+    expect(presoPorque(undefined, false)).toBeNull(); expect(presoPorque(e, true)).toBeNull(); expect(presoPorque(e, false)).toMatch(/confirmado/); expect(presoPorque({ ...e, por_confirmar: true }, false)).toBeNull(); expect(presoPorque({ ...e, pelo_colega: true }, true)).toMatch(/próprio/); expect(presoPorque({ ...e, paga: true }, true)).toMatch(/prémio/);
     expect(presoPorque({ ...e, recusada: true }, false)).toMatch(/não conta/); expect(presoPorque({ ...e, recusada: true }, true)).toBeNull();
   });
   it("faz a conta do aumento e diz o que falta", () => {
