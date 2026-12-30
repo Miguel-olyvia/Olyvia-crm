@@ -83,6 +83,12 @@ const escolher = async (dialogo: HTMLElement, campo: RegExp, opcao: string) => {
   fireEvent.keyDown(within(dialogo).getByRole("combobox", { name: campo }), { key: "Enter" });
   fireEvent.click(await screen.findByRole("option", { name: opcao }));
 };
+/** As organizações marcam-se numa lista de várias escolhas, que se fecha com Escape. */
+const marcarOrganizacoes = async (dialogo: HTMLElement, ...nomes: string[]) => {
+  fireEvent.click(within(dialogo).getByLabelText(/^Organizações/));
+  for (const nome of nomes) fireEvent.click(await screen.findByRole("checkbox", { name: nome }));
+  fireEvent.keyDown(screen.getByRole("checkbox", { name: nomes[0] }), { key: "Escape" });
+};
 const escrever = (dialogo: HTMLElement, campo: RegExp, valor: string) =>
   fireEvent.change(within(dialogo).getByLabelText(campo), { target: { value: valor } });
 
@@ -301,7 +307,7 @@ describe("Utilizadores: formulário", () => {
     escrever(form, /^Email/, "rita@exemplo.pt");
     escrever(form, /^Palavra-passe/, "segredo123");
     irParaTab(/Vínculos/, form);
-    await escolher(form, /Organização/, "Aurora Remodelações");
+    await marcarOrganizacoes(form, "Aurora Remodelações");
     await escolher(form, /Role/, "Comercial");
     fireEvent.click(within(form).getByRole("button", { name: "Criar utilizador" }));
     await waitFor(() => expect(acoes().criar).toHaveBeenCalled());
@@ -318,7 +324,7 @@ describe("Utilizadores: formulário", () => {
     escrever(form, /^Email/, "rita@exemplo.pt");
     escrever(form, /^Palavra-passe/, "segredo123");
     irParaTab(/Vínculos/, form);
-    await escolher(form, /Organização/, "Aurora Remodelações");
+    await marcarOrganizacoes(form, "Aurora Remodelações");
     await escolher(form, /Role/, "Comercial");
     fireEvent.click(within(form).getByRole("button", { name: "Criar utilizador" }));
     expect(await within(form).findByRole("alert")).toHaveTextContent("Já existe uma conta com este email");

@@ -50,6 +50,8 @@ export type ResultadoMutacao = { ok: true } | { ok: false; erro: string };
 export interface Vinculo {
   organizacaoId: string;
   roleId: string;
+  /** Só no formulário, num vínculo por gravar: as outras organizações onde a mesma role também vale (ver `desdobrarVinculos`). */
+  outrasOrganizacoes?: string[];
   ativo: boolean;
   /** Âmbito por permissão com âmbito; o que não estiver aqui é "OWNED". */
   ambitos: Record<string, Ambito>;

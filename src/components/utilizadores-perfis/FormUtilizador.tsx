@@ -9,10 +9,12 @@ import { AbaDadosUtilizador } from "./AbaDadosUtilizador";
 import { AbaForm, ListaAbasForm, Tabs, TabsContent } from "./AbaForm";
 import { AbaVinculosForm, type AcoesVinculos } from "./AbaVinculosForm";
 import { CampoPessoaRh } from "./CampoPessoaRh";
+import { CopiarAcessos } from "./CopiarAcessos";
 import type { ResultadoForm } from "./FormRole";
 import type { Editor } from "./logica";
 import { PainelFormulario } from "./PainelFormulario";
 import { pessoaALigar, temVinculoNaOrganizacao, type EstadoPessoaRh } from "./pessoaRh";
+import { desdobrarVinculos, mudarOrganizacoes } from "./regrasVinculos";
 import { RodapeForm } from "./RodapeForm";
 import { SeparadorPermissoesUtilizador } from "./SeparadorPermissoesUtilizador";
 import {
@@ -59,7 +61,9 @@ const ID_DO_CAMPO: Record<CampoUtilizador, string> = {
   nome: "nome", email: "email", telefone: "telefone", palavraPasse: "palavraPasse", vinculos: "v0-org",
 };
 
-function acoesDeVinculos(valores: ValoresFormUtilizador, mudar: (p: Partial<ValoresFormUtilizador>) => void): AcoesVinculos {
+function acoesDeVinculos(
+  valores: ValoresFormUtilizador, mudar: (p: Partial<ValoresFormUtilizador>) => void, { roles, organizacoes, editor }: Pick<InteriorProps, "roles" | "organizacoes" | "editor">,
+): AcoesVinculos {
   return {
     // Mudar a organização limpa a role (cada organização oferece as suas).
     mudar: (indice, parcial) => mudar({
@@ -69,22 +73,28 @@ function acoesDeVinculos(valores: ValoresFormUtilizador, mudar: (p: Partial<Valo
         return { ...v, ...(mudouOrg ? { roleId: "", ambitos: {} } : {}), ...parcial };
       }),
     }),
+    mudarOrganizacoes: (indice, ids) => mudar({
+      vinculos: valores.vinculos.map((v, i) => (i === indice ? mudarOrganizacoes(v, ids, roles, organizacoes, editor) : v)),
+    }),
     adicionar: () => mudar({ vinculos: [...valores.vinculos, vinculoVazio()] }),
     remover: (indice) => mudar({ vinculos: valores.vinculos.filter((_, i) => i !== indice) }),
   };
 }
 
 /** Os valores do formulário, os erros (só depois de tentar enviar) e o que deles se deriva. */
-function useEstadoUtilizador({ form, utilizador, utilizadores, podeEditar, podeMudarPalavraPasse, aoSujar }: InteriorProps, tentou: boolean) {
+function useEstadoUtilizador(props: InteriorProps, tentou: boolean) {
+  const { form, utilizador, utilizadores, podeEditar, podeMudarPalavraPasse, aoSujar, roles, organizacoes } = props;
   const criar = form.modo === "criar";
   const [valores, setValores] = useState<ValoresFormUtilizador>(() => valoresIniciaisUtilizador(utilizador));
-  const erros = validarUtilizador(valores, utilizadores, { criar, idAtual: form.id });
+  // Um cartão com várias organizações vale por vários vínculos: é assim que se valida, mostra e grava.
+  const finais = useMemo(() => ({ ...valores, vinculos: desdobrarVinculos(valores.vinculos, roles, organizacoes) }), [valores, roles, organizacoes]);
+  const erros = validarUtilizador(finais, utilizadores, { criar, idAtual: form.id });
   const mudar = (parcial: Partial<ValoresFormUtilizador>) => { aoSujar(); setValores((v) => ({ ...v, ...parcial })); };
   return {
-    criar, valores, mudar, erros, mostrados: tentou ? erros : {}, acoes: acoesDeVinculos(valores, mudar),
+    criar, valores, finais, mudar, erros, mostrados: tentou ? erros : {}, acoes: acoesDeVinculos(valores, mudar, props),
     bloqueado: !criar && !!utilizador && !podeEditar(utilizador),
     mostrarPalavraPasse: criar || !utilizador || podeMudarPalavraPasse(utilizador),
-    previsao: useMemo(() => utilizadorDeValores(valores, form.id ?? "novo"), [valores, form.id]),
+    previsao: useMemo(() => utilizadorDeValores(finais, form.id ?? "novo"), [finais, form.id]),
   };
 }
 
@@ -98,7 +108,7 @@ function Interior(props: InteriorProps) {
   const [aGravar, setAGravar] = useState(false);
   const [erroGravar, setErroGravar] = useState<string | null>(null);
   const [pessoaRhId, setPessoaRhId] = useState("");
-  const { criar, valores, mudar, erros, mostrados, acoes, bloqueado, mostrarPalavraPasse, previsao } = useEstadoUtilizador(props, tentou);
+  const { criar, valores, finais, mudar, erros, mostrados, acoes, bloqueado, mostrarPalavraPasse, previsao } = useEstadoUtilizador(props, tentou);
   const marcas = abasComErroUtilizador(mostrados);
   // Ao criar, o criador escolhe os vínculos (o servidor valida); ao editar, gerir roles é users.manage_roles, como em /users.
   const vinculosBloqueados = bloqueado || (!criar && !podeGerirRoles);
@@ -115,10 +125,10 @@ function Interior(props: InteriorProps) {
       return;
     }
     setAGravar(true);
-    const r = await aoGravar(form, valores, utilizador);
+    const r = await aoGravar(form, finais, utilizador);
     if (!r.ok) { setAGravar(false); setErroGravar(r.erro); return; }
     // Só depois de o utilizador e os vínculos estarem gravados: a RPC exige membership ativa. Uma falha não desfaz a gravação.
-    const aLigar = pessoaALigar(pessoaRh, pessoaRhId, valores.vinculos);
+    const aLigar = pessoaALigar(pessoaRh, pessoaRhId, finais.vinculos);
     const alvo = criar ? r.id : form.id;
     let alerta: string | undefined;
     if (pessoaRh && aLigar && alvo) {
@@ -139,7 +149,7 @@ function Interior(props: InteriorProps) {
       <Tabs value={aba} onValueChange={(v) => setAba(v as AbaFormUtilizador)} className="flex min-h-0 flex-1 flex-col">
         <ListaAbasForm aria-label={t("usersProfiles.form.tabs")}>
           <AbaForm value="dados" rotulo={t("usersProfiles.form.user.tab.data")} comErros={marcas.dados} />
-          <AbaForm value="vinculos" rotulo={t("usersProfiles.form.user.tab.links")} contador={valores.vinculos.length} comErros={marcas.vinculos} />
+          <AbaForm value="vinculos" rotulo={t("usersProfiles.form.user.tab.links")} contador={finais.vinculos.length} comErros={marcas.vinculos} />
           <AbaForm value="permissoes" rotulo={t("usersProfiles.form.user.tab.permissions")} />
         </ListaAbasForm>
         <div className="min-h-0 flex-1 overflow-y-auto p-6">
@@ -151,7 +161,7 @@ function Interior(props: InteriorProps) {
                 <CampoPessoaRh
                   id={id} estado={pessoaRh} valor={pessoaRhId} bloqueado={bloqueado}
                   organizacao={organizacoes.find((o) => o.id === pessoaRh.organizacaoId)?.nome ?? t("usersProfiles.form.user.hrPerson.thisOrg")}
-                  temVinculo={temVinculoNaOrganizacao(valores.vinculos, pessoaRh.organizacaoId)}
+                  temVinculo={temVinculoNaOrganizacao(finais.vinculos, pessoaRh.organizacaoId)}
                   aoMudar={(v) => { props.aoSujar(); setPessoaRhId(v); }}
                 />
               ) : undefined}
@@ -161,6 +171,12 @@ function Interior(props: InteriorProps) {
             <AbaVinculosForm
               id={id} vinculos={valores.vinculos} erro={mostrados.vinculos} organizacoes={organizacoes} roles={roles}
               editor={editor} catalogo={catalogo} podeEditarAmbitos={podeGerirRoles} bloqueado={vinculosBloqueados} acoes={acoes}
+              copiar={criar ? (
+                <CopiarAcessos
+                  id={id} utilizadores={props.utilizadores} roles={roles} organizacoes={organizacoes} editor={editor}
+                  aoCopiar={(vinculos) => mudar({ vinculos })}
+                />
+              ) : undefined}
             />
           </TabsContent>
           <TabsContent value="permissoes" className="mt-0 space-y-3">

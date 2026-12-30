@@ -103,9 +103,12 @@ describe("FormUtilizador: Pessoa do RH", () => {
     const pessoaRh = estado();
     const { aoConcluir } = montar({ tipo: "utilizador", modo: "criar", aba: "vinculos" }, pessoaRh);
     const selects = () => [...document.querySelectorAll("select")];
-    fireEvent.change(selects()[0], { target: { value: "org-a" } });
-    await waitFor(() => expect(selects()[1]?.querySelector('option[value="r1"]')).toBeTruthy());
-    fireEvent.change(selects()[1], { target: { value: "r1" } });
+    fireEvent.click(screen.getByLabelText(/^Organizações/));
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Empresa A" }));
+    fireEvent.keyDown(screen.getByRole("checkbox", { name: "Empresa A" }), { key: "Escape" });
+    const daRole = () => selects().find((s) => s.querySelector('option[value="r1"]'));
+    await waitFor(() => expect(daRole()).toBeTruthy());
+    fireEvent.change(daRole() as HTMLSelectElement, { target: { value: "r1" } });
     fireEvent.mouseDown(screen.getByRole("tab", { name: /Dados/ }));
     fireEvent.change(await screen.findByLabelText(/^Nome/), { target: { value: "Teste" } });
     fireEvent.change(screen.getByLabelText(/^Email/), { target: { value: "teste@x.pt" } });

@@ -1,4 +1,4 @@
-// Um vínculo no formulário de utilizador: organização (sem repetir), role (só as que a organização oferece e se podem
+// Um vínculo no formulário de utilizador: uma ou várias organizações enquanto não está gravado (sem repetir), uma só depois, role (só as que a organização oferece e se podem
 // atribuir), remover, e o âmbito das permissões sensíveis. Não há «vínculo inativo» aqui: como em /users, tirar o vínculo
 // da lista é o que o desativa. Os âmbitos só se gravam num vínculo que já existe (rpc_update_user).
 import { Trash2 } from "lucide-react";
@@ -9,7 +9,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { FOCO } from "@/components/negocio-metas/estilos";
 import { AmbitosVinculoForm } from "./AmbitosVinculoForm";
 import { AJUDA_CAMPO, RotuloCampo } from "./CampoForm";
-import { permissoesComAmbito } from "./regrasVinculos";
+import { organizacoesDoVinculo, permissoesComAmbito } from "./regrasVinculos";
+import { SeletorOrganizacoes } from "./SeletorOrganizacoes";
 import type { Organizacao, Permissao, Role, Vinculo } from "./tipos";
 
 interface CartaoVinculoFormProps {
@@ -27,6 +28,7 @@ interface CartaoVinculoFormProps {
   podeRemover: boolean;
   comErro: boolean;
   aoMudar: (parcial: Partial<Vinculo>) => void;
+  aoMudarOrganizacoes: (ids: string[]) => void;
   aoRemover: () => void;
 }
 
@@ -48,7 +50,8 @@ function Seletor({ id, texto, placeholder, valor, opcoes, desativado, invalido, 
   return (
     <div className="space-y-1.5">
       <RotuloCampo para={id} texto={texto} obrigatorio />
-      <Select value={valor} disabled={desativado} onValueChange={aoMudar}>
+      {/* ao trocar as opções e o valor ao mesmo tempo, o <select> nativo do Radix avisa com vazio: não é escolha de ninguém */}
+      <Select value={valor} disabled={desativado} onValueChange={(v) => { if (v) aoMudar(v); }}>
         <SelectTrigger id={id} aria-required="true" aria-invalid={invalido ? true : undefined} className={CAMPO}>
           <SelectValue placeholder={placeholder} />
         </SelectTrigger>
@@ -66,6 +69,7 @@ export function CartaoVinculoForm(p: CartaoVinculoFormProps) {
   const n = indice + 1;
   const atual = p.roles.find((r) => r.id === v.roleId);
   const existe = !!v.membershipId;
+  const escolhidas = organizacoesDoVinculo(v);
   return (
     <section aria-labelledby={`${id}-titulo`} className="space-y-4 rounded-md border p-4">
       <div className="flex items-center justify-between gap-2">
@@ -79,22 +83,26 @@ export function CartaoVinculoForm(p: CartaoVinculoFormProps) {
         </Button>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Seletor
+        {existe ? <Seletor
           id={`${id}-org`} texto={t("usersProfiles.form.links.organization")} placeholder={t("usersProfiles.form.links.organization.placeholder")}
           valor={v.organizacaoId} opcoes={p.organizacoes} desativado={p.desativado} invalido={p.comErro && !v.organizacaoId}
           aoMudar={(organizacaoId) => p.aoMudar({ organizacaoId })}
-        />
+        /> : <SeletorOrganizacoes
+          id={`${id}-org`} opcoes={p.organizacoes} escolhidas={escolhidas} desativado={p.desativado}
+          invalido={p.comErro && !v.organizacaoId} aoMudar={p.aoMudarOrganizacoes}
+        />}
         <Seletor
           id={`${id}-role`} texto={t("usersProfiles.form.links.role")} placeholder={t("usersProfiles.form.links.role.placeholder")}
           valor={v.roleId} opcoes={p.roles} desativado={p.desativado} invalido={p.comErro && !v.roleId}
           aoMudar={(roleId) => p.aoMudar({ roleId })}
         />
       </div>
-      <AmbitosVinculoForm
+      {escolhidas.length > 1 && <p className={AJUDA_CAMPO}>{t(p.roles.length ? "usersProfiles.form.links.sameRole" : "usersProfiles.form.links.noCommonRole", { n: escolhidas.length })}</p>}
+      {atual && <AmbitosVinculoForm
         permissoes={permissoesComAmbito(atual, p.catalogo)} ambitos={v.ambitos} desativado={p.desativado || !p.podeEditarAmbitos || !existe}
         aoMudar={(ambitos) => p.aoMudar({ ambitos })}
-      />
-      {!existe && <p className={AJUDA_CAMPO}>{t("usersProfiles.form.links.scopeAfterCreate")}</p>}
+      />}
+      {!existe && permissoesComAmbito(atual, p.catalogo).length > 0 && <p className={AJUDA_CAMPO}>{t("usersProfiles.form.links.scopeAfterCreate")}</p>}
     </section>
   );
 }

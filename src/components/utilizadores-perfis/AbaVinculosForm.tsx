@@ -1,4 +1,5 @@
-// A aba "Vínculos" do formulário de utilizador: pelo menos um vínculo (organização + role), cada organização uma só vez.
+// A aba "Vínculos" do formulário de utilizador: pelo menos um vínculo (uma ou várias organizações + role), cada organização uma só vez.
+import type { ReactNode } from "react";
 import { Plus } from "lucide-react";
 import { useTranslation } from "@/hooks/useTranslation";
 import { cn } from "@/lib/utils";
@@ -12,6 +13,8 @@ import type { Organizacao, Permissao, Role, Vinculo } from "./tipos";
 
 export interface AcoesVinculos {
   mudar: (indice: number, parcial: Partial<Vinculo>) => void;
+  /** Num vínculo por gravar: uma ou várias organizações com a mesma role. */
+  mudarOrganizacoes: (indice: number, ids: string[]) => void;
   adicionar: () => void;
   remover: (indice: number) => void;
 }
@@ -30,20 +33,23 @@ interface AbaVinculosFormProps {
   /** Utilizador protegido (ou sem permissão): só se vê. */
   bloqueado: boolean;
   acoes: AcoesVinculos;
+  /** Só ao criar: escolher um utilizador e ficar com os mesmos vínculos. */
+  copiar?: ReactNode;
 }
 
-export function AbaVinculosForm({ id, vinculos, erro, organizacoes, roles, editor, catalogo, podeEditarAmbitos, bloqueado, acoes }: AbaVinculosFormProps) {
+export function AbaVinculosForm({ id, vinculos, erro, organizacoes, roles, editor, catalogo, podeEditarAmbitos, bloqueado, acoes, copiar }: AbaVinculosFormProps) {
   const { t } = useTranslation();
   const livre = haOrganizacaoLivre(organizacoes, vinculos);
   return (
     <div className="space-y-4">
       <p className={AJUDA_CAMPO}>{t("usersProfiles.form.links.intro")} {t("usersProfiles.form.links.onlyAssignable")}</p>
+      {copiar}
       <ErroCampo id={`${id}-vinculos-erro`} campo="vinculos" codigo={erro} />
       {vinculos.map((v, i) => (
         <CartaoVinculoForm
           key={i} id={`${id}-v${i}`} indice={i} vinculo={v} roles={rolesDoVinculo(roles, v, organizacoes, editor)} catalogo={catalogo} podeEditarAmbitos={podeEditarAmbitos}
           organizacoes={organizacoesLivres(organizacoes, vinculos, i)} desativado={bloqueado}
-          podeRemover={vinculos.length > 1} comErro={!!erro} aoMudar={(parcial) => acoes.mudar(i, parcial)} aoRemover={() => acoes.remover(i)}
+          podeRemover={vinculos.length > 1} comErro={!!erro} aoMudar={(parcial) => acoes.mudar(i, parcial)} aoMudarOrganizacoes={(ids) => acoes.mudarOrganizacoes(i, ids)} aoRemover={() => acoes.remover(i)}
         />
       ))}
       <div className="space-y-1.5">
