@@ -71,7 +71,7 @@ export function JanelaServico({ negocio: n, podeEditar, fechar, ficha }: { negoc
           </div>
         )}
       </JanelaForm>
-      {tarefa ? <PainelTarefa id={tarefa} fechar={() => setTarefa(null)} /> : null}
+      {tarefa ? <PainelTarefa id={tarefa} fechar={() => setTarefa(null)} irPara={setTarefa} /> : null}
     </>
   );
 }

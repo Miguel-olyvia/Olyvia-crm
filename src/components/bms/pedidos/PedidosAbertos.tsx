@@ -43,7 +43,7 @@ export function PedidosAbertos({ todos, mostrar, nomeCliente, nomeEdificio, vazi
           aoCriarTarefa={(id) => { abrir(null); setTarefa(id); }}
         />
       ) : null}
-      {tarefa ? <PainelTarefa id={tarefa} fechar={() => setTarefa(null)} /> : null}
+      {tarefa ? <PainelTarefa id={tarefa} fechar={() => setTarefa(null)} irPara={setTarefa} /> : null}
     </>
   );
 }

@@ -9,18 +9,21 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { Textarea } from "@/components/ui/textarea";
 import { useQuemPode } from "@/hooks/bms/useOrdensBms";
 import { useTecnicoDaRotina } from "@/hooks/bms/useTecnicoFixoBms";
-import { useAtribuirTarefa, useCancelarTarefa, useNomesTarefas, useTarefa } from "@/hooks/bms/useTarefasBms";
+import { useEquipaDaTarefa } from "@/hooks/bms/useAgendaBms";
+import { useAtribuirTarefa, useCancelarTarefa, useHojeLisboa, useNomesTarefas, useTarefa } from "@/hooks/bms/useTarefasBms";
 import { euros } from "@/lib/bms/tipos";
 import type { Tarefa } from "@/lib/bms/tiposOperacao";
 import { cn } from "@/lib/utils";
 import { BotaoPrincipal, BotaoSecundario, Campo, Carregando, Chip, ErroLeitura, Etiqueta, PAINEL, TOM, Vazio } from "../pecas";
+import { tituloSemNumero } from "../agenda/regrasTrabalhos";
+import { EquipaTarefa, MudarQuando, sabeMudar } from "./EquipaTarefa";
 import { AvisoLeitura, DadosTarefa } from "./pecasTarefas";
 import {
   podeMudarTecnico, textoCarga, textoIntervalo,
   type AvaliacaoTecnico,
 } from "./regrasTarefas";
 
-export function PainelTarefa({ id, fechar }: { id: string; fechar: () => void }) {
+export function PainelTarefa({ id, fechar, irPara }: { id: string; fechar: () => void; /** Ver o lugar de outro técnico na mesma tarefa. */ irPara: (id: string) => void }) {
   const { data: tarefa, isLoading, error } = useTarefa(id);
   return (
     <Sheet open onOpenChange={(o) => { if (!o) fechar(); }}>
@@ -41,25 +44,27 @@ export function PainelTarefa({ id, fechar }: { id: string; fechar: () => void })
             <Vazio titulo="Esta tarefa não existe ou já não está disponível." texto="Pode ter sido apagada, ou pertence a outra empresa." />
           </>
         ) : (
-          <Detalhe tarefa={tarefa} fechar={fechar} />
+          <Detalhe key={tarefa.id} tarefa={tarefa} fechar={fechar} irPara={irPara} />
         )}
       </SheetContent>
     </Sheet>
   );
 }
 
-function Detalhe({ tarefa, fechar }: { tarefa: Tarefa; fechar: () => void }) {
+function Detalhe({ tarefa, fechar, irPara }: { tarefa: Tarefa; fechar: () => void; irPara: (id: string) => void }) {
   const nomes = useNomesTarefas([tarefa]);
   const editavel = podeMudarTecnico(tarefa);
   // Uma só mutação de cada para o painel todo: enquanto uma escrita está pendente, todos os botões ficam desativados.
   const atribuir = useAtribuirTarefa();
-  const cancelar = useCancelarTarefa();
+  const cancelar = useCancelarTarefa(), hoje = useHojeLisboa(), equipa = useEquipaDaTarefa(tarefa).data;
+  // com lugares por preencher, ao escolher um passa-se logo ao seguinte
+  const seguinte = () => { const livre = equipa?.find((t) => t.id !== tarefa.id && t.estado === "por_atribuir"); if (livre) irPara(livre.id); else fechar(); };
   const escritas: Escritas = { atribuir, cancelar, ocupado: atribuir.isPending || cancelar.isPending };
   return (
     <div className="space-y-8">
       <SheetHeader className="space-y-2 pr-12 text-left">
         <Etiqueta>Tarefa</Etiqueta>
-        <SheetTitle className="break-words text-2xl font-semibold leading-tight">{tarefa.titulo}</SheetTitle>
+        <SheetTitle className="break-words text-2xl font-semibold leading-tight">{(equipa?.length ?? 0) > 1 ? tituloSemNumero(tarefa.titulo) : tarefa.titulo}</SheetTitle>
         <SheetDescription className="sr-only">O detalhe da tarefa e a escolha do técnico.</SheetDescription>
       </SheetHeader>
       {tarefa.devolvida_em && !tarefa.tecnico_pessoa_id ? (
@@ -68,9 +73,11 @@ function Detalhe({ tarefa, fechar }: { tarefa: Tarefa; fechar: () => void }) {
       <AvisoLeitura erro={nomes.erro} texto="Faltam nomes de clientes, edifícios ou ativos." />
       <DadosTarefa tarefa={tarefa} nomes={nomes} />
       <BotaoSecundario asChild className="w-full"><Link to={`/bmg/edificios/${tarefa.edificio_id}?ver=3d${tarefa.ativo_id ? `&ativo=${tarefa.ativo_id}` : ""}`}><Box className="h-4 w-4" aria-hidden="true" />Ver no edifício em 3D</Link></BotaoSecundario>
+      <EquipaTarefa tarefa={tarefa} irPara={irPara} ocupado={escritas.ocupado} />
       {editavel ? (
         <>
-          <AtribuirTecnico tarefa={tarefa} fechar={fechar} escritas={escritas} />
+          {sabeMudar(tarefa) ? <MudarQuando tarefa={tarefa} hoje={hoje} ocupado={escritas.ocupado} /> : null}
+          <AtribuirTecnico tarefa={tarefa} fechar={seguinte} escritas={escritas} />
           <AcoesTarefa tarefa={tarefa} fechar={fechar} escritas={escritas} />
         </>
       ) : (
@@ -104,7 +111,7 @@ function AtribuirTecnico({ tarefa, fechar, escritas }: { tarefa: Tarefa; fechar:
   return (
     <section aria-labelledby="atribuir-titulo" className="space-y-4">
       <div>
-        <h3 id="atribuir-titulo" className="text-xl font-semibold">Quem vai?</h3>
+        <h3 id="atribuir-titulo" className="text-xl font-semibold">{tarefa.tecnico_pessoa_id ? "Trocar por quem?" : "Quem vai?"}</h3>
         <p className="mt-1 text-sm text-muted-foreground">
           Os melhores vêm primeiro: têm a especialidade, estão livres a essa hora e trabalham na zona.
         </p>
@@ -125,12 +132,12 @@ function AtribuirTecnico({ tarefa, fechar, escritas }: { tarefa: Tarefa; fechar:
           ) : (
             <p className="text-xs text-muted-foreground">Só aparecem as ausências que tens permissão para ver. Ao atribuir, a Olyvia confirma sempre.</p>
           )}
-          <ListaTecnicos avaliacoes={lista.internos} escolher={escolher} aGravar={aGravar} ocupado={ocupado} />
+          <ListaTecnicos trocar={!!tarefa.tecnico_pessoa_id} avaliacoes={lista.internos} escolher={escolher} aGravar={aGravar} ocupado={ocupado} />
           {foraDaCasa.length > 0 ? (
             <div className="space-y-3">
               <Etiqueta>Subcontratados</Etiqueta>
               {verFora ? null : <p className="text-sm text-muted-foreground">Aparecem porque nenhum técnico interno com a especialidade está livre nessa hora.</p>}
-              <ListaTecnicos avaliacoes={foraDaCasa} escolher={escolher} aGravar={aGravar} ocupado={ocupado} />
+              <ListaTecnicos trocar={!!tarefa.tecnico_pessoa_id} avaliacoes={foraDaCasa} escolher={escolher} aGravar={aGravar} ocupado={ocupado} />
             </div>
           ) : lista.subcontratadosEscondidos > 0 ? (
             <BotaoSecundario type="button" className="w-full" onClick={() => setVerFora(true)}>
@@ -143,8 +150,8 @@ function AtribuirTecnico({ tarefa, fechar, escritas }: { tarefa: Tarefa; fechar:
   );
 }
 
-function ListaTecnicos({ avaliacoes, escolher, aGravar, ocupado }: {
-  avaliacoes: AvaliacaoTecnico[]; escolher: (a: AvaliacaoTecnico) => void; aGravar: string | null; ocupado: boolean;
+function ListaTecnicos({ avaliacoes, escolher, aGravar, ocupado, trocar }: {
+  trocar: boolean; avaliacoes: AvaliacaoTecnico[]; escolher: (a: AvaliacaoTecnico) => void; aGravar: string | null; ocupado: boolean;
 }) {
   if (avaliacoes.length === 0) return <p className="text-sm text-muted-foreground">Nenhum técnico interno.</p>;
   return (
@@ -187,8 +194,8 @@ function ListaTecnicos({ avaliacoes, escolher, aGravar, ocupado }: {
               <div className="shrink-0 sm:text-right">
                 {a.podeEscolher ? (
                   <BotaoPrincipal type="button" onClick={() => escolher(a)} disabled={ocupado} className="w-full sm:w-auto"
-                    aria-label={`Atribuir a ${t.nome}`}>
-                    {aGravar === t.pessoa_id ? "A atribuir…" : "Atribuir"}
+                    aria-label={trocar ? `Trocar por ${t.nome}` : `Atribuir a ${t.nome}`}>
+                    {aGravar === t.pessoa_id ? (trocar ? "A trocar…" : "A atribuir…") : trocar ? "Trocar" : "Atribuir"}
                   </BotaoPrincipal>
                 ) : (
                   <p id={idMotivo} className="flex max-w-xs items-start gap-1 text-sm text-muted-foreground">

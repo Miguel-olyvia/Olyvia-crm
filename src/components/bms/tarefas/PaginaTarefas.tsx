@@ -1,14 +1,14 @@
 // BMLar Beta (18/12/2026): Tarefas, a área onde a BMG Services distribui o trabalho (especificação, secções 10 e 4.2). Só a mãe.
-// Quatro atalhos com o número de cada um (sem técnico, hoje, em curso, feitas), os filtros recolhidos, a lista por dia e,
+// Cinco atalhos com o número de cada um (sem técnico, com técnico, hoje, em curso, feitas), os filtros recolhidos, a lista por dia e,
 // ao abrir uma tarefa (também por ?tarefa=<id>), o detalhe com o ecrã «Atribuir técnico» (secção 10.3).
 // Filtros no endereço: ?periodo=hoje|semana|28dias&servico=&edificio=&estado=<estado>|todos&tarefa=<id>.
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { RefreshCw, Search, SlidersHorizontal } from "lucide-react";
+import { Building2, Network, RefreshCw, Search, SlidersHorizontal } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
-import { useEdificios, useEscopoBms } from "@/hooks/bms/useBms";
-import { useTarefas } from "@/hooks/bms/useOperacao";
+import { useEdificios, useEscopoBms, useSubempresas } from "@/hooks/bms/useBms";
+import { useTarefas, useTecnicosBeta } from "@/hooks/bms/useOperacao";
 import { useGerarTarefas, useHojeLisboa, useNomesTarefas } from "@/hooks/bms/useTarefasBms";
 import { SERVICOS, type Servico } from "@/lib/bms/tipos";
 import { ESTADOS_TAREFA, type EstadoTarefa } from "@/lib/bms/tiposOperacao";
@@ -16,6 +16,8 @@ import { cn } from "@/lib/utils";
 import { BotaoLigeiro, BotaoSecundario, CARTAO, Cabecalho, Campo, Carregando, ErroLeitura, Etiqueta, Pastilhas, Vazio } from "../pecas";
 import { MostrarMais } from "../clientes/ClientesDaEmpresa";
 import { casaCom } from "../clientes/regrasClientes";
+import { EscolherVarios } from "../agenda/EscolherVarios";
+import { lerLista, opcoesClientes, passaNoFiltro } from "../agenda/regrasTrabalhos";
 import { AvisoLeitura, CartaoTarefa } from "./pecasTarefas";
 import { PainelTarefa } from "./PainelTarefa";
 import {
@@ -26,9 +28,10 @@ import {
 const ESTADO_OMISSAO: EstadoTarefa = "por_atribuir";
 /** Quantas se mostram de cada vez: com todos os clientes são mais de mil nos 28 dias. */
 const MOSTRA = 50;
-/** As quatro perguntas do dia a dia; o resto fica em «Filtrar». */
+/** As cinco perguntas do dia a dia; o resto fica em «Filtrar». */
 const ATALHOS = [
   { id: "atribuir", nome: "Sem técnico", numero: "porAtribuir", periodo: "28dias", estado: "por_atribuir" },
+  { id: "com", nome: "Com técnico", numero: "atribuidas", periodo: "28dias", estado: "atribuida" },
   { id: "hoje", nome: "Hoje", numero: "hoje", periodo: "hoje", estado: "todos" },
   { id: "curso", nome: "Em curso", numero: "emCursoAgora", periodo: "semana", estado: "em_curso" },
   { id: "feitas", nome: "Feitas", numero: "concluidasSemana", periodo: "semana", estado: "concluida" },
@@ -77,11 +80,17 @@ function TarefasDaMae() {
   const nomes = useNomesTarefas(tarefas ?? []);
   const gerar = useGerarTarefas();
 
-  const numeros = useMemo(() => numerosTarefas(tarefas ?? [], hoje), [tarefas, hoje]);
+  // empresas e clientes contam para tudo, também para os números dos atalhos
+  const emps = params.get("empresas"), clis = params.get("clientes"), { data: empresas } = useSubempresas(), { data: tecnicos } = useTecnicosBeta();
+  const doFiltro = useMemo(() => {
+    const f = { empresas: lerLista(emps), clientes: lerLista(clis), quem: "todas" as const }, de = new Map((tecnicos ?? []).map((t) => [t.pessoa_id, t.empresa_id]));
+    return (tarefas ?? []).filter((t) => passaNoFiltro(t, f, de));
+  }, [tarefas, tecnicos, emps, clis]);
+  const numeros = useMemo(() => numerosTarefas(doFiltro, hoje), [doFiltro, hoje]);
   const filtradas = useMemo(
-    () => filtrarTarefas(tarefas ?? [], filtro, hoje),
+    () => filtrarTarefas(doFiltro, filtro, hoje),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [tarefas, hoje, filtro.periodo, filtro.servico, filtro.edificioId, filtro.estado],
+    [doFiltro, hoje, filtro.periodo, filtro.servico, filtro.edificioId, filtro.estado],
   );
   const achadas = procura.trim() ? filtradas.filter((t) => casaCom(procura, [t.titulo, t.tecnico_nome, nomes.cliente.get(t.cliente_id), nomes.edificio.get(t.edificio_id)?.nome, nomes.edificio.get(t.edificio_id)?.morada])) : filtradas;
   const total = achadas.length, porDia = new Map(agruparPorDia(achadas).map((g) => [g.dia, g.tarefas.length])), grupos = agruparPorDia(achadas.slice(0, ate));
@@ -122,6 +131,8 @@ function TarefasDaMae() {
           <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
           <Input type="search" aria-label="Procurar nas tarefas" placeholder="Cliente, edifício ou técnico" value={procura} onChange={(e) => { setProcura(e.target.value); setAte(MOSTRA); }} className="h-12 rounded-full border-0 bg-card pl-11 shadow-cartao" />
         </div>
+        <EscolherVarios todos="Empresas" muitos="empresas" Icone={Network} opcoes={(empresas ?? []).map((e) => ({ id: e.id, nome: e.nome }))} escolhidos={lerLista(emps)} aoMudar={(x) => mudar("empresas", x.join(","))} />
+        <EscolherVarios todos="Clientes" muitos="clientes" Icone={Building2} opcoes={opcoesClientes(tarefas ?? [], nomes.cliente, lerLista(clis))} escolhidos={lerLista(clis)} aoMudar={(x) => mudar("clientes", x.join(","))} nota="Só os clientes com trabalho nas próximas quatro semanas." />
         <BotaoLigeiro type="button" aria-expanded={filtrar} onClick={() => setFiltrar((v) => !v)}><SlidersHorizontal className="h-4 w-4" aria-hidden="true" />Filtrar</BotaoLigeiro>
       </div>
 
@@ -147,7 +158,7 @@ function TarefasDaMae() {
 
       {isLoading ? <Carregando texto="A carregar as tarefas…" /> : error ? <ErroLeitura erro={error} /> : total === 0 ? (
         procura.trim() && filtradas.length ? <Vazio titulo="Não se encontrou nada." acao={<BotaoSecundario type="button" onClick={() => setProcura("")}>Limpar a procura</BotaoSecundario>} /> : <Vazio
-          titulo={tudoAtribuidoNoPeriodo ? "Neste período está tudo atribuído." : filtro.estado === "por_atribuir" ? "Não há tarefas por atribuir." : "Não há tarefas com estes filtros."}
+          titulo={tudoAtribuidoNoPeriodo ? "Neste período está tudo atribuído." : filtro.estado === "por_atribuir" ? "Não há tarefas por atribuir." : filtro.estado === "atribuida" ? "Ainda não há tarefas com técnico." : "Não há tarefas com estes filtros."}
           texto={
             tudoAtribuidoNoPeriodo
               ? `Há ${numeros.porAtribuir} por atribuir nos próximos 28 dias.`
@@ -182,7 +193,7 @@ function TarefasDaMae() {
         </div>
       )}
 
-      {tarefaAberta ? <PainelTarefa id={tarefaAberta} fechar={() => abrir(null)} /> : null}
+      {tarefaAberta ? <PainelTarefa id={tarefaAberta} fechar={() => abrir(null)} irPara={abrir} /> : null}
     </div>
   );
 }

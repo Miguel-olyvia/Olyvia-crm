@@ -289,6 +289,8 @@ describe("lista: períodos, filtros, grupos e números", () => {
   });
 
   it("os números do topo", () => {
-    expect(numerosTarefas(lista, hoje)).toEqual({ porAtribuir: 3, hoje: 2, emCursoAgora: 1, concluidasSemana: 1 });
+    expect(numerosTarefas(lista, hoje)).toEqual({ porAtribuir: 3, atribuidas: 0, hoje: 2, emCursoAgora: 1, concluidasSemana: 1 });
+    const comTecnico = [tarefa({ id: "a", inicio_previsto: "2026-12-19T09:00:00Z" }), tarefa({ id: "ontem", inicio_previsto: "2026-12-17T09:00:00Z" })];
+    expect(numerosTarefas([...lista, ...comTecnico], hoje)).toMatchObject({ porAtribuir: 3, atribuidas: 1 });
   });
 });

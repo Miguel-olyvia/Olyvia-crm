@@ -40,7 +40,7 @@ export function AvisoLeitura({ erro, texto }: { erro: unknown; texto: string }) 
 const semAcentos = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
 
 /** O cartão de uma tarefa na lista (um botão que abre o detalhe). */
-export function CartaoTarefa({ tarefa: t, nomes, abrir }: { tarefa: Tarefa; nomes: NomesTarefas; abrir: () => void }) {
+export function CartaoTarefa({ tarefa: t, nomes, abrir, equipa }: { tarefa: Tarefa; nomes: NomesTarefas; abrir: () => void; /** «1 de 2 técnicos», quando vão vários. */ equipa?: string }) {
   const ativo = t.ativo_id ? nomes.ativo.get(t.ativo_id) : null;
   return (
     <button
@@ -62,6 +62,7 @@ export function CartaoTarefa({ tarefa: t, nomes, abrir }: { tarefa: Tarefa; nome
         <span className="mt-2 flex flex-wrap items-center gap-1">
           <ChipServico servico={t.servico} />
           <ChipOrigem origem={t.origem} />
+          {equipa ? <Chip tom="lilas">{equipa}</Chip> : null}
           {t.especialidade && semAcentos(t.especialidade) !== semAcentos(nomeServico(t.servico)) ? <Chip>{t.especialidade}</Chip> : null}
           <span className="sm:hidden"><ChipEstado estado={t.estado} /></span>
         </span>

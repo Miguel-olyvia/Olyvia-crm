@@ -133,7 +133,7 @@ function Hoje() {
       {/* sempre montado: depois de marcar a tarefa, é ele que abre a escolha do técnico */}
       <PedidosAbertos soPainel todos={pedidos.data ?? []} mostrar={[]} nomeCliente={nomeCliente} nomeEdificio={nomeEdificio} />
       {cobrancaViva ? <JanelaCobranca key={cobrancaViva.id} cobranca={cobrancaViva} nome={nomeCliente.get(cobrancaViva.cliente_id) ?? "Cliente"} primeiro={false} fechar={() => setCobranca(null)} /> : null}
-      {tarefa ? <PainelTarefa id={tarefa} fechar={() => setTarefa(null)} /> : null}
+      {tarefa ? <PainelTarefa id={tarefa} fechar={() => setTarefa(null)} irPara={setTarefa} /> : null}
     </div>
   );
 }

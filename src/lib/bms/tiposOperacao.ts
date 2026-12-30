@@ -180,6 +180,9 @@ export interface Tarefa {
   devolvida_em?: string | null;
   devolvida_por?: string | null;
   devolvida_motivo?: string | null;
+  /** Um técnico a mais aponta para a primeira tarefa. O dia de onde saiu, se alguém a mudou. Não vêm numa base sem a migração 20270190000000. */
+  reforco_de?: string | null;
+  rotina_dia?: string | null;
   atribuida_em: string | null;
   /** Quando o técnico abriu a ordem no Pulse. Não vem numa base sem a migração 20270169600000. */
   recebida_em?: string | null;

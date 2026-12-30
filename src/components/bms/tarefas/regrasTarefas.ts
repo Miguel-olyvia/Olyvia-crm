@@ -345,6 +345,8 @@ export function agruparPorDia<T extends Pick<Tarefa, "inicio_previsto">>(tarefas
 
 export interface NumerosTarefas {
   porAtribuir: number;
+  /** Já têm técnico e ainda não começaram, de hoje para a frente. */
+  atribuidas: number;
   hoje: number;
   emCursoAgora: number;
   concluidasSemana: number;
@@ -354,10 +356,11 @@ export interface NumerosTarefas {
 export function numerosTarefas(tarefas: readonly Pick<Tarefa, "inicio_previsto" | "estado">[], hoje: string): NumerosTarefas {
   const seg = segundaDaSemana(hoje);
   const fimSemana = somarDias(seg, 7);
-  const r: NumerosTarefas = { porAtribuir: 0, hoje: 0, emCursoAgora: 0, concluidasSemana: 0 };
+  const r: NumerosTarefas = { porAtribuir: 0, atribuidas: 0, hoje: 0, emCursoAgora: 0, concluidasSemana: 0 };
   for (const t of tarefas) {
     const dia = diaLisboa(t.inicio_previsto);
     if (t.estado === "por_atribuir" && dia >= hoje) r.porAtribuir += 1;
+    if (t.estado === "atribuida" && dia >= hoje) r.atribuidas += 1;
     if (dia === hoje && t.estado !== "cancelada") r.hoje += 1;
     if (t.estado === "em_curso") r.emCursoAgora += 1;
     if (t.estado === "concluida" && dia >= seg && dia < fimSemana) r.concluidasSemana += 1;
