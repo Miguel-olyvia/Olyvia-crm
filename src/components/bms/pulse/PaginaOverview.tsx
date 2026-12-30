@@ -4,6 +4,7 @@
 // no telemóvel em ecrã inteiro com «Voltar».
 // 24/12: para um administrador da BMG Services é também aqui que se vê a plataforma como outra pessoa a vê (equipa, técnicos, clientes e
 // fornecedores): era um ecrã à parte, «Ver como», que ninguém encontrava.
+// 30/12: no topo, os agentes a percorrer o que há na base e o que encontraram. Só para administradores: mostra dinheiro da casa.
 // 18/12 (secção 20.5 I): por baixo dos técnicos, a liga dos edifícios pela saúde e a pontuação das subempresas (nunca por técnico).
 import { useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -14,6 +15,7 @@ import { useTarefas, useTecnicosBeta } from "@/hooks/bms/useOperacao";
 import { useAgora, useEdificiosPorId } from "@/hooks/bms/usePulseBms";
 import type { EstadoTarefa, Tarefa, TecnicoBeta } from "@/lib/bms/tiposOperacao";
 import { cn } from "@/lib/utils";
+import { AgentesEmAcao } from "../agentes/AgentesEmAcao";
 import { Cabecalho, Carregando, Chip, ErroLeitura, Etiqueta, Vazio } from "../pecas";
 import { EscolherPessoa } from "../vercomo/EscolherPessoa";
 import { lerGrupoVer } from "../vercomo/regrasVerComo";
@@ -32,7 +34,8 @@ export function PaginaOverview() {
   if (!ehMae || (anewRoleCode !== "super_admin" && anewRoleCode !== "system_admin")) return <Agora />;
   const grupo = params.get("tec") ? "tecnicos" : lerGrupoVer(params.get("v"));
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
+      {params.get("tec") ? null : <AgentesEmAcao />}
       <EscolherPessoa grupo={grupo} aoMudar={(v) => setParams({ v }, { replace: true })} />
       {grupo === "tecnicos" ? <Agora semTitulo /> : null}
     </div>

@@ -314,6 +314,18 @@ html.tema-bmg-site :is(.bms-janela, .bms-painel) .bg-card :is(input:not([type="c
   .bms-brilho { animation: bms-brilho 4.6s var(--bms-suave, ease) infinite; animation-delay: calc(var(--i, 0) * 0.28s); }
 }
 
+/* ---------- Os agentes do Overview (30/12/2026): o palco escuro, os fios por onde passa o trabalho e a órbita ---------- */
+.bms-palco { background-color: #161c40; }
+@keyframes bms-fio { to { stroke-dashoffset: -340; } }
+@keyframes bms-linha { from { opacity: 0; transform: translateY(6px); } }
+@keyframes bms-orbita { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: no-preference) {
+  .bms-fio { animation: bms-fio 9s linear infinite; animation-delay: calc(var(--i, 0) * -1.3s); }
+  .bms-linha { animation: bms-linha 0.22s var(--bms-suave, ease); }
+  .bms-orbita { animation: bms-orbita 14s linear infinite; }
+  .bms-palco:not([data-anda]) * { animation-play-state: paused !important; }
+}
+
 /* ---------- As barras de rolar (29/12/2026): uma pastilha azul, sem calha nem setas ----------
    Só com rato: no telemóvel fica a do sistema, que aparece por cima e não rouba espaço. O :where mantém a força no mínimo, para quem
    esconde a barra de propósito continuar a poder fazê-lo. */
