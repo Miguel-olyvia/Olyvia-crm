@@ -18,6 +18,7 @@ import { JanelaForm } from "../contratos/JanelaForm";
 import { ASPETO_SERVICO, BotaoLigeiro, BotaoSecundario, Campo, EscolhaCartoes, Etiqueta, MaisDetalhes, Pastilhas, TOM } from "../pecas";
 import { PASSOS_A_MAO, clienteComONome, faseAoMudarPara, passoDaFase } from "../regrasFluxo";
 import { EscolhaTipoEdificio } from "./EscolhaTipoEdificio";
+import { PdfDaEnviada } from "./pdf/CartaoPdf";
 import { HistoricoNegocio } from "./HistoricoNegocio";
 import { PedidosDaPessoa } from "./JanelaEntradas";
 import { JanelaPerdido } from "./PerderNegocio";
@@ -176,6 +177,7 @@ export function JanelaNegocio({ negocio, venda, podeEditar, fechar, voltar, comV
           <Textarea id="n-notas" value={f.notas} onChange={(e) => mudar("notas", e.target.value)} rows={3} />
         </Campo>
       </MaisDetalhes>
+      {negocio && podeEditar && venda ? <PdfDaEnviada negocio={negocio} propostaId={venda.propostaId} /> : null}
       {negocio && guarda ? <HistoricoNegocio negocio={negocio} /> : null}
     </JanelaForm>
   );

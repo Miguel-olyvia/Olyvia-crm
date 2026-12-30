@@ -66,9 +66,10 @@ export function useOrcamentos(ativo = true) {
   return useQuery({
     queryKey: [CHAVE_BMS, org, "orcamentos"], enabled: pronto && ehMae && ativo, staleTime: 15_000,
     queryFn: async (): Promise<{ semSql: boolean; propostas: LinhaP[]; rascunhos: LinhaR[]; pedidos: LinhaAprovacao[] }> => {
+      const lerPropostas = (mais: string) => lerBms<LinhaP[]>(dbBms.from("bmg_beta_propostas").select(`id, negocio_id, titulo, estado, linhas, valor_mes, periodicidade, validade, created_at, numero, versao${mais}`).eq("organization_id", org).neq("estado", "substituida").order("created_at", { ascending: false }).limit(1000));
       try {
         const [propostas, rascunhos, pedidos] = await Promise.all([
-          lerBms<LinhaP[]>(dbBms.from("bmg_beta_propostas").select("id, negocio_id, titulo, estado, linhas, valor_mes, periodicidade, validade, created_at, numero, versao").eq("organization_id", org).neq("estado", "substituida").order("created_at", { ascending: false }).limit(1000)),
+          lerPropostas(", referencia").catch((e) => { if (faltaSqlDoPercurso(e)) return lerPropostas(""); throw e; }),
           lerBms<LinhaR[]>(dbBms.from("bmg_beta_orcamentos").select("negocio_id, updated_at, servicos:dados->servicos, portaria:dados->portaria->proposto, total:dados->total, unico:dados->unico->>ativo").eq("organization_id", org).limit(1000)),
           lerBms<LinhaAprovacao[]>(dbBms.from("bmg_beta_aprovacoes").select("id, negocio_id, tabela, preco, motivo, pedido_nome, pedido_em, aprovado, decidido_nome, decidido_em, nota").eq("organization_id", org).order("pedido_em", { ascending: false }).limit(500)),
         ]);

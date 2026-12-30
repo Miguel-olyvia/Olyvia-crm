@@ -15,6 +15,7 @@ import { dataPorExtenso, hoje } from "../contratos/regrasContratos";
 import { ASPETO_SERVICO, BotaoLigeiro, BotaoPrincipal, BotaoSecundario, Campo, Carregando, EscolhaCartoes, Etiqueta, Pastilhas, TOM, type Tom } from "../pecas";
 import { diaLisboa } from "../tarefas/regrasTarefas";
 import { EscolhaTipoEdificio } from "./EscolhaTipoEdificio";
+import { PdfDaEnviada } from "./pdf/CartaoPdf";
 import { PedidosDaPessoa } from "./JanelaEntradas";
 import { TextoContrato } from "./PercursoCliente";
 import { CamposPerdido } from "./PerderNegocio";
@@ -166,6 +167,7 @@ export function JanelaPartilhar({ negocio: n, propostaId, clienteId, nova, assin
           <p className="text-sm text-muted-foreground">Guarda-a ou envia-a já: por segurança, não volta a aparecer aqui.</p>
         </div>
       )}
+      <PdfDaEnviada negocio={n} propostaId={propostaId} />
       <InstrucoesPagamento soSeFaltar />
       {clienteId ? <BotaoLigeiro asChild className="w-full"><Link to={`/bmg/portal/${clienteId}?sep=proposta`}><Eye className="h-4 w-4" aria-hidden="true" />Ver como o cliente</Link></BotaoLigeiro> : null}
     </JanelaForm>

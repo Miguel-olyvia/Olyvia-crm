@@ -63,7 +63,7 @@ export interface Percurso {
   empresa: string;
   cliente: { nome: string; contacto: string | null };
   proposta: {
-    titulo: string; linhas: LinhaProposta[]; valor_mes: number; iva_taxa: number; periodicidade: Periodicidade; meses: number; duracao_meses: number;
+    /** «BMG 2027/001» (migração 20270193000000). */ referencia?: string | null; titulo: string; linhas: LinhaProposta[]; valor_mes: number; iva_taxa: number; periodicidade: Periodicidade; meses: number; duracao_meses: number;
     data_inicio: string; /** O último dia; só nos trabalhos de uma só vez. */ data_fim?: string | null; validade: string; mensagem: string | null; condicoes: string; estado: "enviada" | "ajuste" | "aceite" | "recusada" | "substituida"; enviada_em: string;
     respondida_em: string | null; respondida_nome: string | null; motivo_recusa: string | null; pre_visualizacao: boolean; fora_de_prazo: boolean;
     documento?: DocumentoProposta | null;

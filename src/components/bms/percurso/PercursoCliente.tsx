@@ -191,7 +191,7 @@ function Proposta({ p, agir, aAgir, erro, aEspera, previa }: Accao & { aEspera: 
   return (
     <div className="space-y-4">
       <DocumentoProposta
-        semente={p.negocio_id} empresa="BMG Services" cliente={p.cliente.nome} edificio={p.edificio?.nome ?? null} titulo={x.titulo} enviada={diaLisboa(x.enviada_em)} linhas={x.linhas} documento={x.documento} condicoes={x.condicoes}
+        semente={p.negocio_id} empresa="BMG Services" cliente={p.cliente.nome} edificio={p.edificio?.nome ?? null} titulo={x.titulo} enviada={diaLisboa(x.enviada_em)} referencia={x.referencia} linhas={x.linhas} documento={x.documento} condicoes={x.condicoes}
         valor={{ valor_mes: Number(x.valor_mes), meses: x.meses, iva_taxa: Number(x.iva_taxa), periodicidade: x.periodicidade, data_inicio: x.data_inicio, data_fim: x.data_fim ?? null, duracao_meses: x.duracao_meses, validade: x.validade }}
       />
       <Erro texto={erro} />

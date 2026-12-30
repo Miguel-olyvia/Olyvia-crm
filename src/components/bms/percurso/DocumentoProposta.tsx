@@ -134,12 +134,12 @@ export function BlocoCondicoes({ texto, aberto = false }: { texto: string; abert
 }
 
 /** O documento inteiro, em leitura. */
-export function DocumentoProposta({ semente, empresa, cliente, edificio, titulo, enviada, linhas, documento, valor, condicoes }: {
+export function DocumentoProposta({ semente, empresa, cliente, edificio, titulo, enviada, linhas, documento, valor, condicoes, referencia }: { /** «BMG 2027/001» */ referencia?: string | null;
   semente: string; empresa: string; cliente: string; edificio: string | null; titulo: string; enviada: string; linhas: readonly LinhaProposta[]; documento: Documento | null | undefined; valor: ValorDaProposta; condicoes: string;
 }) {
   return (
     <article aria-label="A proposta" className="space-y-3">
-      <Capa semente={semente} cima={<>{empresa} para {cliente}</>} titulo={<h2 className="break-words text-2xl font-bold leading-tight sm:text-3xl">{titulo}</h2>} baixo={<>{edificio && edificio !== titulo ? `${edificio}, ` : ""}{dataPorExtenso(enviada)}</>} />
+      <Capa semente={semente} cima={<>{empresa} para {cliente}</>} titulo={<h2 className="break-words text-2xl font-bold leading-tight sm:text-3xl">{titulo}</h2>} baixo={<>{edificio && edificio !== titulo ? `${edificio}, ` : ""}{dataPorExtenso(enviada)}{referencia ? `, ref. ${referencia}` : ""}</>} />
       {blocosDoDocumento(documento, linhas).map((b) => {
         switch (b.tipo) {
           case "servico": { const l = linhas.find((x) => x.servico === b.servico); return l ? l.itens?.length && !eUnica(valor.periodicidade) ? <CartaoServico key={b.id} l={l} /> : <BlocoServico key={b.id} l={l} unica={eUnica(valor.periodicidade)} /> : null; }

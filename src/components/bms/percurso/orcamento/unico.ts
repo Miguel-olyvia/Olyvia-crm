@@ -94,7 +94,7 @@ export function diasDeTrabalho(dia: string, n: number, fds: boolean): string[] {
   for (let d = somaDias(dia, 1); out.length < Math.min(n, MAX_DIAS); d = somaDias(d, 1)) if (fds || !fimDeSemana(d)) out.push(d);
   return out;
 }
-export const ultimoDia = (u: Pick<Unico, "dia" | "fds" | "equipas">): string => diasDeTrabalho(u.dia, Math.max(1, ...u.equipas.map((e) => e.dias)), u.fds).slice(-1)[0] ?? u.dia;
+export const ultimoDia = (u: Pick<Unico, "dia" | "fds"> & { equipas: readonly { dias: number }[] }): string => diasDeTrabalho(u.dia, Math.max(1, ...u.equipas.map((e) => e.dias)), u.fds).slice(-1)[0] ?? u.dia;
 /** Quantos dias tem o cliente para responder. Num trabalho com dia marcado, responde o mais tardar na véspera. */
 export const diasParaResponder = (o: Orcamento, hoje: string): number =>
   unicoAtivo(o) && o.unico.dia ? Math.min(o.validade_dias, Math.max(1, Math.round((Date.parse(`${o.unico.dia}T12:00:00Z`) - Date.parse(`${hoje}T12:00:00Z`)) / 864e5) - 1)) : o.validade_dias;

@@ -2,9 +2,9 @@
 import type { Negocio, Servico } from "@/lib/bms/tipos";
 import type { Tom } from "../../pecas";
 import type { PedidoAprovacao } from "../orcamento/contas";
-import type { LinhaProposta } from "../regrasPercurso";
+import { eUnica, type LinhaProposta } from "../regrasPercurso";
 
-export interface LinhaP { id: string; negocio_id: string; titulo: string; estado: string; linhas: LinhaProposta[]; valor_mes: number; periodicidade: string; validade: string; created_at: string; numero: number | null; versao: number | null }
+export interface LinhaP { id: string; negocio_id: string; titulo: string; estado: string; linhas: LinhaProposta[]; valor_mes: number; periodicidade: string; validade: string; created_at: string; numero: number | null; versao: number | null; referencia?: string | null }
 export interface LinhaR { negocio_id: string; updated_at: string; servicos: Servico[] | null; portaria: number | null; total?: number | null; unico?: string | null }
 export type LinhaAprovacao = PedidoAprovacao & { negocio_id: string; tabela: number };
 export type EstadoOrcamento = "rascunho" | "aprovacao" | "enviado" | "adjudicado" | "perdido" | "expirado";
@@ -15,7 +15,7 @@ export const ESTADOS_ORCAMENTO: readonly { id: EstadoOrcamento; nome: string; to
 /** `ano`: o que vale num ano, sem IVA; num trabalho de uma só vez, o que se paga (`vez`). */
 export interface LinhaOrcamento { negocio: Negocio; numero: string | null; estado: EstadoOrcamento; servicos: Servico[]; mes: number | null; ano: number | null; vez: boolean; dia: string; trouxe: string | null; fecha: string | null; pedido: LinhaAprovacao | null }
 
-export const numeroDoOrcamento = (p: Pick<LinhaP, "numero" | "versao">): string | null => (p.numero == null ? null : `${p.numero}${(p.versao ?? 1) > 1 ? `, versão ${p.versao}` : ""}`);
+export const numeroDoOrcamento = (p: Pick<LinhaP, "numero" | "versao" | "referencia">): string | null => (p.referencia ? p.referencia : p.numero == null ? null : `N.º ${p.numero}${(p.versao ?? 1) > 1 ? `, versão ${p.versao}` : ""}`);
 
 export function juntarOrcamentos(d: { negocios: readonly Negocio[]; propostas: readonly LinhaP[]; rascunhos: readonly LinhaR[]; pedidos: readonly LinhaAprovacao[]; trouxe: ReadonlyMap<string, string>; pessoas: ReadonlyMap<string, string>; hoje: string }): LinhaOrcamento[] {
   // vêm da mais recente para a mais antiga: fica a primeira de cada negócio
@@ -26,7 +26,7 @@ export function juntarOrcamentos(d: { negocios: readonly Negocio[]; propostas: r
     if (!p && !r) continue;
     const comum = { negocio: n, trouxe: d.trouxe.get(n.id) ?? null, fecha: n.fecha_pessoa_id ? d.pessoas.get(n.fecha_pessoa_id) ?? null : null, pedido: espera };
     if (p) {
-      const vez = p.periodicidade === "unica", estado: EstadoOrcamento = p.estado === "aceite" ? "adjudicado" : p.estado === "recusada" || n.fase === "perdido" ? "perdido" : espera ? "aprovacao" : p.validade < d.hoje ? "expirado" : "enviado";
+      const vez = eUnica(p.periodicidade), estado: EstadoOrcamento = p.estado === "aceite" ? "adjudicado" : p.estado === "recusada" || n.fase === "perdido" ? "perdido" : espera ? "aprovacao" : p.validade < d.hoje ? "expirado" : "enviado";
       saem.push({ ...comum, numero: numeroDoOrcamento(p), estado, servicos: [...new Set(p.linhas.map((l) => l.servico))], mes: vez ? null : Number(p.valor_mes), ano: Number(p.valor_mes) * (vez ? 1 : 12), vez, dia: p.created_at.slice(0, 10) });
     } else {
       const mes = r!.unico === "true" ? null : r!.total ?? r!.portaria ?? n.valor_mensal ?? null, servicos = r!.servicos?.length ? r!.servicos : n.servicos;

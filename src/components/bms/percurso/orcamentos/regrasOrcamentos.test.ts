@@ -14,7 +14,7 @@ const de = (id: string) => l.find((x) => x.negocio.id === id)!;
 
 describe("a lista de orçamentos", () => {
   it("fica a última versão de cada um, com o estado certo", () => {
-    expect(l).toHaveLength(6); expect(de("a").numero).toBe("7, versão 2"); expect([de("a").estado, de("b").estado, de("c").estado, de("d").estado, de("e").estado, de("f").estado]).toEqual(["enviado", "expirado", "adjudicado", "aprovacao", "perdido", "rascunho"]);
+    expect(l).toHaveLength(6); expect(de("a").numero).toBe("N.º 7, versão 2"); expect([de("a").estado, de("b").estado, de("c").estado, de("d").estado, de("e").estado, de("f").estado]).toEqual(["enviado", "expirado", "adjudicado", "aprovacao", "perdido", "rascunho"]);
   });
   it("os que esperam pela gerência vêm primeiro", () => expect(l[0]!.negocio.id).toBe("d"));
   it("o valor é por ano; um trabalho de uma só vez conta uma vez", () => { expect(de("a").ano).toBe(12_000); expect(de("d").ano).toBe(8400); expect(de("f")).toMatchObject({ ano: 400, vez: true, mes: null }); });
